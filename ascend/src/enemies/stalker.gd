@@ -441,7 +441,8 @@ func draw_body() -> void:
 		Brush.put(self, A_DAZE, int(G.t * 12.0) % 3, 0, m.hd + Vector2(0.0, -24.0), Vector2.RIGHT, 18.0, Kit.line, Brush.FLAT)
 
 
-## What is left of it while vanished: one thin ring on the ground, breathing.
+## What is left of it while vanished: a faint smear on the ground, sliding to where it comes up. (Pale on purpose: in ink it would tangle
+## with the hero's feet.)
 func _draw_mark() -> void:
 	Brush.put(self, A_DAZE, int(G.t * 11.0) % 3, 0, Vector2.ZERO, Vector2.RIGHT, 24.0, Pal.COURT_MID, Brush.FLAT)
 

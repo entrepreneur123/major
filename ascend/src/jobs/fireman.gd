@@ -312,7 +312,7 @@ static var C_CINE: Array = _clip([
 	_k(1.0, N0, {}, "in_out_quad"),
 ])
 
-## The colour of his reach ring and hits (Player.job_accent).
+## The colour of his hits (Player.job_accent).
 var accent: Color = Pal.FIREMAN
 
 

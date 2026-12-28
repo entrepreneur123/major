@@ -3,16 +3,17 @@ class_name Pal
 ## through these constants, never with literals: the values belong to the art direction and change
 ## with it, the meanings do not.
 ##
-## THE LOOK: a white sheet, two inks, ONE red. Everything on screen is one of
-##   LIGHT  the ground and every fill          DARK  the hero, his blows, the screens' lines and text
-##   ENEMY  every enemy and what it makes      DANGER enemy threat, nothing else
-##   GOLD   crit / reward                      the job's accent (+ its _B sibling) for the hero's effects
-## The black figure on the field is always the hero: that is how he is found in a crowd.
+## THE LOOK: a white sheet, BLACK ink, ONE red. Everything on screen is one of
+##   LIGHT  the ground and every fill          DARK  every outline: the hero, the enemies, the screens; and text
+##   GOLD   crit / reward                      DANGER enemy threat, nothing else
+##                                             the job's accent (+ its _B sibling) for the hero's effects
+## An outline is never grey and never in a job's colour: black on white is what sets a figure off from the ground. (The hero
+## is found by what is under and round him: Player.stand_paint.)
 ## HEAL / SHIELD / AWAKEN / PRISM are rare signals on top of that. Colour is information: if a
 ## shape does not mean one of the things above it is drawn in DARK.
 ##
 ## CONTRAST (WCAG ratio against LIGHT, measured with contrast(); `--tool=enemy_sheet --sheet=pal`
-## prints the table): DARK 18.8 · ENEMY 7.3 · MID 3.3 · DANGER 4.1 · CHAIN 5.1 / CHAIN_B 2.6 · NINJA 6.0 /
+## prints the table): DARK 18.8 · MID 3.3 · DANGER 4.1 · CHAIN 5.1 / CHAIN_B 2.6 · NINJA 6.0 /
 ## NINJA_B 3.3 · PIRATE 6.4 / PIRATE_B 2.0 · AWAKEN 4.1 · HEAL 3.0 · SHIELD 2.6 · GOLD 1.8.
 ##   - Anything >= 3 reads alone on white as a thin line or small text.
 ##   - The _B siblings and SHIELD read alone as flat SHAPES (slash cores, sparks), not as hairlines.
@@ -26,10 +27,10 @@ class_name Pal
 ##     against GOLD: one olive with both to that eye. A warm accent cannot pass, so he took the sea's.
 ##   - RED IS THE ENEMY'S, GOLD IS THE REWARD'S: the hero's side never paints either as an attack, and
 ##     never leaves a FILLED area waiting on the ground. A hero's mark that waits (a thrown keg's
-##     landing ring, the reach ring) is a thin OUTLINE in the job's accent.
+##     landing ring, the reach ring) is a thin OUTLINE.
 
 const LIGHT := Color("ffffff")          # the ground, the fill of every outlined shape, text on dark
-const DARK := Color("111114")           # ink: outlines, the hero, his blows, text (enemies: ENEMY)
+const DARK := Color("111114")           # ink: outlines, the hero, the enemies, text
 const MID := Color("8b8e96")            # neutral grey: dust, smoke, debris, quiet secondary marks
 
 const DANGER := Color("f5222d")         # ENEMY threat only: telegraphs, enemy attacks, enemy projectiles
@@ -41,6 +42,7 @@ const GOLD := Color("ffb400")           # rewards, records, rare
 const ELITE := GOLD                     # elite enemies' mark (a reward target): a fill with an ink edge
 
 const HERO := DARK                      # the jobless hero's own effects
+const HERE := Color("1ea7ff")           # the band of the ring under his feet: "this one is you" (always between black lines)
 # Job colours: A = the job's accent, B = its brighter sibling (same hue family; slash cores, sparks).
 const NINJA := Color("7a2cf5")
 const NINJA_B := Color("b16cff")
@@ -66,8 +68,7 @@ const MAGE_ICE := Color("3d9bd9")       # 얼음의 마법사 (thin lines: contr
 const MAGE_ICE_B := Color("c4e8fb")     # the flat face of a crystal, inside its contour
 const MAGE_BOLT := Color("1d1acc")      # 번개의 마법사 (the line of a bolt: contrast 10)
 const MAGE_BOLT_B := Color("c9d4ff")    # its white-blue body
-# 기사: blued steel (contrast 4.8; CIEDE2000 46 to danger, 18 to the enemies' slate, 10 to the chain's blue). Never greyer:
-# he would wear the colour of the crowd.
+# 기사: blued steel (contrast 4.8; CIEDE2000 46 to danger, 10 to the chain's blue).
 const KNIGHT := Color("3f74b5")
 const KNIGHT_B := Color("b9c4d6")
 # 궁수: a deep forest green (danger 70 / 18 / 6: like every green it is told from the enemy's red by FORM, a
@@ -127,10 +128,11 @@ const TRAIL_BOLT := Color("4a32f0")     # MAGE_BOLT's blue, brighter: it stands 
 
 const PRISM: Array[Color] = [Color("00b8e6"), Color("f02bd0"), Color("ffc400")]
 
-# The line of every enemy and of what it does (when that is not red): slate, never the hero's black, so that the one BLACK
-# figure on the field is the one you steer. Still 7.3 : 1 on white (the hero's ink 18.8 : 1): softer, never dim.
-const ENEMY := Color("505667")          # ink of every enemy and of what it throws, breaks and kicks up (Brush.FOE)
-const ENEMY_B := Color("2e3036")        # second tone of the legacy solid-body enemies (still ink)
+# The line of every enemy and of what it does (when that is not red). The same black as everything else: they were slate for a
+# while, and a grey line is lost on the white floor.
+const ENEMY := DARK                     # ink of every enemy and of what it throws, breaks and kicks up (Brush.FOE)
+const ENEMY_B := DARK
+const STRUCK := Color("505667")         # the one tone a struck enemy's whole body goes for a frame or two: in black, a crowd under fire is a flicker of blots
 const ENEMY_EYE := LIGHT                # eyes ON a solid ink body (legacy shapes, solid heads); Kit eyes on a hollow body are DARK
 
 const COURT := DARK                     # the court's outline

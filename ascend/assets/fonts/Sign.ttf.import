@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://d3jdu2w6qi0vl"
-path="res://.godot/imported/Hand-Text.ttf-c39bd8f223f6180dc26f400cc9a53e85.fontdata"
+uid="uid://uf3xxgni38jy"
+path="res://.godot/imported/Sign.ttf-b9e479602f137a87e56262ca5bd19cda.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Hand-Text.ttf"
-dest_files=["res://.godot/imported/Hand-Text.ttf-c39bd8f223f6180dc26f400cc9a53e85.fontdata"]
+source_file="res://assets/fonts/Sign.ttf"
+dest_files=["res://.godot/imported/Sign.ttf-b9e479602f137a87e56262ca5bd19cda.fontdata"]
 
 [params]
 
@@ -22,7 +22,7 @@ msdf_size=48
 allow_system_fallback=true
 force_autohinter=false
 modulate_color_glyphs=false
-hinting=3
+hinting=0
 subpixel_positioning=4
 keep_rounding_remainders=true
 oversampling=0.0

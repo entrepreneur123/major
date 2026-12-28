@@ -30,11 +30,11 @@ extends Control
 ## States (draw_button() draws them, and the sheet tool src/test/skill_sheet.gd shows them all):
 ##   ready        crisp: ink outline, the picture in ink with the job's colour on what moves.
 ##                The moment a cooldown ends the button pops once and a thin ring leaves it.
-##   cooling      the picture and the outline in light grey, a flat grey wedge that is wiped away
+##   cooling      the picture in light grey, a flat grey wedge that is wiped away
 ##                clockwise from twelve as the skill comes back, the seconds left as one numeral.
 ##   pressed      squashed a little, the disc light grey.
-##   unavailable  (the hero is down, or a cinematic has the controls) all light grey, nothing else.
-##   awakened     one more thin ring round the button, in the job's colour.
+##   unavailable  (the hero is down, or a cinematic has the controls) the picture in light grey, nothing else.
+##   awakened     one more ring round the button, in the job's colour between two black lines.
 ##
 ## Robustness: every finger is tracked by its touch index. The pad always knows which fingers are
 ## physically on the glass (it watches every touch event, also the ones routed to an overlay), so:
@@ -70,7 +70,7 @@ const RING_R := 70.0                    # radius of the stick's ring (just outsi
 const LEASH := 8.0                      # px past full speed the thumb may go before the origin follows it
 const NUB_R := 9.0                      # ... and of the nub that shows the stick's value
 const RING_A := 0.5                     # the ring's ink on the frame of the touch ...
-const RING_REST := 0.26                 # ... and once the thumb has been down for RING_SETTLE seconds
+const RING_REST := 0.26                 # ... and once the thumb has been down for RING_SETTLE seconds (see-through: bodies pass under it)
 const RING_SETTLE := 0.3
 const RING_FADE := 0.12                 # seconds it takes to fade after the lift
 const PRESS_SC := -0.07                 # scale offset of a held button (the squash)
@@ -724,7 +724,7 @@ func _tick_hint(dt: float) -> void:
 func _draw() -> void:
 	if _hint_k > 0.01:
 		var fs := int(round(22.0 * maxf(_k, 0.85)))
-		draw_string(G.font_text, Vector2(0.0, _hint_y), _hint_text, HORIZONTAL_ALIGNMENT_CENTER, _canvas.x, fs, Pal.a(Pal.DARK, 0.5 * _hint_k))
+		draw_string(G.font_bold, Vector2(0.0, _hint_y), _hint_text, HORIZONTAL_ALIGNMENT_CENTER, _canvas.x, fs, Pal.a(Pal.DARK, 0.5 * _hint_k))
 	var lw := maxf(2.0, UiKit.LINE * _k)
 	for b in _btns:
 		if not b.shown:
@@ -764,10 +764,10 @@ static func draw_stick(ci: CanvasItem, origin: Vector2, vec: Vector2, k: float, 
 ## ONE skill button in one state (the pad draws its buttons with it; the sheet tool every state).
 ##   c, r      centre and rest radius, canvas px          lw   outline weight (UiKit.LINE x control scale)
 ##   icon      SkillIcons id                              tint the job's colour
-##   awake     the job has awakened: one more thin ring, in the job's colour
+##   awake     the job has awakened: one more ring, in the job's colour between two black lines
 ##   cd        0 = ready .. 1 = just cast (the share of the cooldown that is left)
 ##   secs      the seconds left as text ("" = no numeral)
-##   pressed   held, or tapped a moment ago               off  unavailable: all light grey
+##   pressed   held, or tapped a moment ago               off  unavailable: the picture in light grey
 ##   sc        scale offset (the press squash, the ready pop)
 ##   see       0 = solid .. 1 = see-through (a body stands under it)
 ##   pulse     1 → 0: the ring that leaves a button whose skill has just come back
@@ -783,15 +783,16 @@ static func draw_button(ci: CanvasItem, c: Vector2, r0: float, lw: float, icon: 
 	# the ring that leaves it when the skill is back
 	if pulse > 0.0 and not quiet:
 		var u := 1.0 - pulse
-		_hoop(ci, c, r0 * (1.06 + 0.32 * (1.0 - (1.0 - u) * (1.0 - u))), lw * (4.4 - 2.4 * u), int(u * 6.0), Pal.a(tint, minf(1.0, pulse * 1.4)), 0.0)
+		_hoop(ci, c, r0 * (1.06 + 0.32 * (1.0 - (1.0 - u) * (1.0 - u))), lw * 4.4 * pulse, int(u * 6.0), Pal.DARK, 0.0)      # (it thins out; faded, black is grey)
 	# awakened: the job's ring, outside the outline
 	if awake:
-		_hoop(ci, c, r + lw * 3.2, lw * 2.9, hand + 1, Pal.tint(tint, 0.4) if quiet else tint)
+		_hoop(ci, c, r + lw * 5.0, lw * 2.0, hand + 1, Pal.DARK)
+		_hoop(ci, c, r + lw * 2.9, lw * 2.9, hand + 1, Pal.tint(tint, 0.4) if quiet else tint)
 	Ink.disc(ci, c, r - 1.0, Pal.a(Pal.TRACK if pressed and not quiet else Pal.LIGHT, body))
 	if cooling and not off:
 		# what is still to wait: a flat wedge, wiped away clockwise from twelve
 		Ink.pie(ci, c, r - lw * 0.5, -PI * 0.5 + TAU * (1.0 - cd), PI * 1.5, Pal.a(Pal.TRACK, body), maxi(3, int(ceilf(40.0 * cd))))
-	_hoop(ci, c, r + lw * 0.3, lw * 3.0, hand + (3 if pressed else 0), grey if quiet else Pal.DARK)
+	_hoop(ci, c, r + lw * 0.3, lw * 3.0, hand + (3 if pressed else 0), Pal.DARK)
 	var half := r * ICON_K
 	var box := Rect2(c.x - half, c.y - half, half * 2.0, half * 2.0)
 	# The picture's ink is always OPAQUE: strokes that cross (the middle of a cut, the links of a chain)
@@ -801,7 +802,7 @@ static func draw_button(ci: CanvasItem, c: Vector2, r0: float, lw: float, icon: 
 	SkillIcons.draw(ci, icon, box, (grey.lerp(Pal.LIGHT, QUIET_NUM) if num else grey) if quiet else tint, mark, quiet)
 	if num:
 		var fs := int(round(r0 * NUM_K))
-		var font := G.font_title
+		var font := G.font_black
 		var base := c.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5
 		ci.draw_string_outline(font, Vector2(c.x - 200.0, base), secs, HORIZONTAL_ALIGNMENT_CENTER, 400.0, fs, maxi(4, int(lw * 2.0)), Pal.LIGHT)
 		ci.draw_string(font, Vector2(c.x - 200.0, base), secs, HORIZONTAL_ALIGNMENT_CENTER, 400.0, fs, Pal.DARK)

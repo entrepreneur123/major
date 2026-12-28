@@ -76,6 +76,7 @@ const REGROUP_Y := 70.0              # (the old rule: only a hero above this lin
 const HOME_SLACK := 40.0             # "on his mark": no more than this far above it. Higher up, he leaps home
 const BAND_FEET := 22.0              # the start beat's band begins this far under wave 1's lowest post ...
 const BAND_HEAD := 140.0             # ... and ends this far above the hero's feet (his hat, a raised weapon)
+const PICK_WORD := 26                # size of the name of the card he took
 const PICK_LEAD := 0.3               # after an augment pick the start beat waits for the pick's own flash
 const CLEAR_MARK := 0.95             # real seconds the clear mark's beat may last (it is gone before the next round opens)
 const SKIP_TAIL := 0.14              # a skipped clear beat still lasts this long (the mark's way out)
@@ -769,7 +770,17 @@ func _pick_beat(card: Dictionary) -> void:
 			Sfx.play(&"ui_confirm")
 	var label: String = card.get("float", card.get("name", ""))
 	if label != "":
-		fx.text(p.chest() + Vector2(0, -60), label, Pal.DARK, 26, 1.1)
+		fx.text(_pick_word_at(label), label, Pal.DARK, PICK_WORD, 1.1)
+
+
+## Where the name of the card he took is written: under the spot he is going to stand on (the round's words come in over his
+## head, and he may have a leap home before him). So low on the floor that it would run under the buttons: beside him.
+func _pick_word_at(label: String) -> Vector2:
+	var at := _home_spot() if _wants_home() else world.player.position
+	if at.y + 52.0 + PICK_WORD * 0.5 <= Cfg.FIELD.end.y:
+		return at + Vector2(0.0, 52.0)
+	var half := G.font_black.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, PICK_WORD).x * 0.5
+	return Vector2(at.x + (-1.0 if at.x > 0.0 else 1.0) * (half + 60.0), minf(at.y - 30.0, Cfg.FIELD.end.y - PICK_WORD))
 
 
 # --- awakening forms (Job.awaken_forms) ---------------------------------------------------------------------
@@ -952,6 +963,11 @@ func _band() -> Rect2:
 	var y0 := low + BAND_FEET
 	var y1 := world.player.position.y - BAND_HEAD
 	return Rect2(Cfg.VIEW.position.x, y0, Cfg.VIEW.size.x, maxf(y1 - y0, 0.0))
+
+
+## The two sides only look at each other: the round's words stand between them.
+func facing_off() -> bool:
+	return _hold
 
 
 func _formation_x() -> float:

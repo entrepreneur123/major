@@ -275,7 +275,7 @@ static var C_CINE: Array = Rig.clip(STANCE_M, [
 	_k(1.0, GRIP0, {}, "in_out_quad"),
 ])
 
-## The colour of his reach ring and hits (Player.job_accent).
+## The colour of his hits (Player.job_accent).
 var accent: Color = Pal.MEDIC
 
 var _acts: Array[Dictionary] = []

@@ -493,7 +493,7 @@ func _paint_stage(ci: CanvasItem) -> void:
 
 func _draw() -> void:
 	wash()
-	UiKit.text(self, _head_at.x, _head_at.y, "꾸미기", UiKit.T_TITLE, UiKit.INK, false)
+	UiKit.sign(self, _head_at.x, _head_at.y, "꾸미기", UiKit.T_TITLE, UiKit.INK)
 	UiKit.tile(self, _stage_r, UiKit.SOFT, UiKit.RADIUS)
 	_draw_spec()
 	for i in _tiles.size():
@@ -557,7 +557,7 @@ func _draw_tile(i: int) -> void:
 	if id == Skins.worn(_slot):
 		UiKit.check(self, mark, 13.0, UiKit.INK)
 	elif not mine:
-		UiKit.lock(self, mark, 1.0, UiKit.TEXT2)
+		UiKit.lock(self, mark, 1.0, UiKit.INK)
 
 
 func _picture(i: int, id: StringName, r: Rect2) -> void:
@@ -569,8 +569,8 @@ func _picture(i: int, id: StringName, r: Rect2) -> void:
 		# nothing on: an empty place
 		var c := r.get_center()
 		var rr := r.size.y * 0.3
-		Ink.ring(self, c, rr, 3.0, UiKit.GREY)
-		Ink.stroke(self, c + Vector2(-0.7, 0.7) * rr, c + Vector2(0.7, -0.7) * rr, 3.0, UiKit.GREY)
+		Ink.ring(self, c, rr, 3.0, UiKit.INK)
+		Ink.stroke(self, c + Vector2(-0.7, 0.7) * rr, c + Vector2(0.7, -0.7) * rr, 3.0, UiKit.INK)
 		return
 	match _slot:
 		Skins.FACE:

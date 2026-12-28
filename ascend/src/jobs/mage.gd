@@ -284,7 +284,7 @@ static var C_OPEN: Array = Rig.clip(STANCE_M, [
 var _pl: Player = null
 var _legacy_mode: bool = false       # this instance only serves the 메아리 legacy on another main job
 var _form: Form = null               # the chosen element (null until the choice)
-## The colour of his reach ring and shots (Player.job_accent): the element's once he has one.
+## The colour of his shots (Player.job_accent): the element's once he has one.
 var accent: Color:
 	get:
 		return _form.accent if _dressed() else Pal.MAGE

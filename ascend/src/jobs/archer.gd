@@ -360,7 +360,7 @@ var _acts: Array[Dictionary] = []
 var _act_skill: Dictionary = {}
 var _act_skill_aw: Dictionary = {}
 var _rel_kind: int = K_B1
-## The colour of the reach ring (Player.job_accent) and of everything the hero shoots.
+## The colour of everything the hero shoots (Player.job_accent).
 var accent: Color = Pal.ARCHER
 # the bow
 var _str: float = 1.0                # 1 = the string is in the drawing hand

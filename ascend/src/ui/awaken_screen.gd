@@ -12,7 +12,7 @@ extends UiScreen
 ##
 ## Tap anywhere: the page clears in a moment and the cinematic plays. No hold, no meter.
 
-const NAME_MAX := 88               # the awakened name
+const NAME_MAX := 108              # the awakened name (lettered)
 const OPEN_TIME := 0.16            # the page clears
 const HINT := "터치해서 각성"
 
@@ -53,8 +53,8 @@ func layout() -> void:
 	var cv := canvas()
 	var col := UiKit.column(cv.x, maxf(UiKit.MARGIN, ui.inset_side + 12.0))
 	_cx = cv.x * 0.5
-	_name_fs = UiKit.fit(_name, NAME_MAX, col.y - 48.0, false, UiKit.T_HEAD)
-	_name_w = UiKit.tw(_name, _name_fs, false)
+	_name_fs = UiKit.sign_fit(_name, NAME_MAX, col.y - 48.0, UiKit.T_HEAD)
+	_name_w = UiKit.sign_w(_name, _name_fs)
 	_label_w = UiKit.tw(_label, UiKit.T_BODY, false)
 	_line = UiKit.lines_of(_job.awaken_tagline if _job != null else "", UiKit.T_BODY, col.y - 48.0, false, 2)
 	_line_w.resize(_line.size())
@@ -131,7 +131,7 @@ func _draw() -> void:
 	var y := _fig_y + 30.0 * _fig_s
 	if t >= 0.16:
 		var ne := UiKit.out(UiKit.prog(t, 0.16, 0.14))
-		UiKit.text(self, _cx, y + 10.0 * (1.0 - ne), _name, _name_fs, UiKit.a(UiKit.INK, ne), false, UiKit.C, _name_w)
+		UiKit.sign(self, _cx, y + 10.0 * (1.0 - ne), _name, _name_fs, UiKit.a(UiKit.INK, ne), UiKit.C, _name_w)
 	y += _name_fs + 22.0
 	if t >= 0.24:
 		var reach := 36.0 * UiKit.out(UiKit.prog(t, 0.24, 0.16))

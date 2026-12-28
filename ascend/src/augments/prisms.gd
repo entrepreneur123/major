@@ -1244,7 +1244,7 @@ static func _barrier(p: Player) -> void:
 		_nova(p, BARRIER_R, BARRIER_MULT, BARRIER_STUN, BARRIER_KNOCK, &"prism_barrier")
 	var on_draw := func(ci: CanvasItem, _fig: Rig.Joints) -> void:       # behind him: his hands and his weapon stay in sight
 		if st.mine and p.shield > 0.0 and not p.cloaked and not p.dead:
-			PrismLook.draw_barrier(ci, p.shield / maxf(p.max_hp * BARRIER_FRAC, 1.0), G.t - st.up_at, p.job_accent(), p.draw_face())
+			PrismLook.draw_barrier(ci, p.shield / maxf(p.max_hp * BARRIER_FRAC, 1.0), G.t - st.up_at, p.draw_face())
 	p.on(&"stage_start", on_stage, &"prism")
 	p.on(&"update", on_update, &"prism")
 	p.on(&"hurt", on_hurt, &"prism")

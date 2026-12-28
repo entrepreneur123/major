@@ -1,6 +1,6 @@
 class_name Reach
 ## THE EDGE OF THE HERO'S REACH, drawn as his job would draw it: a pattern of a few brush strokes that goes
-## round him once (Player.reach_paint). One pattern per job, one pale tone of its colour. Never closed, never
+## round him once (Player.reach_paint). One pattern per job, in ink. Never closed, never
 ## filled: a closed ring or a filled ground belongs to an enemy's warning.
 ##
 ## A pattern: how far apart it repeats (px along the ring), then its strokes. A stroke:

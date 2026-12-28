@@ -421,7 +421,7 @@ static func _stat_def(sid: String) -> Dictionary:
 ## was taken more than once.
 static func draw_tile(ci: CanvasItem, r: Rect2, it: Item) -> void:
 	if it.rarity == Rarity.COMMON:
-		UiKit.panel(ci, r, UiKit.PAPER, Rarity.col(Rarity.COMMON), UiKit.LINE, UiKit.RADIUS_S)
+		UiKit.panel(ci, r, UiKit.PAPER, UiKit.INK, UiKit.LINE, UiKit.RADIUS_S)
 	else:
 		UiKit.tile(ci, r, Rarity.tint(it.rarity, 0.12), UiKit.RADIUS_S)
 		Rarity.frame(ci, r, it.rarity, UiKit.LINE, UiKit.RADIUS_S)

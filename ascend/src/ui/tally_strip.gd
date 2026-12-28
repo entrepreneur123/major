@@ -13,7 +13,7 @@ extends Control
 ## the pad as if the strip were not there. It is never on the hero: while he stands where it wants to be, it is away.
 ## It counts real seconds, and only while no page is open.
 
-const H := 84.0
+const H := 80.0
 const MOST := 4                       # sources
 const IN := 0.16
 const OUT := 0.1
@@ -95,7 +95,7 @@ func place() -> void:
 	if not visible:
 		return
 	var col := UiKit.column(ui.size.x, maxf(UiKit.MARGIN, ui.inset_side + 12.0))
-	var bottom := ui.size.y - Cfg.ctrl_zone(ui.ctrl_scale) - ui.inset_bottom + 4.0
+	var bottom := ui.size.y - Cfg.ctrl_zone(ui.ctrl_scale) - ui.inset_bottom + 4.0 - 6.0 * ui.ctrl_scale      # (clear of an awakened button's rings)
 	_left = maxf(UiKit.tw(_sum, UiKit.T_BTN, false), 60.0) + 48.0
 	_cell = minf((col.y - _left - 8.0) / float(MOST), 150.0)
 	var w := _left + _cell * float(_rows.size()) + 8.0
@@ -163,8 +163,8 @@ func _draw() -> void:
 	var e := UiKit.pop(_k) if _on else UiKit.out(_k)
 	var r := Rect2(_rect.position + Vector2(-(_rect.end.x + 20.0) * (1.0 - e), 0.0), _rect.size)
 	UiKit.panel(self, r)
-	UiKit.text(self, r.position.x + 24.0, r.position.y + 12.0, "딜량", UiKit.T_CAP, UiKit.GREY, false)
-	UiKit.text(self, r.position.x + 24.0, r.position.y + 38.0, _sum, UiKit.T_BTN, UiKit.INK, false)
+	UiKit.text(self, r.position.x + 24.0, r.position.y + 10.0, "딜량", UiKit.T_CAP, UiKit.GREY, false)
+	UiKit.text(self, r.position.x + 24.0, r.position.y + 36.0, _sum, UiKit.T_BTN, UiKit.INK, false)
 	var most := _rows[0].dmg
 	for i in _rows.size():
 		var row := _rows[i]
@@ -172,7 +172,7 @@ func _draw() -> void:
 		TallyRows.draw_pic(self, Rect2(x, r.position.y + (H - TILE) * 0.5, TILE, TILE), row.it)
 		var bx := x + TILE + 10.0
 		var bw := _cell - TILE - 26.0
-		UiKit.text(self, bx, r.position.y + 17.0, "%d%%" % int(round(row.part * 100.0)), UiKit.T_BODY, UiKit.INK, false)
+		UiKit.text(self, bx, r.position.y + 15.0, "%d%%" % int(round(row.part * 100.0)), UiKit.T_BODY, UiKit.INK, false)
 		var u := UiKit.out(UiKit.prog(_t, LEAD + IN * 0.5 + 0.04 * float(i), GROW))
 		var bar := Rect2(bx, r.position.y + 54.0, bw, 10.0)
 		UiKit.mark(self, bar, UiKit.SOFT)

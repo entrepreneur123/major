@@ -543,7 +543,7 @@ func _paint_bench(ci: CanvasItem) -> void:
 
 
 func _text(ci: CanvasItem, at: Vector2, txt: String, size: int, col: Color, mid: bool = true) -> void:
-	var font := G.font_text
+	var font := G.font_bold
 	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x if mid else 0.0
 	ci.draw_string(font, at - Vector2(w * 0.5, 0.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 

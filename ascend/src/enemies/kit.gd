@@ -1,6 +1,6 @@
 class_name Kit
 ## THE ENEMY DRAWING KIT. Every enemy is drawn by the same hand as the hero: a white shape with one
-## even line (Rig.LW) in the enemies' slate (Pal.ENEMY; black is the hero's), told apart by its SILHOUETTE, with two dark
+## even line (Rig.LW) in ink (Pal.ENEMY), told apart by its SILHOUETTE, with two dark
 ## dot eyes for life. ONE idea each and nothing that does not say it: twenty of them stand on the field at once.
 ##
 ## ---- An enemy is a PICTURE ---------------------------------------------------------------------------
@@ -151,7 +151,7 @@ static func begin(e: Enemy, in_transform: bool = false) -> Vector2:
 	var winding := not e.telegraphs.is_empty() and not dying
 	# `flash` is set by a hit (together with `jitter`) and by tells (a warning appears, an aim
 	# locks). A hit shows the body solid; a tell blinks it solid DANGER for about TELL_T and then
-	# goes straight back to line art — never through the black "struck" look, nothing hit it.
+	# goes straight back to line art — never through the dark "struck" look, nothing hit it.
 	var struck := e.flash > 0.0 and e.jitter > 0.0
 	var tell := e.flash > TELL_REST and not struck and not dying
 	solid = struck or tell
@@ -167,7 +167,7 @@ static func begin(e: Enemy, in_transform: bool = false) -> Vector2:
 	shade = GREY_L
 	dim = GREY_M
 	if solid:
-		fill = Pal.DANGER if tell else Pal.ENEMY
+		fill = Pal.DANGER if tell else Pal.STRUCK
 		line = fill
 		mark = Pal.LIGHT
 		shade = fill

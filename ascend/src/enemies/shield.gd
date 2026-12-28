@@ -517,12 +517,13 @@ func draw_body() -> void:
 		Kit.free = true                                       # the shove is as fast as it is
 	var out := _s[OUT] if not preview else 27.0
 	var duck := _s[DUCK]
-	# the guarded arc on the ground: exactly the directions the shield blocks
-	if live and _guarding():
+	# the guarded arc on the ground: exactly the directions the shield blocks (not while the two sides only look at each other:
+	# the round's words stand right under him then)
+	if live and _guarding() and not (G.dir != null and G.dir.facing_off()):
 		var mid := gd.angle()
 		var half := deg_to_rad(FRONT_HALF_DEG)
 		_on_screen(true)
-		Ink.ring(self, Vector2.ZERO, 46.0, 3.0, Pal.COURT_MID, 1.0, mid - half, mid + half)
+		Ink.ring(self, Vector2.ZERO, 46.0, 3.0, Pal.DARK, 1.0, mid - half, mid + half)
 		_on_screen(false)
 	# where the door is
 	var hang := 0.0
@@ -678,7 +679,7 @@ func _door_as(gd: Vector2, fall: float) -> void:
 		if state == &"windup":
 			col = Pal.DANGER
 		elif G.t < _block_until:
-			col = Kit.line
+			col = Pal.STRUCK          # (in the ink of its lines the door would be one black slab)
 	var w := absf(gd.y)
 	var at := _d_at
 	var tip := _d_tip

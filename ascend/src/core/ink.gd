@@ -60,7 +60,7 @@ uniform sampler2D fx_page6 : hint_default_black, filter_linear_mipmap, repeat_di
 uniform sampler2D fx_page7 : hint_default_black, filter_linear_mipmap, repeat_disable;
 const vec3 FX_INK = vec3(0.0667, 0.0667, 0.0784);     // Pal.DARK
 const vec3 FX_GOLD = vec3(1.0, 0.7059, 0.0);          // Pal.CRIT
-const vec3 FX_FOE = vec3(0.3137, 0.3373, 0.4039);     // Pal.ENEMY
+const vec3 FX_FOE = FX_INK;                           // Pal.ENEMY
 
 // A drawing of the held pictures. UV.x = 40 + 2 x slot + u, UV.y = 2 x mode + v (mode 1: white is gold, 2: one tone,
 // 3: ink and the middle tone are two strengths of dye, 4: as it is; in 3 and 4 dye.a thins what the lines hold, never the lines; 5: the ink is an enemy's).

@@ -2157,8 +2157,10 @@ func _fx_cine_cross(p: Player) -> void:
 	G.fx.play_line(A_ISSEN, c - d * 470.0, c + d * 470.0, 74.0, 0.36, {"col": Pal.AWAKEN, "under": true})      # (under him: his face stays free)
 	_moon_cut(p.position + Vector2(0.0, -230.0), -20.0, 0.4)
 	G.fx.shake(0.45)
-	G.fx.text(c + Vector2(0.0, -150.0), awaken_name, Pal.AWAKEN, 58, 1.4)
-	G.fx.text(c + Vector2(0.0, -100.0), "닌자 각성", Pal.DARK, 26, 1.4)
+	# without the awakening screen (bot / headless) the job floats the name itself
+	if G.ui == null or not G.ui_rounds or not G.ui.has_method("open_awaken"):
+		G.fx.text(c + Vector2(0.0, -150.0), awaken_name, Pal.AWAKEN, 58, 1.4)
+		G.fx.text(c + Vector2(0.0, -100.0), "닌자 각성", Pal.DARK, 26, 1.4)
 
 
 ## 1.45 — bars out, the light comes back.

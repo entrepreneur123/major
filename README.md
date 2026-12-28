@@ -80,7 +80,7 @@
 | `ascend/src/enemies`, `src/stages` | 적과 스테이지별 진형 |
 | `ascend/src/ui` | 화면과 버튼 |
 | `ascend/src/test` | 자동 플레이 봇, 스크린샷 등 개발용 도구 |
-| `ascend/assets` | 글꼴(East Sea Dokdo와 Gaegu를 `tools/gen_fonts.py`로 게임에 맞게 다듬은 것, 둘 다 SIL OFL 1.1), 효과음, 붓으로 그린 그림(`fx`: 전투 효과, 적의 공격 범위, 스킬 버튼, 증강 카드) |
+| `ascend/assets` | 글꼴(읽는 글자는 Pretendard, SIL OFL 1.1. 큰 제목의 손글씨는 `tools/gen_sign.py`가 그린다), 효과음, 붓으로 그린 그림(`fx`: 전투 효과, 적의 공격 범위, 스킬 버튼, 증강 카드) |
 | `ascend/tools` | 빌드, 실행, 점검 스크립트. `gen_fx.py`가 `tools/fx`의 그림 코드로 `assets/fx`를 만듭니다 |
 | `ascend/store` | 스토어 등록 그림과 글 초안, 출시 전에 소유자가 할 일 목록(`README.md`). 앱에는 들어가지 않습니다 |
 | `ascend/shelf/bosses` | 보관: 보스 3종(두억시니, 야차, 무당)의 동작 코드. 예전 그림체라 아직 게임에 넣지 않았습니다 |

@@ -198,12 +198,11 @@ class Layer extends Node2D:
 class Warm extends Node2D:
 	func _draw() -> void:
 		Ink.disc(self, Vector2.ZERO, 2.0, Pal.LIGHT)
-		# the figures of a blow, at every size they are rasterised at: the brush letters are rich in points, and the first time
-		# each was asked for in a fight cost a frame of its own (7 ms on a computer)
+		# the figures of a blow, at every size they are rasterised at: made here and not in the frame of the first blow
 		var none := Color(1, 1, 1, 0)
 		for g in TXT_SETS:
-			draw_string_outline(G.font_title, Vector2.ZERO, "0123456789-+", HORIZONTAL_ALIGNMENT_LEFT, -1, g.y, g.z, none)
-			draw_string(G.font_title, Vector2.ZERO, "0123456789-+", HORIZONTAL_ALIGNMENT_LEFT, -1, g.y, none)
+			draw_string_outline(G.font_black, Vector2.ZERO, "0123456789-+", HORIZONTAL_ALIGNMENT_LEFT, -1, g.y, g.z, none)
+			draw_string(G.font_black, Vector2.ZERO, "0123456789-+", HORIZONTAL_ALIGNMENT_LEFT, -1, g.y, none)
 
 
 class Screen extends Control:
@@ -351,7 +350,7 @@ func _ready() -> void:
 	_warm.material = Actor.flat_mat(Pal.LIGHT)
 	add_child(_warm)
 	Actor.flat_mat(Pal.DARK)
-	Actor.flat_mat(Pal.ENEMY)
+	Actor.flat_mat(Pal.STRUCK)
 	Actor.flat_mat(Pal.HURT)
 
 
@@ -1281,7 +1280,7 @@ func number(pos: Vector2, amount: float, crit: bool = false, col: Color = Pal.DA
 ## one for its crits). A new hit within NUM_JOIN is added to it — it jumps back to its place over the
 ## body, pops again and counts up — so a fast or many-armed build shows one number per enemy that
 ## keeps growing, not a column of small ones. Feel.hit uses this.
-## The look: the brush (G.font_title), white inside a thin ink outline (a job's accent keeps its colour),
+## The look: heavy figures (G.font_black), white inside a thin ink outline (a job's accent keeps its colour),
 ## a crit gold and clearly bigger. Numbers born on one spot FAN OUT round it — straight up, then
 ## 30°, 60°, 90° to either side, each a step further out — so a stack opens like a hand of cards.
 ## `quiet` = a burn or a side hit: it is added to a number that is there, but never makes it jump or live longer, and it
@@ -1929,7 +1928,7 @@ func _tick_corpses(dt: float, rdt: float) -> void:
 		if not c.live:
 			c.live = true
 			if c.loud:
-				c.e.tone_hold(Pal.ENEMY)
+				c.e.tone_hold(Pal.STRUCK)
 			else:
 				c.e.tone_off()
 		if world.frozen:
@@ -2165,7 +2164,7 @@ const TXT_SETS: Array[Vector3i] = [Vector3i(22, 40, 10), Vector3i(34, 64, 12), V
 
 
 func _draw_texts(ci: CanvasItem) -> void:
-	var font := G.font_title
+	var font := G.font_black
 	var f := Cfg.FIELD
 	for t in _texts:
 		var g := TXT_SETS[0] if t.size <= TXT_SETS[0].x else (TXT_SETS[1] if t.size <= TXT_SETS[1].x else TXT_SETS[2])
@@ -2696,13 +2695,13 @@ static var _clen := PackedFloat32Array()
 static var _cval := PackedFloat32Array()
 
 
-## One of the two inks (his black, their slate): it is drawn as a line and never fills a shape.
+## The ink: it is drawn as a line and never fills a shape.
 static func _is_ink(c: Color) -> bool:
-	return c.r + c.g + c.b < 0.36 or c == Pal.ENEMY
+	return c.r + c.g + c.b < 0.36
 
 
 ## The mode a two-tone drawing is laid in: what an enemy makes (their ink, their red) and what glances off him has its lines
-## in the enemies' ink.
+## in Pal.ENEMY (now the same black as everybody's: Pal).
 static func _pen(c: Color) -> int:
 	return Brush.FOE if c == Pal.ENEMY or c == Pal.DANGER or c == Pal.MID else Brush.PLAIN
 

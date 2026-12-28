@@ -20,7 +20,8 @@ extends UiScreen
 ##     ( 홈으로 ) (      다시 하기      )
 ## 다시 하기 is the obvious action: death → result → 다시 → fighting is two taps.
 
-const NUM_FS := 116                # the round
+const NUM_FS := 116                # the round (lettered, G.font_tall) ...
+const NUM_CAP := 0.9               # ... and how tall its figures are, in em
 const ROW := 78.0                  # a row of the damage list
 const TILE := 58.0                 # its picture
 const GROW := 0.3                  # a bar runs out in this long
@@ -146,7 +147,7 @@ func layout() -> void:
 	var by := cv.y - ui.inset_bottom - UiKit.MARGIN - h
 	_b_title.rect = Rect2(_col.x, by, 208.0, h)
 	_b_retry.rect = Rect2(_col.x + 208.0 + 14.0, by, _col.y - 208.0 - 14.0, h)
-	_stage_w = UiKit.tw(_stage, NUM_FS, false)
+	_stage_w = G.font_tall.get_string_size(_stage, HORIZONTAL_ALIGNMENT_LEFT, -1.0, NUM_FS).x
 	_news_fs = UiKit.fit(_news, UiKit.T_BODY, _col.y - (34.0 if _won else 0.0), true)
 	_who_fs = UiKit.fit(_who, UiKit.T_BODY, _col.y - FIG_W, false)
 	_top = ui.my + 24.0
@@ -278,7 +279,7 @@ func _draw() -> void:
 	if t >= 0.05:
 		var s := lerpf(1.18, 1.0, UiKit.pop(UiKit.prog(t, 0.05, UiKit.DUR_IN)))
 		draw_set_transform(Vector2(x + _stage_w * 0.5, y + NUM_FS * 0.5), 0.0, Vector2(s, s))
-		UiKit.text(self, 0.0, -NUM_FS * 0.5, _stage, NUM_FS, UiKit.INK, false, UiKit.C, _stage_w)
+		draw_string(G.font_tall, Vector2(-_stage_w * 0.5, NUM_CAP * float(NUM_FS) * 0.5), _stage, HORIZONTAL_ALIGNMENT_LEFT, -1.0, NUM_FS, UiKit.INK)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _record and t >= 0.22:
 		# 신기록: the one gold mark of the page, beside the number
@@ -298,7 +299,7 @@ func _draw() -> void:
 		if _won:
 			UiKit.check(self, Vector2(_col.x + 13.0, _news_y + _news_fs * 0.5), 13.0, UiKit.DONE, UiKit.pop(UiKit.prog(t, 0.2, UiKit.DUR_IN)))
 	if _dealt != "":
-		UiKit.text(self, _col.x, _head_y, "딜량", UiKit.T_NAME, UiKit.a(UiKit.INK, e), false)
+		UiKit.sign(self, _col.x, _head_y - 8.0, "딜량", UiKit.T_NAME + 14, UiKit.a(UiKit.INK, e))
 		UiKit.text(self, _col.x + _col.y, _head_y, _dealt, UiKit.T_NAME, UiKit.a(UiKit.INK, e), false, UiKit.R)
 		UiKit.rule(self, _col.x, _col.x + _col.y * e, _head_y + UiKit.T_NAME + 12.0, UiKit.INK, UiKit.LINE)
 	draw_buttons()

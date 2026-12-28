@@ -41,7 +41,7 @@ const CARD_H_TIGHT := 112.0        # a short screen with the hero's sheet above 
 const SHEET_GAP := 14.0            # the hero's sheet → the round's title
 const CHIP_FS := 20                # the grade chip on a card
 const PAD := 14.0                  # card edge → picture tile
-const NAME_GAP := 16.0            # the name of a card → its first line (the brush hangs lower than a printed letter)
+const NAME_GAP := 10.0             # the name of a card → its first line
 const TEXT_GAP := 26.0             # tile → words
 const TEXT_R := 24.0               # words → card edge
 const NAME_JOB := 48               # a job's name (a larger card)
@@ -396,7 +396,7 @@ func layout() -> void:
 		c.body_fs = UiKit.T_BODY
 		c.body = UiKit.lines_of(line, UiKit.T_BODY, tw_max, false, 3)
 		var cap_h := (UiKit.T_CAP + 12.0) if c.cap != "" else 0.0
-		var room := h - 28.0 - cap_h - c.title_fs - 10.0
+		var room := h - 28.0 - cap_h - c.title_fs - NAME_GAP
 		if c.body.size() > 2 or c.body.size() * 34.0 - 8.0 > room:
 			# too long for two lines at body size: one step down the scale instead of cutting copy
 			c.body_fs = UiKit.T_CAP
@@ -419,7 +419,7 @@ func layout() -> void:
 func _place_tally(right: float, w: float) -> void:
 	if not _btn_tally.shown:
 		return
-	var room := w - UiKit.tw(_title, UiKit.T_TITLE, false) - 24.0 - TALLY_WORD
+	var room := w - UiKit.sign_w(_title, UiKit.T_TITLE) - 24.0 - TALLY_WORD
 	_told_n = clampi(int(room / TALLY_CELL), 0, _told.size())
 	while _told_n > 0:
 		var items: Array[StatSheet.Item] = []
@@ -732,7 +732,7 @@ func _draw() -> void:
 	var picking := _state == PICK
 	if not picking:
 		var te := UiKit.out(UiKit.prog(t, 0.0, 0.12))
-		UiKit.text(self, _title_at.x - 14.0 * (1.0 - te), _title_at.y, _title, UiKit.T_TITLE, UiKit.a(UiKit.INK, te), false)
+		UiKit.sign(self, _title_at.x - 14.0 * (1.0 - te), _title_at.y, _title, UiKit.T_TITLE, UiKit.a(UiKit.INK, te))
 		if _sub != "":
 			UiKit.text(self, _title_at.x, _title_at.y + UiKit.T_TITLE + 10.0, _sub, UiKit.T_CAP, UiKit.a(UiKit.GREY, te), false)
 		draw_buttons()
@@ -804,11 +804,11 @@ func _draw_card(c: Card, selected: bool) -> void:
 	var pad := (c.rect.size.y - c.side) * 0.5
 	var tile := Rect2(-half.x + pad, -half.y + pad, c.side, c.side)
 	draw_set_transform(c.mid, c.rot, Vector2(c.sc, c.sc))
-	# the panel: outlined in its grade's colour; thick when it is the chosen one, pale when another is
+	# the panel: outlined in its grade's colour (a common one in ink); thick when it is the chosen one
 	var hand := UiKit.hand_at(c.rect)
 	UiKit.tile(self, r, UiKit.PAPER, UiKit.RADIUS, hand)
 	if c.rarity == Rarity.COMMON:
-		UiKit.panel(self, r, Color(0, 0, 0, 0), UiKit.INK.lerp(UiKit.FAINT, c.dim * 0.8), UiKit.LINE_BOLD if selected else UiKit.LINE, UiKit.RADIUS, hand)
+		UiKit.panel(self, r, Color(0, 0, 0, 0), UiKit.INK, UiKit.LINE_BOLD if selected else UiKit.LINE, UiKit.RADIUS, hand)
 	else:
 		Rarity.frame(self, r, c.rarity, UiKit.LINE_BOLD if selected else UiKit.LINE + 0.5, UiKit.RADIUS, 1.0 - 0.6 * c.dim, hand)
 	# the picture on its tile, tinted with the grade

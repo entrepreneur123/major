@@ -2060,7 +2060,7 @@ class Bound extends Node2D:
 		var p0 := c + Vector2(cos(a0) * rx, sin(a0) * rx * 0.4)
 		var p1 := c + Vector2(cos(am) * rx, sin(am) * rx * 0.4)
 		var p2 := c + Vector2(cos(a1) * rx, sin(a1) * rx * 0.4)
-		Ink.stroke(self, p0, p1, w, Pal.DARK)          # (a ring in the job's colour at somebody's feet means the hero)
+		Ink.stroke(self, p0, p1, w, Pal.DARK)          # (a coloured ring at somebody's feet means the hero)
 		Ink.stroke(self, p1, p2, w, Pal.DARK)
 
 

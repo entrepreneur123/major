@@ -30,7 +30,7 @@ const CLOCK_GAP := 32.0        # between the clock and the middle of the pause m
 const STAGE_POP := 1.8         # "스테이지 N" lands this big at a stage start ...
 const STAGE_HELD := 1.4        # ... is held at this size for a moment, then settles to 1
 const STAGE_GAP := 24.0        # ... and stays this far from the HP number and the pause mark while it is big
-const BIG_WORD := 40           # a boss's name, 클리어 (row 2, inside the strip)
+const BIG_WORD := 50           # a boss's name, 클리어 (lettered; row 2, inside the strip)
 const NOTE_TIME := 2.4
 const BACK_FADE := 16.0        # the strip's ground thins out over this many px below its lower edge
 const TOAST_TIME := 1.4
@@ -256,8 +256,8 @@ func _big(kind: StringName, text: String, size_px: int, hold: float) -> void:
 		return
 	_big_kind = kind
 	_big_text = text
-	_big_size = UiKit.fit(text, size_px, (_x1 - _x0) - 16.0, true, UiKit.T_CAP)
-	_big_w = UiKit.tw(text, _big_size, true)
+	_big_size = UiKit.sign_fit(text, size_px, (_x1 - _x0) - 16.0, UiKit.T_CAP)
+	_big_w = UiKit.sign_w(text, _big_size)
 	_big_t = 0.0
 	_big_hold = hold
 	queue_redraw()
@@ -550,5 +550,7 @@ func _draw_big() -> void:
 				s = 1.0 + 0.25 * q
 				alpha = 1.0 - q
 	draw_set_transform(at, 0.0, Vector2(s, s))
-	UiKit.text_edge(self, 0.0, -float(_big_size) * 0.5, _big_text, _big_size, UiKit.a(UiKit.INK, alpha), 10, true, UiKit.C, _big_w)
+	var o := Vector2(-_big_w * 0.5, float(_big_size) * (UiKit.BASE - 0.5))
+	draw_string_outline(G.font_sign, o, _big_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, _big_size, 10, UiKit.a(UiKit.PAPER, alpha))
+	draw_string(G.font_sign, o, _big_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, _big_size, UiKit.a(UiKit.INK, alpha))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

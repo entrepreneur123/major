@@ -5,7 +5,7 @@ extends UiScreen
 ## what the engine itself is built with (Engine.get_copyright_info / get_license_info). It lies over the home screen (설정).
 ##
 ##     앱 정보
-##     ASCEND 0.12.0
+##     ASCEND 0.13.0
 ##     개인정보
 ##     이 앱은 개인정보를 수집하거나 …             page 1; from page 2 on: small print
 ##                        1 / 61
@@ -20,11 +20,11 @@ const BTN := 88.0
 const TELLS: Array[Array] = [
 	["개인정보", "이 앱은 개인정보를 수집하거나 전송하지 않습니다. 인터넷 권한도 쓰지 않습니다."],
 	["게임 기록", "이 기기에 저장됩니다. 휴대폰의 백업 기능을 켜 두면 사용자의 구글 계정에도 보관될 수 있습니다. 백업이 없으면 앱을 지울 때 기록도 지워집니다."],
-	["오픈소스", "글꼴 East Sea Dokdo, Gaegu (SIL OFL 1.1). 게임 엔진 Godot Engine (MIT). 라이선스 전문은 다음 장부터 있습니다."],
+	["오픈소스", "글꼴 Pretendard (SIL OFL 1.1). 게임 엔진 Godot Engine (MIT). 라이선스 전문은 다음 장부터 있습니다."],
 ]
 const TELL_PITCH := 38.0
 
-const FONTS := {"res://assets/fonts/OFL-EastSeaDokdo.txt": "East Sea Dokdo", "res://assets/fonts/OFL-Gaegu.txt": "Gaegu"}
+const FONTS := {"res://assets/fonts/OFL.txt": "Pretendard"}
 
 static var _all := PackedStringArray()     # the whole text, a line of the page each (made once)
 
@@ -66,7 +66,7 @@ static func version() -> String:
 ## Everything that has to be said, in lines.
 static func lines() -> PackedStringArray:
 	var out := PackedStringArray()
-	_put(out, "글꼴 · East Sea Dokdo와 Gaegu를 이 게임에 맞게 고쳐 쓴다. 두 글꼴과 고친 글꼴 모두 SIL Open Font License 1.1을 따른다.\n")
+	_put(out, "글꼴 · Pretendard. SIL Open Font License 1.1을 따른다. (큰 제목의 손글씨는 이 게임을 위해 그린 것이다.)\n")
 	for path: String in FONTS:
 		_put(out, "\n— %s\n" % FONTS[path])
 		_put(out, FileAccess.get_file_as_string(path))
@@ -198,7 +198,7 @@ func back() -> bool:
 
 func _draw() -> void:
 	wash()
-	UiKit.text(self, _col.x, ui.my + 18.0, "앱 정보" if _at == 0 else "오픈소스 라이선스", UiKit.T_TITLE, UiKit.INK, false)
+	UiKit.sign(self, _col.x, ui.my + 18.0, "앱 정보" if _at == 0 else "오픈소스 라이선스", UiKit.T_TITLE, UiKit.INK)
 	if _at == 0:
 		_draw_tells()
 	for i in mini(_per, _all.size() - (_at - 1) * _per) if _at > 0 else 0:

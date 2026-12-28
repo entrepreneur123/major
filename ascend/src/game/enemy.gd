@@ -943,9 +943,9 @@ func apply_hit(h: Hit) -> void:
 		if d.length_squared() < 0.0001:
 			d = Vector2(-facing, 0.0)
 		var small := h.feel == &"proc"
-		# white, then its own ink all over. The white frame needs a drawing behind the body to stand on
+		# white, then one dark tone all over. The white frame needs a drawing behind the body to stand on
 		# (the starburst, a blast); on bare paper it would only make the body vanish, so small hits
-		# go straight to ink. Never black: a black figure on the field is the hero.
+		# go straight to the dark one. Never black: in a crowd under fire those are blots that flicker (Pal.STRUCK).
 		var style: StringName = row.style
 		var pw: float = row.power
 		var touch := Touch.of(h)               # whose hand it was: how the body gives, slides and shakes
@@ -961,7 +961,7 @@ func apply_hit(h: Hit) -> void:
 		hurt_dir = d.normalized()
 		hurt_until = G.t + (0.07 if small else HURT_LOOK)
 		_solid_until = G.rt + 0.03 if radius * draw_scale >= BIG_BODY else -1.0
-		hit_blink(Pal.LIGHT if backed else Pal.ENEMY, Pal.ENEMY, 0.017 if total >= 1.6 else 0.0, 0.017 if small else 0.034)
+		hit_blink(Pal.LIGHT if backed else Pal.STRUCK, Pal.STRUCK, 0.017 if total >= 1.6 else 0.0, 0.017 if small else 0.034)
 		var sq: float = float(row.squash) + (0.06 if h.crit else 0.0)
 		if touch.is_empty():
 			shake_kind = &""

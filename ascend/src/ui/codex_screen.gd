@@ -651,7 +651,7 @@ func back() -> bool:
 
 func _draw() -> void:
 	wash()
-	UiKit.text(self, _head_at.x, _head_at.y, "도감", UiKit.T_TITLE, UiKit.INK, false)
+	UiKit.sign(self, _head_at.x, _head_at.y, "도감", UiKit.T_TITLE, UiKit.INK)
 	if _page >= 0:
 		_draw_page()
 	elif _tab == ENEMY:

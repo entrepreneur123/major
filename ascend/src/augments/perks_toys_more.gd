@@ -523,7 +523,7 @@ class Finger extends PerksToys.Toy:
 		var big := PerksToys._big(e)
 		var t := sec * (PerksToysMore.FLICK_ELITE if big and not e.leads() else 1.0)
 		e.stun(t)
-		e.hit_blink(Pal.LIGHT, Pal.DARK, 0.034)
+		e.hit_blink(Pal.LIGHT, Pal.STRUCK, 0.034)
 		e.hit_squash(way, 0.3)
 		e.hit_reel(way, 0.5)
 		if not e.leads():

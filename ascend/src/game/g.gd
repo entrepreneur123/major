@@ -17,9 +17,10 @@ var rng := RandomNumberGenerator.new()      # combat rolls (crit, drops)
 var rng_fx := RandomNumberGenerator.new()   # cosmetic only — never use for gameplay
 var seed_base: int = 12345
 
-var font_title: Font                   # the brush: big words and numbers
-var font_text: Font                    # the pen: everything that is read
-var font_head: Font                    # the pen pressed harder: small headings and small numbers
+var font_black: Font                   # Pretendard: everything that is read ...
+var font_bold: Font
+var font_sign: Font                    # the hand-lettered title card: the few BIG words (tools/gen_sign.py) ...
+var font_tall: Font                    # ... and its tall thin cut: ASCEND, a round's number
 
 # options (user args after "--")
 var args: Dictionary = {}
@@ -56,12 +57,10 @@ func _enter_tree() -> void:
 		new_seed()
 	rng.seed = seed_base + 7
 	rng_fx.seed = seed_base + 99
-	font_title = _font("res://assets/fonts/Hand-Title.ttf")
-	font_text = _font("res://assets/fonts/Hand-Text.ttf")
-	var pressed := FontVariation.new()
-	pressed.base_font = font_text
-	pressed.variation_embolden = 0.55
-	font_head = pressed
+	font_black = _font("res://assets/fonts/Pretendard-Black.otf")
+	font_bold = _font("res://assets/fonts/Pretendard-SemiBold.otf")
+	font_sign = _sign("res://assets/fonts/Sign.ttf", font_black)
+	font_tall = _sign("res://assets/fonts/Sign-Tall.ttf", font_sign)
 
 
 ## A new run rolls its own seed (cards, formations, crits). With --seed=N every run is N: tests repeat.
@@ -79,6 +78,14 @@ func _font(path: String) -> Font:
 		if f != null:
 			return f
 	return ThemeDB.fallback_font
+
+
+## The lettering, with a face to stand in for what it does not have (a syllable nobody uses).
+func _sign(path: String, other: Font) -> Font:
+	var f := _font(path)
+	if f is FontFile:
+		(f as FontFile).fallbacks = [other]
+	return f
 
 
 ## 0 none | 1 light | 2 medium | 3 heavy

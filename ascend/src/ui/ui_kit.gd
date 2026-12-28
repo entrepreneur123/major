@@ -1,6 +1,6 @@
 class_name UiKit
-## The whole UI vocabulary. QUIET, FLAT and INKED BY HAND: few words, a lot of air; two hands write everything (a brush for what
-## is big, a pen for what is read: G.font_title, G.font_text), a panel is a white shape with ONE thin pen line round it, the one
+## The whole UI vocabulary. QUIET, FLAT and INKED BY HAND: few words, a lot of air; everything that is READ is set in Pretendard,
+## the few BIG words of a page (its title, ASCEND, the words of a round) are lettered with a felt pen: sign(); a panel is a white shape with ONE thin pen line round it, the one
 ## obvious button of a screen is a single stroke of a loaded brush. The hand is in the LINE and nowhere else: flat fills, no drop
 ## shadows, no ornaments, no textures, no gradients. Colour is ink, white, two greys — plus the job's one accent where something
 ## is chosen and gold for the rarest. A screen is text, a few panels, the game's own figure and the small pictures of CardArt.
@@ -10,16 +10,16 @@ class_name UiKit
 ##
 ## Text: every helper takes the TOP of the line box as y. A line box is exactly `size` px tall and
 ## Hangul, digits and capitals sit optically centred in it, so "centre a 36 px label in a 96 px
-## button" is simply y = top + (96 - 36) / 2. (The two hands were fitted to one line box: tools/gen_fonts.py.) `heavy` is for
-## the small words that head something and the small numbers that matter; from T_BTN up everything is the brush anyway.
+## button" is simply y = top + (96 - 36) / 2. (The lettering has the same line box: tools/gen_sign.py.) The calm face
+## (SemiBold, `heavy` = false) sets nearly everything; the heavy one is for the small words that head something and for numbers.
 ## Drawing goes through Ink quads (they batch) on a CanvasItem that carries Ink.mat().
 
 # --- type scale ----------------------------------------------------------------------------------------
 const T_CAP := 22          # captions, meta, the small print
 const T_BODY := 26         # one-line descriptions, table rows
-const T_BTN := 36          # words on buttons
+const T_BTN := 32          # words on buttons
 const T_NAME := 40         # card names, row labels
-const T_TITLE := 46        # the title of a screen
+const T_TITLE := 60        # the title of a screen (lettered)
 const T_HEAD := 56         # (older screens) screen titles
 const T_HUGE := 128        # the few big moments (the title, a result)
 
@@ -88,18 +88,15 @@ static func leave(u: float) -> float:
 
 # --- text --------------------------------------------------------------------------------------------
 
-## The brush for what is big (words on buttons and up), the pen for what is read, pressed harder where it is `heavy`.
-static func font(heavy: bool, size: int = 0) -> Font:
-	if size >= T_BTN:
-		return G.font_title
-	return G.font_head if heavy else G.font_text
+static func font(heavy: bool) -> Font:
+	return G.font_black if heavy else G.font_bold
 
 
 ## Width of one line. Measure in layout(), not in _draw().
 static func tw(s: String, size: int, heavy: bool = true) -> float:
 	if s == "":
 		return 0.0
-	return font(heavy, size).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return font(heavy).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
 ## One line. `y` = top of the line box; `x` = left / centre / right edge depending on `align`.
@@ -112,7 +109,7 @@ static func text(ci: CanvasItem, x: float, y: float, s: String, size: int, col: 
 		if w < 0.0:
 			w = tw(s, size, heavy)
 		x -= w * 0.5 if align == C else w
-	ci.draw_string(font(heavy, size), Vector2(x, y + float(size) * BASE), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	ci.draw_string(font(heavy), Vector2(x, y + float(size) * BASE), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 
 ## text() for words that sit on top of the world: a paper-coloured edge keeps them off the line art.
@@ -125,9 +122,30 @@ static func text_edge(ci: CanvasItem, x: float, y: float, s: String, size: int, 
 			w = tw(s, size, heavy)
 		x -= w * 0.5 if align == C else w
 	var at := Vector2(x, y + float(size) * BASE)
-	var f := font(heavy, size)
+	var f := font(heavy)
 	ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, edge, Color(edge_col.r, edge_col.g, edge_col.b, edge_col.a * col.a))
 	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+
+## A BIG word, lettered (G.font_sign): the title of a page and the like, never anything one has to read. Same line box as text().
+static func sign(ci: CanvasItem, x: float, y: float, s: String, size: int, col: Color, align: int = L, w: float = -1.0) -> void:
+	if s == "" or col.a <= 0.004:
+		return
+	if align != L:
+		if w < 0.0:
+			w = sign_w(s, size)
+		x -= w * 0.5 if align == C else w
+	ci.draw_string(G.font_sign, Vector2(x, y + float(size) * BASE), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+
+static func sign_w(s: String, size: int) -> float:
+	return G.font_sign.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
+## Largest size ≤ `size` at which the lettered word fits `max_w` (never below `min_size`). It scales, so it is measured once.
+static func sign_fit(s: String, size: int, max_w: float, min_size: int) -> int:
+	var w := sign_w(s, size)
+	return size if w <= max_w else maxi(min_size, int(floorf(float(size) * max_w / w)))
 
 
 ## Largest size ≤ `size` at which `s` fits `max_w` (never below `min_size`).
@@ -462,12 +480,11 @@ static var _KNOB := Ink.closed_curve(PackedVector2Array([
 ## runs in behind the knob as it goes over to "on".
 static func toggle_mark(ci: CanvasItem, c: Vector2, on: float, col: Color = INK) -> void:
 	var r := Rect2(c.x - 35.0, c.y - 19.0, 70.0, 38.0)
-	var pen := GREY.lerp(col, on)
-	box(ci, r, PAPER, pen, LINE, 19.0, 1)
+	box(ci, r, PAPER, INK, LINE, 19.0, 1)
 	var x := lerpf(r.position.x + 19.0, r.end.x - 19.0, on)
 	if on > 0.02:
 		mark(ci, Rect2(r.position + Vector2(4.5, 5.0), Vector2(x - r.position.x + 8.0, r.size.y - 10.0)), col)
-	Ink.form(ci, _KNOB, Vector2(x, c.y), Vector2.RIGHT, Vector2.DOWN, PAPER, pen, LINE, Vector2.ZERO, 1)
+	Ink.form(ci, _KNOB, Vector2(x, c.y), Vector2.RIGHT, Vector2.DOWN, PAPER, INK, LINE, Vector2.ZERO, 1)
 
 
 ## A tick mark in a flat disc: "this one is chosen".
@@ -508,21 +525,20 @@ static func column(canvas_w: float, side: float = MARGIN) -> Vector2:
 	return Vector2((canvas_w - w) * 0.5, w)
 
 
-## One line with its letters set apart by `track` px (the title's wide, calm setting). `x` = centre.
-static func text_tracked(ci: CanvasItem, x: float, y: float, s: String, size: int, col: Color, track: float, heavy: bool = false) -> void:
+## The game's name: one line of the tall lettering, its letters set apart by `track` px. `x` = centre, `base` = the line it stands on.
+static func text_tracked(ci: CanvasItem, x: float, base: float, s: String, size: int, col: Color, track: float) -> void:
 	if s == "" or col.a <= 0.004:
 		return
-	var f := font(heavy, size)
-	var total := tracked_w(s, size, track, heavy)
-	var cx := x - total * 0.5
+	var f := G.font_tall
+	var cx := x - tracked_w(s, size, track) * 0.5
 	for i in s.length():
 		var ch := s[i]
-		ci.draw_string(f, Vector2(cx, y + float(size) * BASE), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+		ci.draw_string(f, Vector2(cx, base), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 		cx += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + track
 
 
-static func tracked_w(s: String, size: int, track: float, heavy: bool = false) -> float:
-	var f := font(heavy, size)
+static func tracked_w(s: String, size: int, track: float) -> float:
+	var f := G.font_tall
 	var total := 0.0
 	for i in s.length():
 		total += f.get_string_size(s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -583,6 +599,7 @@ class Btn:
 	var down: bool = false
 	var born: float = 0.0                # screen time at which it enters (entrance pop)
 	var accent: Color = UiKit.INK        # SOLID: the shape's colour
+	var lettered: bool = false           # its word is a BIG one (UiKit.sign): the doors to the pages that are titled so
 
 	var _press: float = 0.0              # 0 -> 1 while held (scale)
 	var _kick: float = 0.0               # 1 -> 0 after a release (overshoot back)
@@ -656,8 +673,12 @@ class Btn:
 		var room := rect.size.x - (rect.size.y * 0.7 if brushed else 20.0)
 		if _lw < 0.0 or room != _room:
 			_room = room
-			_lfs = fs if look == ROW or value != "" else UiKit.fit(label, fs, room, false, mini(fs, UiKit.T_CAP))
-			_lw = UiKit.tw(label, _lfs, false)
+			if lettered:
+				_lfs = UiKit.sign_fit(label, fs, room, mini(fs, UiKit.T_BTN))
+				_lw = UiKit.sign_w(label, _lfs)
+			else:
+				_lfs = fs if look == ROW or value != "" else UiKit.fit(label, fs, room, false, mini(fs, UiKit.T_CAP))
+				_lw = UiKit.tw(label, _lfs, false)
 		if _vw < 0.0:
 			_vw = UiKit.tw(value, fs, false)
 		var enter := UiKit.out(UiKit.prog(t, born, UiKit.DUR_IN))
@@ -693,7 +714,9 @@ class Btn:
 			word = UiKit.PAPER
 		else:
 			UiKit.panel(ci, r, UiKit.PAPER.lerp(UiKit.SOFT, _press), UiKit.INK, UiKit.LINE, rad, which)
-		if value == "":
+		if lettered:
+			UiKit.sign(ci, 0.0, -float(_lfs) * 0.5, label, _lfs, word, UiKit.C, _lw)
+		elif value == "":
 			UiKit.text(ci, -r.size.y * 0.12 if brushed else 0.0, -float(_lfs) * 0.5, label, _lfs, word, false, UiKit.C, _lw)
 		else:
 			var pad := 28.0

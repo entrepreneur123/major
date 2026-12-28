@@ -15,7 +15,7 @@ the midline and the hero's mark, every unit at its post, and the wave list.
     circle = front kind (advances), square = ranged kind (holds its post), diamond = special
     red ring = elite / the boss-slot champion
 --times FILE: {"1": {"t": 21.3, "dmg": 4.0}, ...} adds the measured bot clear time to each panel.
-Needs Pillow. Fonts: assets/fonts/Hand-*.ttf (next to this script's project).
+Needs Pillow. Fonts: assets/fonts/Pretendard-*.otf (next to this script's project).
 """
 import json
 import math
@@ -54,7 +54,7 @@ FOOT = 112 * SS            # room for five wave lines + the totals line
 
 
 def font(size, black=False):
-    name = "Hand-Title.ttf" if black else "Hand-Text.ttf"
+    name = "Pretendard-Black.otf" if black else "Pretendard-SemiBold.otf"
     return ImageFont.truetype(os.path.join(FONTS, name), int(size * SS))
 
 

@@ -614,8 +614,8 @@ class Copy extends Node2D:
 		ToysLook.draw_copy_floor(self)
 
 
-## One layer of the copy. The first two are one flat tone each (their material): the wide drawing in the hero's
-## colour under the white one makes the outline.
+## One layer of the copy. The first two are one flat tone each (their material): the wide drawing in ink under the white
+## one makes the outline.
 class CopyInk extends Node2D:
 	var copy: Copy
 	var layer: int = 0
@@ -635,7 +635,7 @@ static func _copycat(p: Player) -> void:
 		st.copy = Copy.new()
 		st.copy.p = p
 		st.copy.st = st
-		st.copy.inks[0].material = Actor.flat_mat(p.job_accent())
+		st.copy.inks[0].material = Actor.flat_mat(Pal.DARK)
 		st.copy.inks[1].material = Actor.flat_mat(Pal.LIGHT)
 		st.copy.inks[2].material = Ink.mat()
 		st.copy.position = p.position

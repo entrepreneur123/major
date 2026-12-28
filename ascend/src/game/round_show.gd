@@ -1,6 +1,6 @@
 class_name RoundShow
 extends CanvasLayer
-## THE ROUND'S STAGING: how every round starts and how it ends. One quiet layer of brush lettering and
+## THE ROUND'S STAGING: how every round starts and how it ends. One quiet layer of hand lettering and
 ## thin rules between the world and the UI (CanvasLayer 6: over the fight and the screen flashes, under
 ## the HUD, the buttons and every overlay screen). The Director owns the FLOW and tells this file what
 ## to show; this file owns the PICTURE and the CLOCK of each beat.
@@ -35,8 +35,8 @@ extends CanvasLayer
 ## a rise / a stamp, accent a slash / a rule snap / a ring of ticks, upper or lower row) are picked by
 ## the round's number, so neighbouring rounds never look the same.
 ##
-## THE LOOK: ink on the plain field, the game's two hands (UiKit.font: the brush for the big word, the pen for the small
-## ones), one rule of the HUD's line weight, no panel, no shadow, no fade: things move in, hold, move
+## THE LOOK: ink on the plain field, the big word lettered like an old title card (G.font_sign; the number in G.font_tall), what
+## has to be read beside it in the UI's own face, one rule of the HUD's line weight, no panel, no shadow, no fade: things move in, hold, move
 ## out. Red only on a boss's rule; gold only on a boss clear's accent.
 ##
 ## Skippable, short, and invisible to the tests: the same clock runs headless and under --fast, the bot
@@ -74,7 +74,7 @@ const SKIP_FROM_START := 0.1   # a press this early in a beat is still the last 
 const SKIP_FROM_CLEAR := 0.24
 
 # --- type ---------------------------------------------------------------------------------------------------
-const CAP := 0.72              # height of the figures above the baseline, in em
+const CAP := 0.9               # height of the round's figures above the baseline, in em (tools/gen_sign.py: TALL)
 const HAN_UP := 0.8            # a Hangul line: its top above the baseline ...
 const HAN_DOWN := 0.13         # ... and what hangs under it, in em
 const SIDE := 44.0             # the type's side margin, canvas px
@@ -82,11 +82,13 @@ const RULE := 3.0              # the show's one line weight (the HUD's)
 const RULE_BOSS := 7.0
 const NUM_MAX := 176           # the round's number, px ...
 const NUM_MIN := 72
-const CAPTION := 26            # "스테이지" beside it
-const NAME_MAX := 84           # a boss's name
-const NEW_NAME := 46           # a new enemy's name / hint
+const CAPTION := 44            # "스테이지" beside it
+const CAPTION_BOSS := 34       # "스테이지 10" over a boss's name: the name takes the room
+const NAME_MAX := 108          # a boss's name ...
+const NAME_ALONE := 64         # ... and the size under which the line over it is left out
+const NEW_NAME := 62           # a new enemy's name / hint
 const NEW_HINT := 24
-const CLEAR_WORD := 80
+const CLEAR_WORD := 108
 const CLEAR_STAT := 28
 const MIN_BAND := 62.0         # canvas px: a band thinner than this gets no lockup (the face-off and "go" only)
 const HANG_MIN := 104.0        # canvas px under the court's midline that a lockup needs to hang from it
@@ -124,6 +126,8 @@ var _kicked: bool = false
 # the lockup on screen (one at a time)
 var _big: String = ""
 var _big_size: int = 96
+var _big_face: Font = null     # G.font_sign, or G.font_tall for a number
+var _small_face: Font = null   # lettered too beside a number or over a boss's name; else the face one reads
 var _big_w: float = 0.0
 var _small: String = ""
 var _small_w: float = 0.0
@@ -293,11 +297,11 @@ func start(info: Dictionary) -> void:
 	_band = Rect2(Cfg.to_canvas(band.position), band.size * Cfg.ZOOM)
 	_band.position.x = 0.0
 	_band.size.x = _cv.x
-	# The court's midline runs through most bands. Type never straddles it: it hangs under it, in the
-	# hero's half, between that line and the show's own rule. (No midline in the band: it is centred.)
+	# Where the court has a midline (World.MIDLINE) it runs through most bands. Type never straddles it: it hangs under it,
+	# in the hero's half, between that line and the show's own rule. Without one the words have the whole band, and are larger.
 	var mid := Cfg.to_canvas(Vector2.ZERO).y
 	_zone = _band
-	_hung = mid >= _band.position.y - 1.0 and _band.end.y - mid >= HANG_MIN
+	_hung = World.MIDLINE and mid >= _band.position.y - 1.0 and _band.end.y - mid >= HANG_MIN
 	if _hung:
 		_zone.position.y = mid
 		_zone.size.y = _band.end.y - mid
@@ -587,8 +591,7 @@ func _label_pos() -> Vector2:
 	return Vector2(_cv.x * 0.5, top + 26.0)
 
 
-func _tw(s: String, size: int, heavy: bool) -> float:
-	var f: Font = UiKit.font(heavy, size)
+func _tw(s: String, size: int, f: Font) -> float:
 	return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x
 
 
@@ -598,6 +601,8 @@ func _enter(s: Seg) -> void:
 	var room := _zone.size.y - AIR
 	_lines.clear()
 	_line_w.clear()
+	_big_face = G.font_tall if s.kind == &"num" else G.font_sign
+	_small_face = G.font_bold if s.kind == &"new" else G.font_sign
 	match s.kind:
 		&"num":
 			_big = str(_stage)
@@ -606,8 +611,8 @@ func _enter(s: Seg) -> void:
 			# the figure's height + the rule under it fit the zone
 			var pad := (HANG_GAP if _hung else 6.0) + 18.0 + RULE
 			_big_size = clampi(int((room - pad) / CAP), NUM_MIN, NUM_MAX)
-			_big_w = _tw(_big, _big_size, true)
-			_small_w = _tw(_small, _small_size, false)
+			_big_w = _tw(_big, _big_size, _big_face)
+			_small_w = _tw(_small, _small_size, _small_face)
 			var h := CAP * float(_big_size)
 			var w := _small_w + 18.0 + _big_w
 			var top := _zone.position.y + HANG_GAP if _hung else _zone.get_center().y - (h + 18.0 + RULE) * 0.5
@@ -634,15 +639,22 @@ func _enter(s: Seg) -> void:
 				_rule_from = _cv.x
 			_set_mask(top - HANG_GAP + 2.0)
 		&"boss":
-			_small_size = CAPTION
-			_small_w = _tw(_small, _small_size, false)
+			_small_size = CAPTION_BOSS
+			_small_w = _tw(_small, _small_size, _small_face)
 			_big_size = NAME_MAX
 			var lead := HANG_GAP - 2.0 if _hung else 6.0
-			var per := _tw(_big, NAME_MAX, true) / float(NAME_MAX)      # (measured once: every size it is measured at makes its glyphs)
+			var per := _tw(_big, NAME_MAX, _big_face) / float(NAME_MAX)      # (measured once: every size it is measured at makes its glyphs)
 			while _big_size > 40 and (per * float(_big_size) > _cv.x - SIDE * 2.0 or lead + float(_small_size) + 12.0 + (HAN_UP + HAN_DOWN) * float(_big_size) + 16.0 + RULE_BOSS > room):
 				_big_size -= 4
-			_big_w = _tw(_big, _big_size, true)
-			var hb := float(_small_size) + 12.0 + HAN_UP * float(_big_size)
+			var over := float(_small_size) + 12.0
+			if _big_size < NAME_ALONE:
+				# a thin band: the name has it alone (which round it is stands in the HUD)
+				over = 0.0
+				_small = ""
+				_small_w = 0.0
+				_big_size = mini(NAME_MAX, int(minf((room - lead - 16.0 - RULE_BOSS) / (HAN_UP + HAN_DOWN), (_cv.x - SIDE * 2.0) / per)))
+			_big_w = _tw(_big, _big_size, _big_face)
+			var hb := over + HAN_UP * float(_big_size)
 			var all := hb + HAN_DOWN * float(_big_size) + 16.0 + RULE_BOSS
 			var top_b := _zone.position.y + lead if _hung else _zone.get_center().y - all * 0.5
 			_lock = Rect2(cx - _big_w * 0.5, top_b, _big_w, hb)
@@ -704,9 +716,9 @@ func _enter_new(s: Seg, cx: float) -> void:
 		var tall := clampf(_band.size.y - 18.0, 56.0, 190.0)
 		var body := maxf(_figure.body_h, 30.0)
 		_fig_scale = clampf(tall / body, 1.0, FIG_MAX)
-		# its weapon reaches out on the side it faces: more room on the right
+		# its weapon reaches out on the side it faces: more room on the right (`reach`: what of it is no part of its body)
 		var half := maxf(body * 0.34, _figure.radius * 1.5) * _fig_scale
-		fig_right = maxf(body * 0.72, _figure.radius * 1.7) * _fig_scale
+		fig_right = maxf(maxf(body * 0.72, _figure.radius * 1.7), float(d.get("reach", 0.0))) * _fig_scale
 		fig_w = clampf(half + fig_right, 70.0, 250.0)
 		fig_right = fig_w - half
 		_figure.facing = 1
@@ -717,7 +729,7 @@ func _enter_new(s: Seg, cx: float) -> void:
 	var text_max := _cv.x - SIDE * 2.0 - fig_w - gap
 	# the hint: one line, or two at its sentence break
 	if hint != "":
-		if _tw(hint, _small_size, false) > text_max:
+		if _tw(hint, _small_size, _small_face) > text_max:
 			var brk := hint.find(". ")
 			if brk < 0:
 				brk = hint.find(", ")
@@ -729,15 +741,15 @@ func _enter_new(s: Seg, cx: float) -> void:
 		else:
 			_lines.append(hint)
 	for line in _lines:
-		while _tw(line, _small_size, false) > text_max and _small_size > 17:
+		while _tw(line, _small_size, _small_face) > text_max and _small_size > 17:
 			_small_size -= 1
 	var widest := 0.0
 	for line in _lines:
-		var lw := _tw(line, _small_size, false)
+		var lw := _tw(line, _small_size, _small_face)
 		_line_w.append(lw)
 		widest = maxf(widest, lw)
-	_big_w = _tw(_big, _big_size, true)
-	_small_w = _tw(_small, _small_size, false)
+	_big_w = _tw(_big, _big_size, _big_face)
+	_small_w = _tw(_small, _small_size, _small_face)
 	widest = maxf(widest, maxf(_big_w, _small_w))
 	var text_h := (HAN_UP + HAN_DOWN) * float(_big_size) + 8.0 + line_h * float(_lines.size())
 	var lead := HANG_GAP - 4.0 if _hung else 6.0
@@ -798,13 +810,15 @@ func _pose_figure(s: Seg) -> void:
 ## The mark at a round's end: its word, and one or two small ones under its rule.
 func _lay_mark(word: String, stat_a: String, stat_b: String, hero: Vector2, home: Vector2, kill: Vector2) -> void:
 	_big = word
+	_big_face = G.font_sign
+	_small_face = G.font_bold
 	_big_size = CLEAR_WORD
 	_small_size = CLEAR_STAT
 	_c_stat_a = stat_a
 	_c_stat_b = stat_b
-	_big_w = _tw(_big, _big_size, true)
-	_c_stat_aw = _tw(_c_stat_a, _small_size, false)
-	_c_stat_bw = _tw(_c_stat_b, _small_size, false) if _c_stat_b != "" else 0.0
+	_big_w = _tw(_big, _big_size, _big_face)
+	_c_stat_aw = _tw(_c_stat_a, _small_size, _small_face)
+	_c_stat_bw = _tw(_c_stat_b, _small_size, _small_face) if _c_stat_b != "" else 0.0
 	var stat_w := _c_stat_aw + (18.0 + _c_stat_bw if _c_stat_b != "" else 0.0)
 	var w := maxf(_big_w, stat_w)
 	# Four places: the court's midline or the upper row, left or right. The mark takes the one farthest
@@ -871,10 +885,10 @@ static func _leave(u: float) -> float:
 	return Mx.ease(Mx.E.IN_CUBIC, clampf(u, 0.0, 1.0))
 
 
-func _word(ci: CanvasItem, x: float, base: float, s: String, size: int, heavy: bool, col: Color) -> void:
+func _word(ci: CanvasItem, x: float, base: float, s: String, size: int, f: Font, col: Color) -> void:
 	if _beat == Beat.DEATH:                   # (somebody may stand behind it all the same)
-		ci.draw_string_outline(UiKit.font(heavy, size), Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, 14 if heavy else 10, ground())
-	ci.draw_string(UiKit.font(heavy, size), Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, col)
+		ci.draw_string_outline(f, Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, 14 if f == _big_face else 10, ground())
+	ci.draw_string(f, Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, col)
 
 
 func _bar(ci: CanvasItem, x0: float, x1: float, y: float, w: float, col: Color) -> void:
@@ -970,9 +984,9 @@ func _draw_num(ci: CanvasItem, s: Seg) -> void:
 		var base := _lock.position.y + h
 		if part == 0:
 			# the small word: beside the figure, its top on the figure's top
-			_word(ci, _lock.position.x + off.x, _lock.position.y + HAN_UP * float(_small_size) - 2.0 + off.y, _small, _small_size, false, Pal.DARK)
+			_word(ci, _lock.position.x + off.x, _lock.position.y + HAN_UP * float(_small_size) - 2.0 + off.y, _small, _small_size, _small_face, Pal.DARK)
 		else:
-			_word(ci, _lock.end.x - _big_w + off.x, base + off.y, _big, _big_size, true, Pal.DARK)
+			_word(ci, _lock.end.x - _big_w + off.x, base + off.y, _big, _big_size, _big_face, Pal.DARK)
 
 
 ## A boss round: the round's small line, then the name, which LANDS (a size too big for three frames)
@@ -987,12 +1001,12 @@ func _draw_boss(ci: CanvasItem, s: Seg) -> void:
 	var base := _lock.position.y + _lock.size.y
 	var mid := Vector2(cx + dx, base - HAN_UP * float(_big_size) * 0.45)
 	ci.draw_set_transform(mid, 0.0, Vector2(sc, sc))
-	_word(ci, -_big_w * 0.5, base - mid.y, _big, _big_size, true, Pal.DARK)
+	_word(ci, -_big_w * 0.5, base - mid.y, _big, _big_size, _big_face, Pal.DARK)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var us := clampf((_t - s.t0 - STAGGER * 2.0) / s.t_in, 0.0, 1.0)
 	if us > 0.0:
 		var sx := cx - _small_w * 0.5 - dir * 30.0 * (1.0 - _out(us)) + dx
-		_word(ci, sx, _lock.position.y + HAN_UP * float(_small_size), _small, _small_size, false, Pal.DARK)
+		_word(ci, sx, _lock.position.y + HAN_UP * float(_small_size), _small, _small_size, _small_face, Pal.DARK)
 
 
 ## The new enemy's words rise out of the rule beside its figure (masked), and sink back.
@@ -1005,13 +1019,13 @@ func _draw_new(ci: CanvasItem, s: Seg) -> void:
 	# same window, so a lower line that led would be passed through by the ones above it.
 	var k := 0.0
 	if _small != "":
-		_word(ci, x, _lock.position.y + HAN_UP * float(_small_size) + _rise(s, 0.0, drop), _small, _small_size, false, _quiet)
+		_word(ci, x, _lock.position.y + HAN_UP * float(_small_size) + _rise(s, 0.0, drop), _small, _small_size, _small_face, _quiet)
 		k = 1.0
 	var base := _lock.end.y - line_h * float(n) - 8.0 - HAN_DOWN * float(_big_size)
-	_word(ci, x, base + _rise(s, STAGGER * k, drop), _big, _big_size, true, Pal.DARK)
+	_word(ci, x, base + _rise(s, STAGGER * k, drop), _big, _big_size, _big_face, Pal.DARK)
 	base = _lock.end.y - HAN_DOWN * float(_small_size) - line_h * float(n - 1)
 	for i in n:
-		_word(ci, x, base + _rise(s, STAGGER * (k + 1.0 + float(i)), drop), _lines[i], _small_size, false, Pal.DARK)
+		_word(ci, x, base + _rise(s, STAGGER * (k + 1.0 + float(i)), drop), _lines[i], _small_size, _small_face, Pal.DARK)
 		base += line_h
 
 
@@ -1064,9 +1078,9 @@ func _draw_clear(ci: CanvasItem) -> void:
 	var us := clampf((t - STAGGER) / T_CLEAR_IN, 0.0, 1.0)
 	var sx := _c_stat_x + away * (1.0 - _out(us)) + dx
 	var sy := _rule_y + 12.0 + HAN_UP * float(_small_size)
-	_word(ci, sx, sy, _c_stat_a, _small_size, false, Pal.DARK)
+	_word(ci, sx, sy, _c_stat_a, _small_size, _small_face, Pal.DARK)
 	if _c_stat_b != "":
-		_word(ci, sx + _c_stat_aw + 18.0, sy, _c_stat_b, _small_size, false, Pal.DARK)
+		_word(ci, sx + _c_stat_aw + 18.0, sy, _c_stat_b, _small_size, _small_face, Pal.DARK)
 	if _c_enter != 1:
 		_draw_clear_word(ci)
 	# the accent, once the word has landed
@@ -1094,15 +1108,15 @@ func _draw_clear_word(ci: CanvasItem) -> void:
 	match _c_enter:
 		1:
 			var drop := _lock.size.y + 40.0
-			_word(ci, _lock.position.x + dx, base + lerpf(drop, 0.0, _out(u)), _big, _big_size, true, Pal.DARK)
+			_word(ci, _lock.position.x + dx, base + lerpf(drop, 0.0, _out(u)), _big, _big_size, _big_face, Pal.DARK)
 		2:
 			var sc := lerpf(1.32, 1.0, _out(u * 1.6))
 			var mid := Vector2(_lock.position.x + _big_w * 0.5 + dx, base - _lock.size.y * 0.45)
 			ci.draw_set_transform(mid, 0.0, Vector2(sc, sc))
-			_word(ci, -_big_w * 0.5, base - mid.y, _big, _big_size, true, Pal.DARK)
+			_word(ci, -_big_w * 0.5, base - mid.y, _big, _big_size, _big_face, Pal.DARK)
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		_:
-			_word(ci, _lock.position.x + away * (1.0 - _out(u)) + dx, base, _big, _big_size, true, Pal.DARK)
+			_word(ci, _lock.position.x + away * (1.0 - _out(u)) + dx, base, _big, _big_size, _big_face, Pal.DARK)
 
 
 ## A sharp stroke cuts through the word and is gone in six frames.

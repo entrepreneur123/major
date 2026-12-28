@@ -4,7 +4,8 @@ extends UiScreen
 ## before a run — and nothing else:
 ##
 ##                    ( 꾸미기 ) ( 도감 ) ( 설정 )    seldom used: out of the thumb's way
-##                 A S C E N D
+##                 A S C E N D                       lettered like the title card of an old cartoon, on its bar
+##                 ===========
 ##               랜드 1 · 골목 패거리                 the land chosen below, and how far he got in it
 ##                최고 스테이지 27
 ##
@@ -24,8 +25,13 @@ extends UiScreen
 ## Android back leaves the app (or closes a sheet).
 
 const NAME := "ASCEND"
-const NAME_MAX := 156            # the name's size on a phone (it is fitted to the column)
-const TRACK := 0.07              # letter spacing of the name, as a part of its size
+const NAME_MAX := 270            # the name's size on a phone (it is fitted to the column, and to what stands over and under it)
+const NAME_CAP := 0.9            # its letters are this tall (tools/gen_sign.py: TALL), in em
+const TRACK := 0.045             # letter spacing of the name, as a part of its size
+const BAR := 0.052               # the bar under it: how thick, and how far below, in em
+const BAR_GAP := 0.10
+const HERO_H := 158.0            # what the bare figure takes over his feet, and a little air
+const DOOR := 42                 # the words 꾸미기, 도감, 설정 (lettered, as the titles of those pages are)
 const GAP := 12.0
 const BIG := 96.0                # 이어하기 / 시작 / 새 게임
 const PILL := 64.0               # 꾸미기, 도감, 설정 (their touch area is UiKit.TOUCH)
@@ -35,9 +41,11 @@ const SEG_GAP := 10.0
 const ROW_H := UiKit.TOUCH       # a switch's row in 설정 (no lower: the one above would take its touches)
 const PAD := 28.0
 const LINE_H := 38.0              # from one line under the name to the next
+const UNDER := 24.0 + UiKit.T_BODY + LINE_H      # ... and what the two of them take
 
 var _name_fs: int = NAME_MAX
-var _name_at := Vector2.ZERO
+var _name_at := Vector2.ZERO          # the middle of the line it stands on
+var _name_w: float = 0.0
 var _ground_y: float = 0.0
 var _land: String = ""               # "랜드 1 · 골목 패거리"
 var _best: String = ""               # "최고 스테이지 27", "50스테이지 완료"
@@ -93,7 +101,7 @@ func setup() -> void:
 	_b_skip = add_button(&"skip", "%s %d부터" % [UiKit.ROUND_WORD, Land.SKIP], UiKit.Btn.SOLID)
 	for n in range(1, Land.COUNT + 1):
 		var b := add_button(StringName("land%d" % n), str(n))
-		b.fs = UiKit.T_BODY + 4                 # (a number alone, in the pen's hand: the brush's 1 is a mere stroke)
+		b.fs = UiKit.T_BODY + 2
 		_b_lands.append(b)
 	_b_skins = add_button(&"skins", "꾸미기")
 	_b_codex = add_button(&"codex", "도감")
@@ -101,7 +109,8 @@ func setup() -> void:
 	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver, _b_swap, _b_terms, _b_new]:
 		b.fs = UiKit.T_BODY + 2
 	for b: UiKit.Btn in [_b_skins, _b_codex, _b_set]:
-		b.fs = UiKit.T_BODY
+		b.fs = DOOR
+		b.lettered = true
 	_sync()
 
 
@@ -194,9 +203,6 @@ func layout() -> void:
 	var w := _col.y
 	# the name sits where the enemy formation will stand (authored court point (0, −230), wherever
 	# the screen puts it); the bare figure stands on his mark below it
-	_name_fs = NAME_MAX
-	while _name_fs > UiKit.T_HEAD and UiKit.tracked_w(NAME, _name_fs, _name_fs * TRACK, false) > w - 72.0:
-		_name_fs -= 2
 	var bottom := cv.y - ui.inset_bottom - UiKit.MARGIN
 	# top right: the three seldom-used doors
 	var py := ui.my + 14.0
@@ -228,10 +234,16 @@ func layout() -> void:
 	_saved_at = Vector2(cv.x * 0.5, y - 16.0 - UiKit.T_CAP)
 	_saved_fits = _saved_at.y >= feet + 14.0
 	_ground_y = feet + 9.0
-	# the name: on the formation's spot, clear of the pills above and of the hero below
-	var want := Cfg.to_canvas(Cfg.place(Vector2(0.0, -230.0))).y - _name_fs * 0.5
-	var name_min := py + PILL + 36.0
-	_name_at = Vector2(cv.x * 0.5, clampf(want, name_min, maxf(name_min, feet - 150.0 - _name_fs - 60.0 - LINE_H)))
+	# the name: on the formation's spot, clear of the pills above and of the hero below, as large as the room between them
+	# (what stands under its letters: the bar, the land, the record)
+	var name_min := py + PILL + 34.0
+	var name_max := feet - HERO_H - UNDER
+	var wide := UiKit.tracked_w(NAME, NAME_MAX, NAME_MAX * TRACK) / float(NAME_MAX)
+	_name_fs = int(minf(minf(NAME_MAX, (w - 24.0) / wide), (name_max - name_min) / (NAME_CAP + BAR_GAP + BAR)))
+	_name_w = wide * float(_name_fs)
+	var name_h := (NAME_CAP + BAR_GAP + BAR) * float(_name_fs)
+	var want := Cfg.to_canvas(Cfg.place(Vector2(0.0, -230.0))).y - name_h * 0.5
+	_name_at = Vector2(cv.x * 0.5, clampf(want, name_min, maxf(name_min, name_max - name_h)) + NAME_CAP * float(_name_fs))
 	# sheets (설정, the new-game question) rest at the bottom
 	var ph := PAD + UiKit.T_NAME + 18.0 + ROW_H * 6.0 + 18.0 + BIG + PAD
 	_panel = Rect2(x, bottom - ph, w, ph)
@@ -379,11 +391,14 @@ func _draw() -> void:
 	var e := UiKit.out(UiKit.prog(t, 0.0, 0.22))
 	# the name settles into place: its letters close up the last little bit
 	var track := _name_fs * (TRACK + 0.05 * (1.0 - e))
-	UiKit.text_tracked(self, _name_at.x, _name_at.y, NAME, _name_fs, UiKit.a(UiKit.INK, e), track, false)
+	UiKit.text_tracked(self, _name_at.x, _name_at.y, NAME, _name_fs, UiKit.a(UiKit.INK, e), track)
+	var ly := _name_at.y + (BAR_GAP + BAR) * float(_name_fs)
+	var bar := (_name_w * 0.5 + 6.0) * UiKit.out(UiKit.prog(t, 0.08, 0.26))
+	_draw_bar(Vector2(_name_at.x - bar, ly - BAR * 0.5 * float(_name_fs)), bar * 2.0, BAR * float(_name_fs))
 	# the ground he stands on: one long stroke
 	var gw := 208.0 * UiKit.out(UiKit.prog(t, 0.06, 0.3))
 	UiKit.rule(self, _name_at.x - gw, _name_at.x + gw, _ground_y, UiKit.INK, 4.0)
-	var ly := _name_at.y + _name_fs + 22.0
+	ly += 24.0
 	if t >= 0.12:
 		UiKit.text(self, _name_at.x, ly, _land, UiKit.T_BODY, UiKit.INK, false, UiKit.C)
 		if _best != "":
@@ -416,13 +431,24 @@ func _draw() -> void:
 	var hx := r.position.x + PAD
 	var hy := r.position.y + PAD + dy
 	if _mode == &"settings":
-		UiKit.text(self, hx, hy, "설정", UiKit.T_NAME, UiKit.INK, false)
+		UiKit.sign(self, hx, hy - 8.0, "설정", UiKit.T_NAME + 14, UiKit.INK)
 		for i in _rules.size() - 1:
 			UiKit.rule(self, hx, r.end.x - PAD, _rules[i], UiKit.FAINT, 2.0)
 	else:
 		UiKit.text(self, hx, hy, "%s에서 새 게임을 시작할까요?" % Land.label(Save.land), UiKit.T_NAME, UiKit.INK, false)
 		UiKit.text(self, hx, hy + UiKit.T_NAME + 14.0, _gone, UiKit.fit(_gone, UiKit.T_BODY, r.size.x - PAD * 2.0, false, 18), UiKit.GREY, false)
 	draw_buttons()
+
+
+## The bar under the name: one stroke of the same pen, its ends cut off as square as the letters' are.
+func _draw_bar(at: Vector2, long: float, w: float) -> void:
+	var way := PackedVector2Array()
+	var ws := PackedFloat32Array()
+	for i in 9:
+		var u := float(i) / 8.0
+		way.append(at + Vector2(long * u, sin(u * 7.0 + 0.6) * w * 0.1 - (u - 0.5) * w * 0.35))
+		ws.append(w * (0.94 + 0.1 * sin(u * 9.0 + 2.0)))
+	Ink.pressed(self, way, ws, UiKit.INK)
 
 
 ## What a land's tile says besides its number: a tick on a finished one, a lock on a closed one.
@@ -432,6 +458,6 @@ func _draw_marks() -> void:
 		if t < b.born + UiKit.DUR_IN:
 			continue
 		if not Save.land_open(i + 1):
-			UiKit.lock(self, b.rect.get_center(), 1.0, UiKit.INK if _asked == i + 1 else UiKit.PAPER.lerp(UiKit.GREY, 0.7))
+			UiKit.lock(self, b.rect.get_center(), 1.0, UiKit.INK)
 		elif Save.land_done(i + 1):
 			UiKit.check(self, Vector2(b.rect.end.x - 6.0, b.rect.position.y + 6.0), 13.0, UiKit.DONE)

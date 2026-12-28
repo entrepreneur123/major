@@ -301,7 +301,7 @@ static func _cine_clip() -> Array:
 
 
 # ---- state ----------------------------------------------------------------------------------------------------------------------
-## The colour of the reach ring (Player.job_accent) and of everything he sends.
+## The colour of everything he sends (Player.job_accent).
 var accent: Color = Pal.MAGIC
 
 var _pl: Player = null

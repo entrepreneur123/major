@@ -203,7 +203,7 @@ func back() -> bool:
 
 func _draw() -> void:
 	wash()
-	UiKit.text(self, _col.x, ui.my + 18.0, "딜량", UiKit.T_TITLE, UiKit.INK, false)
+	UiKit.sign(self, _col.x, ui.my + 18.0, "딜량", UiKit.T_TITLE, UiKit.INK)
 	UiKit.text(self, _col.x + _col.y, _b_round.rect.position.y + (TAB_H - UiKit.T_NAME) * 0.5, _sum, UiKit.T_NAME, UiKit.INK, false, UiKit.R)
 	draw_buttons()
 	_sheet.draw_bar(self)

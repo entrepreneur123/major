@@ -445,10 +445,10 @@ func _fx_aura() -> void:
 		G.fx.custom(_draw_marks, 0.6)
 
 
-## The aura's true radius as a thin dashed ring that turns slowly: the court's grey, never filled,
-## so it can not be mistaken for an attack warning (those are solid DANGER shapes).
+## The aura's true radius as a thin dashed ring that turns slowly: ink, never filled, so it can not be mistaken for an
+## attack warning (those are solid DANGER shapes). It starts with the fight: before that it would cross the round's words.
 func _draw_aura_ring(ci: CanvasItem, _u: float) -> void:
-	if dead or state == &"spawn":
+	if dead or state == &"spawn" or (G.dir != null and G.dir.facing_off()):
 		return
 	var f := Engine.get_frames_drawn()
 	if f == _ring_frame:
@@ -459,7 +459,7 @@ func _draw_aura_ring(ci: CanvasItem, _u: float) -> void:
 	var arc := TAU / float(dashes)
 	for i in dashes:
 		var a0 := spin + float(i) * arc
-		Ink.ring(ci, position, AURA_R, 2.5, Pal.COURT_MID, 1.0, a0, a0 + arc * 0.55, 3)
+		Ink.ring(ci, position, AURA_R, 2.5, Pal.DARK, 1.0, a0, a0 + arc * 0.55, 3)
 
 
 ## A small pennant at the upper left of every buffed enemy.

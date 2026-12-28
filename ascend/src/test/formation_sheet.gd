@@ -131,8 +131,8 @@ func _draw_board() -> void:
 	var ci := _board
 	var vs := ci.get_viewport_rect().size
 	ci.draw_rect(Rect2(Vector2.ZERO, vs), Pal.LIGHT)
-	var font := G.font_text
-	var head := G.font_title
+	var font := G.font_bold
+	var head := G.font_black
 	var title := "몸풀기" if _stage <= 0 else "스테이지 %d%s" % [_stage, "  (보스 자리)" if _form.boss else ""]
 	ci.draw_string(head, Vector2(28, 54), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Pal.DARK)
 	ci.draw_string(font, Vector2(28, 86), String(_form.idea), HORIZONTAL_ALIGNMENT_LEFT, vs.x - 56.0, 20, Pal.DARK)

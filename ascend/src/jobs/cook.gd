@@ -344,7 +344,7 @@ class Burn:
 	var who: StringName = &""            # the card that set it alight (Tally)
 
 
-## The colour of his reach ring and hits (Player.job_accent).
+## The colour of his hits (Player.job_accent).
 var accent: Color = Pal.COOK
 
 var _acts: Array[Dictionary] = []

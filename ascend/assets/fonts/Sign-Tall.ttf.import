@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dqja0553kuc64"
-path="res://.godot/imported/Hand-Title.ttf-80d5b33c46a7b8e8873ec3392a4eb586.fontdata"
+uid="uid://b8kdfvkr1aad2"
+path="res://.godot/imported/Sign-Tall.ttf-ae1aefb45d1f44a65b8f9a1cdffcc012.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Hand-Title.ttf"
-dest_files=["res://.godot/imported/Hand-Title.ttf-80d5b33c46a7b8e8873ec3392a4eb586.fontdata"]
+source_file="res://assets/fonts/Sign-Tall.ttf"
+dest_files=["res://.godot/imported/Sign-Tall.ttf-ae1aefb45d1f44a65b8f9a1cdffcc012.fontdata"]
 
 [params]
 
@@ -22,7 +22,7 @@ msdf_size=48
 allow_system_fallback=true
 force_autohinter=false
 modulate_color_glyphs=false
-hinting=3
+hinting=0
 subpixel_positioning=4
 keep_rounding_remainders=true
 oversampling=0.0

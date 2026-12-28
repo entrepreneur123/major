@@ -216,7 +216,7 @@ func back() -> bool:
 
 func _draw() -> void:
 	wash()
-	UiKit.text(self, _head_at.x, _head_at.y, "일시정지", UiKit.T_TITLE, UiKit.INK, false)
+	UiKit.sign(self, _head_at.x, _head_at.y, "일시정지", UiKit.T_TITLE, UiKit.INK)
 	if _sheet_on:
 		_sheet.draw(self)
 	if _mode == &"menu":

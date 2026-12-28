@@ -273,7 +273,7 @@ static var C_WIN: Array = Rig.clip(STANCE_K, [
 	{"t": 1.0, "p": {}, "e": "out_quad"},
 ], {"lag": {"armB": 0.02}})
 
-## The colour of his reach ring and hits (Player.job_accent).
+## The colour of his hits (Player.job_accent).
 var accent: Color = Pal.BOXER
 
 var _acts: Array[Dictionary] = []

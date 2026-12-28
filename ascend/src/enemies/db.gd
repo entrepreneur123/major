@@ -19,6 +19,7 @@ class_name EnemyDB
 ##   made    what it leaves the picture as (Fx.pop): &"soft" wet · &"hard" it breaks · &"rag" torn strips · &"big" lumps
 ##   top     the highest authored y it may be posted at, if its drawing stands taller than the others' (Formations.TOP_MIN)
 ##   tall    how tall its DRAWING stands in body heights when something rises over its head (the codex)
+##   reach   px its drawing sticks out in front, if that is well past its body (RoundShow leaves the room when it is new)
 ## Names: what somebody would shout when they see it. Hints: one short line, how it ATTACKS.
 
 const DATA := {
@@ -40,7 +41,7 @@ const DATA := {
 	&"hen": {"name": "꼬꼬댁", "hint": "부리로 쪼고 틈틈이 알을 낳는다", "script": "res://src/enemies/hen.gd", "hp": 58.0, "dmg": 7.0, "speed": 85.0, "min_stage": 10, "weight": 1.5, "cap": 2, "role": &"front", "made": &"rag"},
 	&"chick": {"name": "삐약이", "hint": "알에서 나와 폴짝 뛰어 쫀다", "script": "res://src/enemies/chick.gd", "hp": 7.0, "dmg": 3.0, "speed": 190.0, "min_stage": 99, "weight": 0.0, "cap": 99, "role": &"front", "made": &"rag"},
 	&"shaman": {"name": "중얼중얼", "hint": "주인공이 선 자리에 벼락을 부른다", "script": "res://src/enemies/shaman.gd", "hp": 32.0, "dmg": 8.0, "speed": 80.0, "min_stage": 11, "weight": 1.5, "cap": 2, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 70.0, "top": -398.0},
-	&"crab": {"name": "옆집꽃게", "hint": "양옆으로 집게를 쭉 뻗어 집는다", "script": "res://src/enemies/crab.gd", "hp": 52.0, "dmg": 10.0, "speed": 120.0, "min_stage": 11, "weight": 1.5, "cap": 3, "role": &"front", "made": &"hard", "top": -408.0, "tall": 1.35},
+	&"crab": {"name": "옆집꽃게", "hint": "양옆으로 집게를 쭉 뻗어 집는다", "script": "res://src/enemies/crab.gd", "hp": 52.0, "dmg": 10.0, "speed": 120.0, "min_stage": 11, "weight": 1.5, "cap": 3, "role": &"front", "made": &"hard", "top": -408.0, "tall": 1.35, "reach": 94.0},
 	&"drummer": {"name": "윗집쿵쾅이", "hint": "쿵, 쾅, 두 번 발을 구른다", "script": "res://src/enemies/drummer.gd", "hp": 62.0, "dmg": 9.0, "speed": 75.0, "min_stage": 12, "weight": 1.2, "cap": 2, "role": &"front", "made": &"big"},
 	# --- made third ---
 	&"sniper": {"name": "꺽다리", "hint": "긴 빨대로 화면 끝까지 쏜다", "script": "res://src/enemies/sniper.gd", "hp": 24.0, "dmg": 15.0, "speed": 95.0, "min_stage": 13, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 90.0, "top": -275.0, "tall": 1.45},
@@ -48,7 +49,7 @@ const DATA := {
 	&"stalker": {"name": "뒤통수", "hint": "사라졌다가 등 뒤에서 벤다", "script": "res://src/enemies/stalker.gd", "hp": 36.0, "dmg": 9.0, "speed": 150.0, "min_stage": 14, "weight": 1.2, "cap": 2, "role": &"special", "made": &"rag"},
 	&"cactus": {"name": "건들지마", "hint": "맞을수록 부풀다가 가시를 쏜다", "script": "res://src/enemies/cactus.gd", "hp": 60.0, "dmg": 8.0, "speed": 65.0, "min_stage": 14, "weight": 1.2, "cap": 3, "role": &"front", "made": &"hard"},
 	&"roly": {"name": "칠전팔기", "hint": "쓰러져도 한 번은 벌떡 일어난다", "script": "res://src/enemies/roly.gd", "hp": 48.0, "dmg": 10.0, "speed": 95.0, "min_stage": 15, "weight": 1.2, "cap": 3, "role": &"front", "made": &"hard", "top": -412.0, "tall": 1.16},
-	&"mortar": {"name": "대포거북", "hint": "멀리서 포탄을 연달아 쏘아 올린다", "script": "res://src/enemies/mortar.gd", "hp": 46.0, "dmg": 11.0, "speed": 60.0, "min_stage": 16, "weight": 1.0, "cap": 2, "role": &"ranged", "made": &"hard", "ranged": true, "leash": 50.0},
+	&"mortar": {"name": "대포거북", "hint": "멀리서 포탄을 연달아 쏘아 올린다", "script": "res://src/enemies/mortar.gd", "hp": 46.0, "dmg": 11.0, "speed": 60.0, "min_stage": 16, "weight": 1.0, "cap": 2, "role": &"ranged", "made": &"hard", "ranged": true, "leash": 50.0, "reach": 68.0},
 	&"mole": {"name": "땅굴김씨", "hint": "땅속으로 따라와 발밑에서 솟는다", "script": "res://src/enemies/mole.gd", "hp": 40.0, "dmg": 10.0, "speed": 130.0, "min_stage": 16, "weight": 1.2, "cap": 3, "role": &"special", "made": &"rag"},
 	&"bannerman": {"name": "응원단장", "hint": "깃발 곁의 적을 빠르고 튼튼하게 만든다", "script": "res://src/enemies/bannerman.gd", "hp": 58.0, "dmg": 8.0, "speed": 95.0, "min_stage": 17, "weight": 0.8, "cap": 1, "role": &"front", "made": &"rag", "top": -270.0, "tall": 2.20},
 	&"cloud": {"name": "심술구름", "hint": "주인공이 서 있던 자리에 벼락을 떨어뜨린다", "script": "res://src/enemies/cloud.gd", "hp": 34.0, "dmg": 8.0, "speed": 70.0, "min_stage": 17, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"soft", "ranged": true, "leash": 160.0},
@@ -155,7 +156,7 @@ const HOW := {
 	},
 	&"stalker": {
 		"attack": "주인공 둘레를 살금살금 돌다 바닥으로 쑥 꺼진다. 등 뒤에서 불쑥 솟아나 빨간 부채꼴을 그리고 칼 두 자루로 벤다. 등 뒤가 벽이면 앞에서 나온다.",
-		"trait": "숨은 동안에는 맞지 않고 바닥에 희미한 고리만 보인다. 벤 뒤에는 1초 남짓 비틀거리는데, 이때 맞으면 더 크게 다친다.",
+		"trait": "숨은 동안에는 맞지 않고 바닥에 희미한 자국만 보인다. 벤 뒤에는 1초 남짓 비틀거리는데, 이때 맞으면 더 크게 다친다.",
 	},
 	&"cactus": {
 		"attack": "화분째 콩콩 뛰어와 곁을 맴돈다. 몇 대 맞거나 크게 다치면 빨간 원을 그리며 공처럼 부풀어 터지고, 가시 여덟 개가 원 밖까지 날아간다.",

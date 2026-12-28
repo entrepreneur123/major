@@ -347,7 +347,7 @@ func draw_body() -> void:
 		Kit.prop(self, A_CORD, 0, 0, Kit.on(CORD.x * wide, CORD.y), ax.rotated(cord), 0.4 + 0.6 * wide)
 	var squeezed := Kit.mood == Kit.OUCH or acting and state == &"wet" and st < 0.2
 	if lid < 2.8 and not squeezed:
-		# (dark, as the eyes of all of them are: Kit.prop would give it the softer ink of a body)
+		# (dark, as the eyes of all of them are)
 		Brush.put(self, A_IRIS, iris, 0, Kit.on(MID.x + gx, MID.y + gy), ax, Kit.PIC * pin, Kit.line if Kit.solid else Kit.shade,
 			Brush.FLAT if Kit.solid else Brush.PLAIN)
 	_lid(lid, squeezed)

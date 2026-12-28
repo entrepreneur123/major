@@ -416,7 +416,7 @@ static func _cine_clip() -> Array:
 	last["pose"] = end
 	return c
 
-## The colour of his reach ring and hits (Player.job_accent).
+## The colour of his hits (Player.job_accent).
 var accent: Color = Pal.CARP
 
 var _acts: Array[Dictionary] = []

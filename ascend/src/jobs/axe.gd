@@ -388,7 +388,7 @@ static var C_CINE: Array = _clip([
 	_k(1.0, AX1, {"torso": 4, "rootX": 1}, "out_quad", 0, 180),
 ])
 
-## The colour of his reach ring and hits (Player.job_accent).
+## The colour of his hits (Player.job_accent).
 var accent: Color = Pal.AXE
 
 var _acts: Array[Dictionary] = []

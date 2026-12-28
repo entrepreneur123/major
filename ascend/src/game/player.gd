@@ -1661,15 +1661,17 @@ func _dead_figure() -> Rig.Joints:
 #     enemy shoots or throws: that must be seen to the last pixel before it hits him
 #   · he is cut free: a white edge round his whole figure, so that nothing dark touches his line. On the bare floor it
 #     cannot be seen, and it covers no more of a red warning than its own width
-#   · a ring of his job's colour lies under his feet, always
-# (And nobody else on the field is black: enemies and what they do are drawn in Pal.ENEMY.)
+#   · a ring lies under his feet, always: a bright blue band between two black lines, the same whatever his job is. Nobody
+#     else has one: learned once, it holds for every job (some jobs leave blue on their enemies: goo, ice, water. It
+#     has no such shape and no white edge)
 # They are on a node of their own behind him: the blink of a blow paints HIM one tone, never his edge.
 
 const HERO_Z := 61              # over Fx top (60), under the numbers (62)
 const EDGE := 5.0               # px of white round his line (more would hide the red he stands in)
-const FOOT_R := 33.0            # the ring under his feet: half its width ...
+const FOOT_R := 37.0            # the ring under his feet: half its width ...
 const FOOT_SQ := 0.38           # ... how flat it lies
-const FOOT_W := 11.0            # ... and how wide its stroke is laid
+const FOOT_W := 13.0            # ... how wide its band is laid ...
+const FOOT_LINE := 7.0          # ... and what its black outline adds to that
 
 static var A_FOOT := Brush.art(&"base", &"rim")
 
@@ -1713,8 +1715,9 @@ func stand_paint(ci: CanvasItem) -> void:
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the ring last: his own white edge must not bite pieces out of it
 	var r := FOOT_R * sqrt(big)
-	Brush.arc(ci, A_FOOT, 0, 0, Vector2.ZERO, r, 0.4, 0.4 + TAU + 0.3, FOOT_W + 5.0, Pal.LIGHT, FOOT_SQ, Brush.FLAT)
-	Brush.arc(ci, A_FOOT, 0, 0, Vector2.ZERO, r, 0.4, 0.4 + TAU + 0.3, FOOT_W, job_accent(), FOOT_SQ, Brush.FLAT)
+	Brush.arc(ci, A_FOOT, 0, 0, Vector2.ZERO, r, 0.4, 0.4 + TAU + 0.3, FOOT_W + FOOT_LINE + 5.0, Pal.LIGHT, FOOT_SQ, Brush.FLAT)
+	Brush.arc(ci, A_FOOT, 0, 0, Vector2.ZERO, r, 0.4, 0.4 + TAU + 0.3, FOOT_W + FOOT_LINE, Pal.DARK, FOOT_SQ, Brush.FLAT)
+	Brush.arc(ci, A_FOOT, 0, 0, Vector2.ZERO, r, 0.4, 0.4 + TAU + 0.3, FOOT_W, Pal.HERE, FOOT_SQ, Brush.FLAT)
 
 
 # --- what he leaves behind as he walks (drawing only) -------------------------------------------------
@@ -1762,7 +1765,7 @@ func trail_clear() -> void:
 
 # --- the reach mark (drawing only) -----------------------------------------------------------------
 # The auto attack starts when an enemy's EDGE comes within engage_reach() of the hero. This is that
-# distance, shown the hero's way: a thin, light, BROKEN ring in his job's colour on the ground under
+# distance, shown the hero's way: a thin, BROKEN ring of black strokes on the ground under
 # everything (under the enemies' red warnings too). Never red, never filled, never solid: it cannot
 # be read as a warning. Each job breaks it in its own hand:
 #   chain   links: a bar, a rivet, a bar ...       ninja   thin slanted cuts
@@ -1782,7 +1785,6 @@ const REACH_NEAR := 90.0       # px outside the reach at which a coming enemy br
 const REACH_STILL := 0.7       # how much of it is out while he just stands
 const REACH_IN := 5.0          # per second: out in 0.2 s ...
 const REACH_OUT := 9.0         # ... back in a little faster
-const REACH_TINT := 0.5        # the job colour laid over white (the jobless hero's ink: 0.3)
 const REACH_CALM := 0.5        # real seconds after his last swing / stun before the mark may come out again
 
 
@@ -1865,6 +1867,4 @@ func reach_paint(ci: CanvasItem, k: float) -> void:
 	if k <= 0.01 or job == null:
 		return
 	var r := engage_reach()
-	var ink := job_accent()
-	var col := Pal.tint(ink, 0.3 if ink == Pal.HERO else REACH_TINT)
-	Reach.paint(ci, job.id, r, Mx.ease(Mx.E.OUT_CUBIC, k), col)
+	Reach.paint(ci, job.id, r, Mx.ease(Mx.E.OUT_CUBIC, k), Pal.DARK)

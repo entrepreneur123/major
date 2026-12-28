@@ -128,7 +128,7 @@ func _paint_sheet(ci: CanvasItem) -> void:
 
 
 func _text(ci: CanvasItem, at: Vector2, s: String, fs: int) -> void:
-	ci.draw_string(G.font_text, Vector2(at.x - 200.0, at.y), s, HORIZONTAL_ALIGNMENT_CENTER, 400.0, fs, Pal.a(Pal.DARK, 0.7))
+	ci.draw_string(G.font_bold, Vector2(at.x - 200.0, at.y), s, HORIZONTAL_ALIGNMENT_CENTER, 400.0, fs, Pal.a(Pal.DARK, 0.7))
 
 
 ## The forms page: one column for the mage before his awakening and one for each form.
