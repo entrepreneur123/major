@@ -536,6 +536,11 @@ func _billing() -> void:
 	_is([Acct.gems(), _store.shelf.size()], [1610, 0], "... once")
 	_store.how = "owned"
 	_is(await _buy("gem_450"), [false, IapPlay.FAILED], "owned, but the store shows nothing")
+	# owned, and he has it: the store had not heard that it was handed out
+	var held: Dictionary = _store.put("gem_450", 1)
+	Iap.grant("gem_450", "play_" + String(held.purchase_token).sha256_text().substr(0, 32))
+	_is(await _buy("gem_450"), [false, IapPlay.FAILED], "owned, and handed out before: he is not told that he has bought it now")
+	_is([Acct.gems(), _store.shelf.size()], [2060, 0], "... it is closed at last, and pays nothing twice")
 	# no ads: acknowledged, not consumed
 	_store.how = "pay"
 	_is(await _buy("noads"), [true, ""], "no ads")
@@ -683,6 +688,35 @@ func _ads() -> void:
 	_is(await _see("broken"), [false], "broken off")
 	_is(await _see("fail"), [false], "it could not be shown")
 	_say(Ads.ready(Ads.DOUBLE) and not Ads.showing, "and it goes on")
+	# one that never says how it ended
+	var got: Array = []
+	var say := func(ok: bool) -> void: got.append(ok)
+	Ads.show(Ads.DOUBLE, say)
+	var mute: Object = ph.ads.back()
+	_mob.notification(NOTIFICATION_APPLICATION_PAUSED)
+	await _wait(AdsMob.NEVER + 5.0)
+	_is(got, [], "it plays for %.0f s: nobody cuts it off" % (AdsMob.NEVER + 5.0))
+	_mob.notification(NOTIFICATION_APPLICATION_RESUMED)
+	await _wait(AdsMob.BACK - 1.0)
+	_is(got, [], "back in the game: a moment for its answer")
+	await _wait(1.5)
+	_is([got, Ads.showing], [[false], false], "... and it says nothing: the page goes on")
+	got.clear()
+	Ads.show(Ads.DOUBLE, say)
+	mute.earn()
+	mute.close()
+	mute.fail()
+	await _wait(1.0)
+	_is(got, [], "what it says after that does not end the next one")
+	ph.ads.back().earn()
+	_mob.notification(NOTIFICATION_APPLICATION_PAUSED)
+	_mob.notification(NOTIFICATION_APPLICATION_RESUMED)
+	await _wait(AdsMob.BACK + 0.5)
+	_is(got, [true], "earned, and its closing is never said: he gets it")
+	got.clear()
+	Ads.show(Ads.DOUBLE, say)
+	await _wait(AdsMob.NEVER + 0.5)
+	_is(got, [false], "called, and nothing ever comes up: not for ever")
 	# no ad comes
 	ph.fill = false
 	_is(await _see("seen"), [true], "the last one")

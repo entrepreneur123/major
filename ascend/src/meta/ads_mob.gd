@@ -17,6 +17,8 @@ extends Node
 ## worth nothing any more and a new one is loaded in its place.
 ##
 ## THE REWARD is given when the plugin says "earned" AND the ad has closed. Closed without it = broken off (Ads.show answers false).
+## An ad that never says how it ended must not hold the page that asked for it for ever: BACK seconds after the game is in front again, or
+## NEVER seconds after it was called if nothing ever came up, it is over, and what was earned until then counts.
 ##
 ## THE FOUNDER HAS TO SUPPLY: an AdMob account with this app in it; the app's id ("ca-app-pub-...~...") in Project Settings > Admob >
 ## General > Android and one REWARDED ad unit, its id ("ca-app-pub-.../...") in UNIT below (neither is a secret, both are in every copy
@@ -33,6 +35,8 @@ const RETRY := 30.0
 const RETRY_MAX := 900.0
 const OLD := 3300.0                    # [s]
 const LATE := 0.6                      # "earned" may come a moment after "closed" [s]
+const BACK := 6.0                      # (as long as IapPlay waits for the store) [s]
+const NEVER := 90.0                    # longer than any rewarded ad: one that plays without the game going to the back is not cut off [s]
 # UserMessagingPlatform's numbers (its classes cannot be named here: this file has to compile in a project without the plugin)
 const FORM_REQUIRED := 2               # ConsentInformation.ConsentStatus.REQUIRED
 const CHOICE_REQUIRED := 2             # ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
@@ -47,6 +51,8 @@ var _next := INF                       # when to load again
 var _earned := false
 var _done := Callable()
 var _closed_at := INF
+var _due := INF                        # by then the ad has to have said how it ended
+var _nth := 0                          # which ad this is: what one says after it was given up must not end the next one
 var _front := true                     # the game is what he sees (while an ad is up it is not)
 
 
@@ -90,10 +96,18 @@ func show(_kind: StringName, done: Callable) -> void:
 	_done = done
 	_earned = false
 	_closed_at = INF
-	_ad.full_screen_content_callback.on_ad_dismissed_full_screen_content = func() -> void: _closed_at = G.rt
-	_ad.full_screen_content_callback.on_ad_failed_to_show_full_screen_content = func(_e: Object) -> void: _over(false)
+	_due = G.rt + NEVER
+	var nth := _nth
+	_ad.full_screen_content_callback.on_ad_dismissed_full_screen_content = func() -> void:
+		if nth == _nth:
+			_closed_at = G.rt
+	_ad.full_screen_content_callback.on_ad_failed_to_show_full_screen_content = func(_e: Object) -> void:
+		if nth == _nth:
+			_over(false)
 	var l: Object = _k.call("OnUserEarnedRewardListener").new()
-	l.on_user_earned_reward = func(_item: Object) -> void: _earned = true
+	l.on_user_earned_reward = func(_item: Object) -> void:
+		if nth == _nth:
+			_earned = true
 	_ad.show(l)
 
 
@@ -175,10 +189,12 @@ func _notification(what: int) -> void:
 			_front = false
 		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
 			_front = true
+			if _done.is_valid():
+				_due = G.rt + BACK
 
 
 func _process(_dt: float) -> void:
-	if _closed_at < INF and _front and (_earned or G.rt > _closed_at + LATE):
+	if _front and (_closed_at < INF and (_earned or G.rt > _closed_at + LATE) or _done.is_valid() and G.rt > _due):
 		_over(_earned)
 	elif _next < INF and G.rt >= _next:
 		_next = INF
@@ -198,6 +214,7 @@ func _drop() -> void:
 
 
 func _over(ok: bool) -> void:
+	_nth += 1
 	_closed_at = INF
 	_drop()
 	var done := _done
