@@ -3,6 +3,7 @@ extends "res://src/test/job_kit.gd"
 ## without it, and with its condition off.
 ##   run.sh 170 headless --tool=medic_check --play --nosave --fixed --stage=5 --job=medic [--kit-only=care,poison]
 
+const M := preload("res://src/jobs/medic.gd")
 const POISON := &"medic_poison"
 const DOSE := &"medic_dose"
 
@@ -140,7 +141,7 @@ func _basics() -> void:
 		fresh()
 		var e := post(HOME + Vector2(80.0, 0.0))
 		await swing(i)
-		check("basics", "basic %d" % (i + 1), [0.85, 1.0, 1.4][i], dealt(StringName("medic_%d" % (i + 1))))
+		check("basics", "basic %d" % (i + 1), M.MULT[i], dealt(StringName("medic_%d" % (i + 1))))
 		yes("basics", "basic %d %s" % [i + 1, "poisons" if i == 2 else "does not poison"], (e.stack_n(POISON) > 0) == (i == 2))
 	# the deep push runs a line through
 	fresh()
@@ -151,7 +152,7 @@ func _basics() -> void:
 	var beside := post(HOME + Vector2(90.0, 86.0))
 	await swing(2)
 	for i in 3:
-		check("basics", "deep push, body %d of the line" % (i + 1), 1.4, got_on(line[i], &"medic_3"))
+		check("basics", "deep push, body %d of the line" % (i + 1), M.MULT[2], got_on(line[i], &"medic_3"))
 	check("basics", "deep push, a body beside the line", 0.0, got_on(beside, &"medic_3"))
 	# he starts to swing at a body this far off: each of the three reaches it, also without the lunge
 	for i in 3:
@@ -243,11 +244,11 @@ func _bottle() -> void:
 	var e := post(HOME + Vector2(80.0, 0.0))
 	await throw_one()
 	await swing(0)
-	check("bottle", "a jab at a body under the medicine", 0.85 * 1.15, dealt(&"medic_1"))
+	check("bottle", "a jab at a body under the medicine", M.MULT[0] * (1.0 + M.DOSE_VULN), dealt(&"medic_1"))
 	await run(3.5)
 	hits.clear()
 	await swing(0)
-	check("bottle", "a jab when it has worn off", 0.85, dealt(&"medic_1"))
+	check("bottle", "a jab when it has worn off", M.MULT[0], dealt(&"medic_1"))
 	yes("bottle", "without the card no poison in it", e.stack_n(POISON) == 0)
 	# how wide it splashes, and how far he throws
 	fresh()

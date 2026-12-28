@@ -11,14 +11,15 @@ extends Node
 ## case is measured WITH the card, WITHOUT it and with its CONDITION OFF. A card is always taken through
 ## Deck.debug_card(), on a fresh job: the way a resumed run takes it again.
 
+const A := preload("res://src/jobs/archer.gd")
 const HOME := Vector2(0.0, 150.0)
 # What the job promises (the texts' numbers and the shots' strengths), written again here on purpose.
-const B1 := 1.05
-const B2 := 0.90
-const B3 := 2.10
-const SKILL := 4.2
-const AW_EACH := 0.45
-const AW_SKILL := 1.8
+const B1: float = A.B_MULT[0]
+const B2: float = A.B_MULT[1]
+const B3: float = A.B_MULT[2]
+const SKILL := A.SK_MULT
+const AW_EACH := A.AW_ARROW
+const AW_SKILL := A.AW_SK_MULT
 const FAR_FROM := 200                 # half the reach
 
 var _w: World

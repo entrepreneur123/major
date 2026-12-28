@@ -4,7 +4,8 @@ extends "res://src/test/job_kit.gd"
 ## what a round's end and a resumed run do to it, and the three legacies on another main job. Run with
 ## --tool=carp_check --job=carp  (the rest as in job_kit.gd).
 
-const NAIL := 0.35
+const C := preload("res://src/jobs/carp.gd")
+const NAIL := C.GUN_MULT
 const AT := Vector2(74.0, 0.0)
 
 
@@ -91,7 +92,7 @@ func _base() -> void:
 		fresh()
 		post(HOME + AT)
 		await swing(i)
-		check("base", "basic %d" % (i + 1), [1.0, 1.0, 1.35][i], dealt(StringName("carp_%d" % (i + 1))), 0.02)
+		check("base", "basic %d" % (i + 1), C.MULT[i], dealt(StringName("carp_%d" % (i + 1))), 0.02)
 		yes("base", "basic %d hits once" % (i + 1), hits.size() == 1)
 	for row: Array in [["plain", 0.4], ["elite", 0.15], ["champ", 0.0], ["boss", 0.0]]:
 		fresh()

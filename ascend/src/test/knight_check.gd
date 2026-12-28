@@ -10,6 +10,7 @@ extends Node
 ##        frames of the real screen round the hero, 8 to a row (a-… = awakened; leg-… = as a sub job)
 ## Prints: CHECK ok|FAIL <card> <what> expected=.. got=..   and   CHECK_SUM ok=.. fail=..
 
+const K := preload("res://src/jobs/knight.gd")
 const FAR := 1.0e9
 const HOME := Vector2(0.0, 120.0)
 
@@ -197,19 +198,19 @@ func _base() -> void:
 	hold_hero = true
 	for i in 3:
 		await swing(i)
-	check("base", "cut 1", 0.9, dealt(&"knight_1"))
-	check("base", "cut 2", 0.9, dealt(&"knight_2"))
-	check("base", "shield bash", 1.3, dealt(&"knight_3"))
+	check("base", "cut 1", K.MULT[0], dealt(&"knight_1"))
+	check("base", "cut 2", K.MULT[1], dealt(&"knight_2"))
+	check("base", "shield bash", K.MULT[2], dealt(&"knight_3"))
 	struck()
 	hits.clear()
 	await swing(0)
 	await swing(1)
-	check("base", "the first blow after a stopped hit +50%", 0.9 * 1.5, dealt(&"knight_1"))
-	check("base", "the one after that is plain again", 0.9, dealt(&"knight_2"))
+	check("base", "the first blow after a stopped hit +50%", K.MULT[0] * 1.5, dealt(&"knight_1"))
+	check("base", "the one after that is plain again", K.MULT[1], dealt(&"knight_2"))
 	hits.clear()
 	await cast()
 	await finish()
-	check("base", "skill 360%", 3.6, dealt(&"knight_big"))
+	check("base", "the skill", K.SK_MULT, dealt(&"knight_big"))
 	p.cd_skill.reset()
 	await cast()
 	await run(0.2)
@@ -226,18 +227,18 @@ func _awake() -> void:
 	var near := HOME + Vector2(80.0, 0.0)
 	pins[dummy(near)] = near
 	await swing(2)
-	check("awake", "the bash and what runs on from it", 1.3 + 0.5, dealt(&"knight_3") + dealt(&"knight_wave"))
+	check("awake", "the bash and what runs on from it", K.MULT[2] + K.WAVE_MULT, dealt(&"knight_3") + dealt(&"knight_wave"))
 	fresh([], true)
 	hold_hero = true
 	var far := HOME + Vector2(170.0, 0.0)
 	pins[dummy(far)] = far
 	await swing(2)
-	check("awake", "at 170 px only the running one", 0.5, dealt(&"knight_3") + dealt(&"knight_wave"))
+	check("awake", "at 170 px only the running one", K.WAVE_MULT, dealt(&"knight_3") + dealt(&"knight_wave"))
 	hits.clear()
 	await cast()
 	await finish()
 	check("awake", "the skill cuts twice", 2.0, float(count(&"knight_big")))
-	check("awake", "2 x 240%", 4.8, dealt(&"knight_big", true))
+	check("awake", "both cuts of it", K.SK2_MULT * 2.0, dealt(&"knight_big", true))
 	fresh([], true)
 	var free := dummy(HOME + Vector2(100.0, 0.0), &"grunt", 0.0)
 	await cast()
@@ -251,7 +252,7 @@ func _awake() -> void:
 	struck()
 	await run(0.2)
 	check("awake", "a stopped hit strikes everyone close (2 of 3)", 2.0, float(count(&"knight_shock")))
-	check("awake", "for 80%", 0.8, dealt(&"knight_shock"))
+	check("awake", "what it does", K.SHOCK_MULT, dealt(&"knight_shock"))
 
 
 # ---- the eight job-only augments --------------------------------------------------------------------------------------
@@ -274,26 +275,26 @@ func _counter() -> void:
 		struck()
 		await swing(0)
 		await swing(1)
-		check("counter", "%s: first cut after a block" % row[2], 0.9 * float(row[1]), dealt(&"knight_1"))
-		check("counter", "%s: second cut" % row[2], 0.9, dealt(&"knight_2"))
+		check("counter", "%s: first cut after a block" % row[2], K.MULT[0] * float(row[1]), dealt(&"knight_1"))
+		check("counter", "%s: second cut" % row[2], K.MULT[1], dealt(&"knight_2"))
 	fresh(["counter"])
 	hold_hero = true
 	var at2 := HOME + Vector2(70.0, 0.0)
 	pins[dummy(at2)] = at2
 	await swing(0)
-	check("counter", "nothing blocked: plain", 0.9, dealt(&"knight_1"))
+	check("counter", "nothing blocked: plain", K.MULT[0], dealt(&"knight_1"))
 	struck()
 	await run(4.1)
 	hits.clear()
 	await swing(0)
-	check("counter", "later than 4 s: plain", 0.9, dealt(&"knight_1"))
+	check("counter", "later than 4 s: plain", K.MULT[0], dealt(&"knight_1"))
 	fresh(["counter"])
 	hold_hero = true
 	pins[dummy(at2)] = at2
 	struck()
 	await cast()
 	await finish()
-	check("counter", "the skill as the first blow", 3.6 * 1.9, dealt(&"knight_big"))
+	check("counter", "the skill as the first blow", K.SK_MULT * (1.0 + K.TR_BONUS), dealt(&"knight_big"))
 
 
 func _push() -> void:
@@ -328,11 +329,11 @@ func _bash() -> void:
 		pins[e] = at
 		var word := "with it" if on else "without it"
 		await swing(2)
-		check("bash", "%s: damage of the bash" % word, 1.3 * (1.4 if on else 1.0), dealt(&"knight_3"))
+		check("bash", "%s: damage of the bash" % word, K.MULT[2] * (1.0 + K.TR_BASH if on else 1.0), dealt(&"knight_3"))
 		check("bash", "%s: stun (s)" % word, 1.0 if on else 0.5, float(hits[0].stunned) if not hits.is_empty() else -1.0)
 		hits.clear()
 		await swing(0)
-		check("bash", "%s: the cuts stay as they are" % word, 0.9, dealt(&"knight_1"))
+		check("bash", "%s: the cuts stay as they are" % word, K.MULT[0], dealt(&"knight_1"))
 
 
 func _long() -> void:
@@ -397,7 +398,7 @@ func _single() -> void:
 				pins[dummy(at)] = at
 			await cast()
 			await finish()
-			check("single", "%s: %d enemy in the cut" % [word, n], 3.6 * (1.5 if on and n == 1 else 1.0), dealt(&"knight_big"))
+			check("single", "%s: %d enemy in the cut" % [word, n], K.SK_MULT * (1.0 + K.TR_SINGLE if on and n == 1 else 1.0), dealt(&"knight_big"))
 
 
 # ---- the legacies ------------------------------------------------------------------------------------------------------

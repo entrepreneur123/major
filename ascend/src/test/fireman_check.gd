@@ -3,6 +3,7 @@ extends "res://src/test/job_kit.gd"
 ## Strips: wall (a big jet drives two into the wall), crowd (five in a heap, his whole combo), turn (the held jet
 ## led round by the stick), sub (the skill of another job), up / down (the thick jet along the court), shots (stones fly into the held jet).
 
+const F := preload("res://src/jobs/fireman.gd")
 const WALL := 274.0               # where a body stops at the right edge of the court
 
 
@@ -78,7 +79,7 @@ func _base() -> void:
 	for i in 3:
 		post(HOME + Vector2(90.0 + 60.0 * float(i), 0.0))
 	await swing(0)
-	check("base", "the burst", 1.7, dealt(&"fireman_1"))
+	check("base", "the burst", F.MULT[0], dealt(&"fireman_1"))
 	check("base", "the burst takes the first two of three", 2.0, float(count(&"fireman_1")))
 	var near := true
 	for h in hits:
@@ -89,7 +90,7 @@ func _base() -> void:
 		post(HOME + Vector2(120.0 if i == 2 else 134.0, 0.0).rotated(deg_to_rad(36.0) * float(i - 2)))      # he turns to the nearest
 	post(HOME + Vector2(-130.0, 0.0))
 	await swing(1)
-	check("base", "the sweep", 1.8, dealt(&"fireman_2"))
+	check("base", "the sweep", F.MULT[1], dealt(&"fireman_2"))
 	check("base", "the sweep takes all five in front, once each", 5.0, float(count(&"fireman_2")))
 	var ids := {}
 	for h in hits:
@@ -107,7 +108,7 @@ func _base() -> void:
 		post(HOME + Vector2(80.0 + 65.0 * float(i), 0.0))
 	post(HOME + Vector2(345.0, 0.0))
 	await swing(2)
-	check("base", "the jet", 2.2, dealt(&"fireman_3"))
+	check("base", "the jet", F.MULT[2], dealt(&"fireman_3"))
 	check("base", "the jet takes the whole line of 290", 4.0, float(count(&"fireman_3")))
 
 
@@ -247,7 +248,7 @@ func _hold() -> void:
 			first = float(h.t) if first == 0.0 else first
 			last = float(h.t)
 	check("hold", "nine ticks", 9.0, float(n))
-	check("hold", "of 55 %", 0.55 * 9.0, sum)
+	check("hold", "all of it", F.SK_MULT * float(F.SK_TICKS), sum)
 	yes("hold", "over about 1.2 s (%.2f)" % (last - first), last - first > 1.0 and last - first < 1.2)
 	check("hold", "400 px long", 2.0, float(bodies(&"fireman_jet")))
 	check("hold", "9 s", 9.0, p.cd_skill.left() + (G.t - t0), 0.03)
@@ -306,7 +307,7 @@ func _chief() -> void:
 	post(HOME + Vector2(200.0, 0.0))
 	await cast()
 	await finish()
-	check("chief", "the ring", 1.8, dealt(&"fireman_ring"))
+	check("chief", "the ring", F.RING_MULT, dealt(&"fireman_ring"))
 	check("chief", "all round him, 170 px", 2.0, float(count(&"fireman_ring")))
 	for awake: bool in [false, true]:
 		fresh([], awake)
@@ -414,10 +415,10 @@ func _t_wetdmg() -> void:
 	fresh(["wetdmg"])
 	post(HOME + Vector2(110.0, 0.0))
 	await swing(0)
-	check("wetdmg", "dry: the plain blow", 1.7, dealt(&"fireman_1"))
+	check("wetdmg", "dry: the plain blow", F.MULT[0], dealt(&"fireman_1"))
 	hits.clear()
 	await swing(0)
-	check("wetdmg", "wet: +15 %", 1.7 * 1.15, dealt(&"fireman_1"))
+	check("wetdmg", "wet: +15 %", F.MULT[0] * 1.15, dealt(&"fireman_1"))
 
 
 # --- on another job ------------------------------------------------------------------------------------------------------------

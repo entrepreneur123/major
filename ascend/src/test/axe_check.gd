@@ -3,9 +3,10 @@ extends "res://src/test/job_kit.gd"
 ## above it, every card with it, without it and with its condition off, the awakened numbers, and the three
 ## legacies on another main job. Run with  --tool=axe_check --job=axe  (the rest as in job_kit.gd).
 
+const A := preload("res://src/jobs/axe.gd")
 const LIFE := 10000.0             # one of his blows takes under 1 % of it
-const CHOP := 1.35
-const FLAT := 1.15
+const CHOP: float = A.MULT[0]
+const FLAT: float = A.MULT[1]
 
 
 func job_id() -> StringName:
@@ -294,7 +295,7 @@ func _woken() -> void:
 	await cast()
 	await run(1.5)
 	check("woken", "three slams on the same enemy", 3.0, float(count(&"axe_slam")))
-	check("woken", "240 % each", 7.2, dealt(&"axe_slam", true), 0.02)
+	check("woken", "what each does", A.SK3_MULT * 3.0, dealt(&"axe_slam", true), 0.02)
 	fresh([], true)
 	await cast()
 	await run(1.6)
