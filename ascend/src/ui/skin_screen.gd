@@ -1,7 +1,7 @@
 extends UiScreen
 ## 꾸미기: what the hero wears (Skins). Opened from the home screen.
 ##
-##     꾸미기                  내 것만 (o )    the switch: only the skins he owns, or all there are
+##     꾸미기   ● 1,240  ◆ 85   내 것만 (o )    what he has; the switch: only the skins he owns, or all there are
 ##     ╭──────────────────────────────╮    the hero, live, in what is chosen below: he runs on the spot with
 ##     │ 토끼 슬리퍼                    │    his trail behind him and stops every few seconds to be looked at.
 ##     │ (희귀) 상점에서                │    A tap on him makes him stop, or run on.
@@ -15,9 +15,7 @@ extends UiScreen
 ##
 ## A tap on a tile only TRIES it: he wears it on this page until something else of that place is tapped or the page
 ## closes, so a whole outfit can be looked at before anything is bought. The big button does what is left to do: put it
-## on, buy it, or it says why there is nothing to press. The two buttons never move.
-##
-## THE SHOP (src/meta/shop.gd) may be missing: then the button of a shop's skin says 상점에서 and does nothing.
+## on, buy it (it asks first, with the shop's own sheet), or it says why there is nothing to press. The two buttons never move.
 ##
 ## The page itself is drawn only while something on it moves; the figure lives on a layer of its own (Stage) which is
 ## redrawn every frame, the tiles on another (DragSheet) which is only moved.
@@ -39,9 +37,6 @@ const BLEND := 0.2                 # seconds from a stand to a full run, and bac
 const RUN_S: Array[float] = [1.6, 4.0, 4.2, 6.0]     # how long he runs / stands, by the open tab (Skins.FACE ...)
 const STAND_S: Array[float] = [5.5, 2.4, 2.2, 1.5]
 const POP := 0.32                  # a new skin: he gives in the knees and springs up
-
-const SHOP := "res://src/meta/shop.gd"
-const PRICE := "res://src/ui/meta/meta_art.gd"       # how a price is drawn on every page of the account
 
 
 ## The live figure's own layer: it clips what leaves the stage, and only it is redrawn every frame.
@@ -97,7 +92,6 @@ var _left := 0.0                       # seconds until he stops / runs on
 var _k := 0.0                          # 0 = he stands .. 1 = he runs
 var _cam := Vector4(0.5, 0.5, 40.0, 2.5)   # where he is looked at: see _view
 var _pop_t := 9.0                      # seconds since something new was put on
-var _calm := 0.0                       # until then the big button does not answer (a double tap on a price)
 
 var _b_mine: UiKit.Btn
 var _b_tabs: Array[UiKit.Btn] = []
@@ -105,7 +99,8 @@ var _b_close: UiKit.Btn
 var _b_act: UiKit.Btn
 
 
-func setup() -> void:
+## `args` (place): {"slot", "pick"}: the open tab, and what is tried on there.
+func setup(args: Dictionary = {}) -> void:
 	stirs = true
 	Brush.fetch([&"cards"])            # (the trails' drawings)
 	_hero = JobDB.create(&"novice")
@@ -130,7 +125,15 @@ func setup() -> void:
 	_stage.visible = false
 	_sheet.visible = false
 	add_child(_stage)
+	if args.has("pick"):
+		_slot = args.slot
+		_on[_slot] = args.pick
 	_open_tab(_slot)
+	Acct.changed.connect(_changed)
+
+
+func place() -> Dictionary:
+	return {"slot": _slot, "pick": _pick}
 
 
 func opened() -> void:
@@ -139,26 +142,15 @@ func opened() -> void:
 	_cam = _view()
 
 
-# --- the shop ---------------------------------------------------------------------------------------------------
-
-static func _script(path: String) -> GDScript:
-	return load(path) if ResourceLoader.exists(path) else null
-
-
-## What a skin costs: {"cur", "n"} (empty = it has no price: his already, a reward, or there is no shop).
+## What a skin costs: {"cur", "n"} (empty = it has no price: his already, or a reward).
 func _price(id: StringName) -> Dictionary:
-	var shop := _script(SHOP)
-	if shop == null or Skins.from_of(id) != &"shop" or Skins.owns(id):
-		return {}
-	return shop.call(&"skin_price", id)
+	return {} if Skins.from_of(id) != &"shop" or Skins.owns(id) else Shop.skin_price(id)
 
 
-func _draw_price(ci: CanvasItem, x: float, y: float, p: Dictionary, size: int, col: Color) -> void:
-	var art := _script(PRICE)
-	if art != null:
-		art.call(&"price", ci, x, y, p.cur, int(p.n), size, col, UiKit.C)
-	else:
-		UiKit.text(ci, x, y, str(int(p.n)), size, col, false, UiKit.C)
+## Coins or gems came (the cloud, a purchase that was late).
+func _changed() -> void:
+	layout()
+	touch_anim(0.1)
 
 
 # --- what is chosen -----------------------------------------------------------------------------------------------
@@ -214,7 +206,6 @@ func _choose(id: StringName) -> void:
 	Sfx.play(&"ui_tap", 0.6)
 	_redress()
 	if id != had:
-		_calm = 0.0                       # (he goes on to the next one: that tap is meant)
 		_show_off()
 	_say_pick()
 	_sheet.again()
@@ -236,21 +227,17 @@ func _show_off() -> void:
 		_left = RUN_S[_slot]
 
 
-## The big button: buy it (it is on him then), or put on what is his.
+## The big button: ask whether he wants to buy it (it is on him then), or put on what is his.
 func _act() -> void:
-	if not _cost.is_empty():
-		if not bool(_script(SHOP).call(&"buy_skin", _pick)):
-			_b_act.deny()
-			Sfx.play(&"ui_deny", 0.6)
-			_where = "보석이 모자랍니다" if _cost.cur == &"gem" else "코인이 모자랍니다"
-			_where_fs = UiKit.T_CAP
-			touch_anim(0.3)
-			return
-		G.haptic(2)
-		_calm = t + 0.4
+	if _cost.is_empty():
+		Skins.wear(_slot, _pick)
+		_wears(1)
 	else:
-		G.haptic(1)
-	Skins.wear(_slot, _pick)
+		BuySheet.skin(ui, _pick, _wears.bind(2))
+
+
+func _wears(buzz: int) -> void:
+	G.haptic(buzz)
 	Sfx.play(&"ui_confirm")
 	_show_off()
 	layout()
@@ -333,8 +320,6 @@ func touch(index: int, pos: Vector2, pressed: bool) -> void:
 					_choose(ti.id)
 					return
 		return
-	if pressed and t < _calm and _b_act.hit(pos):
-		return
 	super.touch(index, pos, pressed)
 
 
@@ -361,7 +346,7 @@ func tapped(pos: Vector2) -> void:
 func pressed_button(id: StringName) -> void:
 	match id:
 		&"close":
-			ui.open_title()
+			ui.leave_page()
 			return
 		&"act":
 			_act()
@@ -378,7 +363,7 @@ func pressed_button(id: StringName) -> void:
 
 
 func back() -> bool:
-	ui.open_title()
+	ui.leave_page()
 	return true
 
 
@@ -467,10 +452,13 @@ func _draw() -> void:
 	UiKit.sign(self, _head_at.x, _head_at.y, "꾸미기", UiKit.T_TITLE, UiKit.INK)
 	UiKit.tile(self, _stage_r, UiKit.SOFT, UiKit.RADIUS)
 	_sheet.draw_bar(self)
+	var right := _b_mine.rect.position.x - 26.0
+	for cur: StringName in [Acct.GEM, Acct.COIN]:
+		MetaArt.price(self, right, _head_at.y + float(UiKit.T_TITLE - UiKit.T_CAP) * 0.5, cur, Acct.have(cur), UiKit.T_CAP, UiKit.INK, UiKit.R)
+		right -= MetaArt.price_w(Acct.have(cur), UiKit.T_CAP) + 14.0
 	draw_buttons()
 	if not _cost.is_empty():
-		var c := _b_act.rect.get_center()
-		_draw_price(self, c.x - _b_act.rect.size.y * 0.12, c.y - 18.0, _cost, 36, UiKit.PAPER)
+		SheetPage.price_word(self, _b_act, _cost.cur, int(_cost.n), "사기")
 
 
 func _draw_tiles(ci: CanvasItem) -> void:
@@ -487,7 +475,7 @@ func _draw_tiles(ci: CanvasItem) -> void:
 		_picture(ci, ti, Rect2(mid - PIC * 0.5, r.position.y + 12.0, PIC, PIC))
 		UiKit.text(ci, mid, r.end.y - 53.0 + float(UiKit.T_CAP - ti.fs) * 0.5, ti.word, ti.fs, UiKit.INK, false, UiKit.C, ti.w)
 		if not ti.price.is_empty():
-			_draw_price(ci, mid, r.end.y - 28.0, ti.price, 20, UiKit.GREY)
+			MetaArt.price(ci, mid, r.end.y - 28.0, ti.price.cur, int(ti.price.n), 20, UiKit.GREY, UiKit.C)
 		elif ti.sub != "":
 			UiKit.text(ci, mid, r.end.y - 28.0, ti.sub, 20, Rarity.ink(grade) if mine else UiKit.GREY, false, UiKit.C, ti.sub_w)
 		if ti.id != &"":

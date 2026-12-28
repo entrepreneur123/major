@@ -46,6 +46,7 @@ const NO_ROOM := "저장 공간이 없어 아직 넣지 못했습니다. 공간�
 var _c: Object = null                  # the plugin's BillingClient
 var _on := false                       # connected
 var _asked := -1000.0                  # when the connection was last tried
+var _tries := false                    # the connection or the prices are being asked for, and no answer has come
 var _prices: Dictionary = {}           # id -> the store's own words for its price
 var _want := ""                        # the article whose store page is open
 var _back := INF                       # when the game came to the front again after it
@@ -103,9 +104,16 @@ func price(id: String) -> String:
 	return String(_prices.get(id, ""))
 
 
+func trying() -> bool:
+	return _tries and G.rt - _asked < AGAIN
+
+
 ## Try again what is missing: the connection, the prices, purchases that are not finished. (The shop's page opens; the app comes back.)
-func look() -> void:
+## `now`: he presses 다시 시도, and is not told to wait for the next round.
+func look(now: bool = false) -> void:
 	if not _on:
+		if now and not trying():
+			_asked = -1000.0
 		_reach()
 		return
 	if _prices.is_empty():
@@ -145,6 +153,7 @@ func _reach() -> void:
 	if G.rt - _asked < AGAIN:
 		return
 	_asked = G.rt
+	_tries = true
 	_c.start_connection()
 
 
@@ -157,14 +166,24 @@ func _connected() -> void:
 func _lost() -> void:
 	_on = false                        # (the plugin connects again by itself with the next question; look() asks one)
 	_asked = -1000.0
+	_tried()
 
 
 func _no_connection(_code: int, _words: String) -> void:
 	_on = false
+	_tried()
 	_answer(false, OFFLINE)
 
 
+## An answer has come, good or bad: a page that shows prices shows what is so now.
+func _tried() -> void:
+	_tries = false
+	Acct.changed.emit()
+
+
 func _ask_prices() -> void:
+	_tries = true
+	_asked = G.rt
 	var ids := PackedStringArray()
 	for r in Iap.LIST:
 		ids.append(String(r.id))
@@ -172,13 +191,11 @@ func _ask_prices() -> void:
 
 
 func _details(r: Dictionary) -> void:
-	if int(r.get("response_code", -1)) != OK:
-		return
-	for p: Dictionary in r.get("product_details", []):
+	for p: Dictionary in r.get("product_details", []) if int(r.get("response_code", -1)) == OK else []:
 		var offers: Variant = p.get("one_time_purchase_offer_details_list")
 		if offers is Array and not (offers as Array).is_empty():
 			_prices[String(p.product_id)] = String(offers[0].formatted_price)
-	Acct.changed.emit()                # (a page that shows prices shows these now)
+	_tried()
 
 
 func _purchases(r: Dictionary) -> void:

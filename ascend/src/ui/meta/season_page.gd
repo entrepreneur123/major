@@ -79,14 +79,14 @@ func fill() -> float:
 		if not r.has("skin"):
 			gems += int(r.n) if r.cur == Acct.GEM else 0
 			coins += int(r.n) if r.cur == Acct.COIN else 0
-	_pass_lines = UiKit.lines_of("꾸미기 %d벌, 보석 %s, 코인 %s. 이번 시즌 동안만 쓰는 것이고, 사면 지금까지 오른 단계의 보상도 바로 받습니다."
-		% [Season.PAID_SKIN.size(), MetaArt.num(gems), MetaArt.num(coins)] if not Season.paid()
+	_pass_lines = UiKit.lines_of("꾸미기 %d벌, 보석 %s, 코인 %s. 받은 것은 시즌이 끝나도 남습니다. 패스는 시즌 %d에만 쓸 수 있고, 사면 지금까지 오른 단계의 보상도 바로 받습니다."
+		% [Season.PAID_SKIN.size(), MetaArt.num(gems), MetaArt.num(coins), Season.number()] if not Season.paid()
 		else "샀습니다. 오른쪽 줄의 보상을 단계마다 받습니다.", UiKit.T_CAP, inner, false, 0)
 	var h := 70.0 + 32.0 * _pass_lines.size() + (90.0 if not Season.paid() else 14.0)
 	_y_pass = Rect2(0.0, y, w, h)
 	if not Season.paid():
 		var price := Iap.price("season")
-		var b := here_button(&"pass", price + " 시즌 패스 사기" if price != "" else "스토어 연결 중", Rect2(122.0, y + h - 92.0, inner, 74.0), UiKit.Btn.SOLID)
+		var b := here_button(&"pass", price + " 시즌 패스 사기" if price != "" else "스토어 연결 중" if Iap.trying() else "지금은 살 수 없습니다", Rect2(122.0, y + h - 92.0, inner, 74.0), UiKit.Btn.SOLID)
 		b.fs = UiKit.T_BODY
 		b.enabled = Iap.ready() and price != ""
 	y += h + 26.0
@@ -110,7 +110,7 @@ func fill() -> float:
 func pressed_button(id: StringName) -> void:
 	match id:
 		&"close":
-			ui.open_title()
+			ui.leave_page()
 		&"all":
 			var n := Season.claim_all()
 			if n > 0:

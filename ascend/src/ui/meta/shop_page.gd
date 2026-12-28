@@ -48,12 +48,16 @@ var _tabs: Array[UiKit.Btn] = []
 var _cards: Array[Dictionary] = []     # what a tap on the sheet can hit: {"r": Rect2, "id": StringName}
 var _words: Array[Dictionary] = []     # texts on the sheet, measured once: {"x", "y", "s", "fs", "col", "heavy", "al"}
 var _busy := false                     # the store's own page is up
+var _down := 0.0                       # so far down the sheet he comes back to (place)
+var _due := false                      # monthly gems lie ready: what costs nothing comes first, as long as the page is open
 
 
 func setup(args: Dictionary = {}) -> void:
 	begin("상점")
 	var want: StringName = args.get("tab", &"offers")
 	_tab = want if want in TABS else &"offers"
+	_down = float(args.get("down", 0.0))
+	_due = Iap.moon_due() > 0
 	for i in TABS.size():
 		_tabs.append(add_button(TABS[i], TAB_NAME[i]))
 	Iap.look()
@@ -62,7 +66,12 @@ func setup(args: Dictionary = {}) -> void:
 func opened() -> void:
 	lock_until = 0.12
 	anim_until = 0.4
+	sheet.at(_down)
 	Sfx.play(&"ui_flip", 0.6)
+
+
+func place() -> Dictionary:
+	return {"tab": _tab, "down": sheet.x}
 
 
 func layout() -> void:
@@ -110,8 +119,11 @@ func _para(x: float, y: float, s: String, w: float, fs := UiKit.T_CAP, tone := U
 
 
 func _fill_today() -> float:
+	return _fill_offers(_fill_free(4.0)) if _due else _fill_free(_fill_offers(4.0))
+
+
+func _fill_offers(y: float) -> float:
 	var w := col.y
-	var y := 4.0
 	var ids := Shop.offers()
 	_word(0.0, y, "오늘의 할인", UiKit.T_BTN, UiKit.INK, true)
 	if not ids.is_empty():
@@ -126,7 +138,11 @@ func _fill_today() -> float:
 		y = _para(0.0, y, "파는 꾸미기를 모두 가지고 있습니다. 새 꾸미기가 나오면 여기에 할인으로 나옵니다.", w, UiKit.T_BODY, UiKit.GREY) + 14.0
 	else:
 		y += (CARD_H + UiKit.GAP) * ceilf(ids.size() / 2.0) + 14.0
-	# what costs nothing
+	return y
+
+
+## What costs nothing: the gift, and the day's part of the monthly gems.
+func _fill_free(y: float) -> float:
 	_word(0.0, y, "오늘 받을 것", UiKit.T_BTN, UiKit.INK, true)
 	y += UiKit.T_BTN + 18.0
 	var left := Ads.gifts_left()
@@ -145,14 +161,14 @@ func _fill_today() -> float:
 		y = _row(y, &"moon", "월간 보석 · 보석 %s" % MetaArt.num(maxi(due, 1) * Iap.MOON_DAY),
 			"%s · %s" % ["오늘 것은 받았습니다" if due == 0 else ("%d일 치가 쌓여 있습니다" % due if due > 1 else "오늘 것"), "%d일 남음" % Iap.moon_left()],
 			&"take_moon", "받기" if due > 0 else "받음", due > 0)
-	return y
+	return y + (14.0 if _due else 0.0)
 
 
 ## A row with a picture, two lines and a button. Returns the y under it.
 func _row(y: float, pic: StringName, head: String, sub: String, id: StringName, word: String, on: bool) -> float:
 	var r := Rect2(0.0, y, col.y, ROW_H)
 	_cards.append({"r": r, "id": &"", "pic": pic})
-	var bw := 184.0
+	var bw := 204.0
 	var room := col.y - bw - 118.0 - 34.0
 	_word(118.0, y + 24.0, head, UiKit.fit(head, UiKit.T_BODY, room), UiKit.INK, true)
 	var lines := UiKit.lines_of(sub, UiKit.T_CAP, room, false, 2)
@@ -192,7 +208,10 @@ func _fill_gems() -> float:
 	var w := col.y
 	var y := 0.0
 	if not Iap.ready():
-		y = _para(0.0, 6.0, "지금은 스토어에 연결되지 않습니다. 연결되면 여기서 살 수 있습니다.", w, UiKit.T_BODY, UiKit.INK) + 14.0
+		y = _para(0.0, 6.0, "스토어에 연결하는 중입니다." if Iap.trying() else "스토어에 연결하지 못했습니다. 연결되면 여기서 살 수 있습니다.", w, UiKit.T_BODY, UiKit.INK) + 14.0
+		if Iap.can_try():
+			here_button(&"again", "다시 시도", Rect2(0.0, y, w, 80.0)).fs = UiKit.T_BODY
+			y += 80.0 + 22.0
 	var packs: Array[Dictionary] = []
 	for row in Iap.LIST:
 		if row.has("gem"):
@@ -249,8 +268,8 @@ func _sell(article: String, r: Rect2) -> void:
 	b.enabled = Iap.ready() and price != "" and not Iap.has(article)
 	if Iap.has(article):
 		b.set_label("샀습니다")
-	elif price == "":
-		b.set_label("연결 중")
+	elif not b.enabled:
+		b.set_label("연결 중" if Iap.trying() else "살 수 없음")
 
 
 # --- what is pressed --------------------------------------------------------------------------------------------------------
@@ -258,7 +277,7 @@ func _sell(article: String, r: Rect2) -> void:
 func pressed_button(id: StringName) -> void:
 	var s := String(id)
 	if id == &"close":
-		ui.open_title()
+		ui.leave_page()
 	elif id in TABS:
 		_open(id)
 	elif id == &"gift":
@@ -271,6 +290,9 @@ func pressed_button(id: StringName) -> void:
 		ui.open_page(&"season")
 	elif id == &"restore":
 		_restore()
+	elif id == &"again":
+		Iap.look(true)
+		layout()
 	elif s.begins_with("char_"):
 		_char(StringName(s.substr(5)))
 	elif s.begins_with("buy_"):
@@ -308,14 +330,7 @@ func _skin(id: StringName) -> void:
 	if Skins.owns(id):
 		say("이미 가지고 있습니다. 꾸미기에서 입을 수 있습니다")
 		return
-	var p := Shop.skin_price(id)
-	if Acct.have(p.cur) < int(p.n):
-		_short(p.cur, int(p.n) - Acct.have(p.cur))
-		return
-	BuySheet.open(ui, {"skin": id, "title": Skins.name_of(id), "chip": Skins.grade_of(id), "cur": p.cur, "n": p.n,
-		"lines": ["%s 꾸미기입니다. 겉모습만 바뀌고 능력은 그대로입니다." % Skins.SLOT_NAME[int(Skins.row(id).slot)], "사면 바로 입습니다."]}, func(yes: bool) -> void:
-			if yes and Shop.buy_skin(id):
-				_got("%s: 입었습니다" % Skins.name_of(id)))
+	BuySheet.skin(ui, id, func() -> void: _got("%s: 입었습니다" % Skins.name_of(id)))
 
 
 func _char(id: StringName) -> void:
@@ -325,7 +340,7 @@ func _char(id: StringName) -> void:
 		return
 	var p := Chars.price(id)
 	if not Chars.can_buy(id):
-		_short(p[0], int(p[1]) - Acct.have(p[0]))
+		BuySheet.short(ui, p[0], int(p[1]) - Acct.have(p[0]))
 		return
 	BuySheet.open(ui, {"job": id, "title": JobDB.name_of(id), "chip": Rarity.PRISM, "cur": p[0], "n": p[1],
 		"lines": ["%s에 %s %s개를 씁니다." % [JobDB.name_of(id), Acct.CUR_NAME[p[0]], MetaArt.num(int(p[1]))], "한 번 사면 계속 쓸 수 있습니다."]},
@@ -342,21 +357,6 @@ func _welcome(id: StringName) -> void:
 		"lines": ["다음 판부터 이 직업으로 시작할 수 있습니다."]}, func(yes: bool) -> void:
 			if yes:
 				_char(id))
-
-
-## Not enough: how many are missing, and how one comes by them.
-func _short(cur: StringName, n: int) -> void:
-	Sfx.play(&"ui_deny", 0.6)
-	var coin := cur == Acct.COIN
-	BuySheet.open(ui, {"icon": &"coins" if coin else 2, "title": "%s %s개가 모자랍니다" % [Acct.CUR_NAME[cur], MetaArt.num(n)],
-		"yes": "퀘스트 보기" if coin or _tab == &"gems" else "보석 사기", "no": "닫기",
-		"lines": ["코인은 스테이지를 깰 때마다 나옵니다.", "퀘스트를 하면 더 많이 받습니다."] if coin
-		else ["보석은 퀘스트와 시즌 보상으로 모을 수 있습니다.", "바로 필요하면 살 수도 있습니다."]}, func(yes: bool) -> void:
-			if yes and coin:
-				if not ui.open_page(&"quests"):
-					say("퀘스트 화면을 열지 못했습니다")
-			elif yes:
-				_open(&"gems"))
 
 
 func _pay(article: String) -> void:
