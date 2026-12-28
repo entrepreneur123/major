@@ -81,7 +81,7 @@ func _ready() -> void:
 	measure()
 	get_viewport().size_changed.connect(measure)
 	CardArt.warm()
-	Brush.warm([&"foes"])               # the enemies: on the floor from the first moment of a run
+	Brush.warm([&"foes", &"meta"])       # the enemies: on the floor from the first moment of a run; the coin and the gem: on every page
 
 
 ## Instantiate a UI script if it exists (parts of the UI can be absent in tests).
