@@ -48,7 +48,7 @@ const B_FROM: Array[Vector2] = [Vector2(43.0, -54.0), Vector2(36.0, -72.0), Vect
 ## the two of a double click almost straight.
 const B_BOW: Array[float] = [46.0, -62.0, 14.0, -14.0]
 const WIN_R := 120.0                 # the window a double click opens
-const WIN_MULT := 1.0
+const WIN_MULT := 1.25
 const B3_KNOCK := 16.0
 # ---- trait: 바이러스 ------------------------------------------------------------------------------------------------
 const V_MAX := 5
@@ -60,7 +60,7 @@ const V_JUMP_R := 330.0
 const SK_LEN := 56.0                 # frames
 const SK_T := 26.0
 const SK_OPEN := 6.0
-const SK_MULT := 1.2
+const SK_MULT := 1.5
 const SK_PER := 0.4
 const SK_STOP := 1.5
 const SK_FEW := 3                    # with nobody infected: this many of the nearest
