@@ -84,6 +84,7 @@ const ALLOW: Array[Array] = [
 	["(hero|keep)\\.(vars\\.)?(growth\\.swings|swing_id|batter\\w+\\._back_until#?|perk_after\\..*|fisher_leg_fish\\._leg_fish_n)|round\\._round_combo", "a swing was just beginning, a skill is over with the leave", "1"],
 	["foe#\\.(posted|_leash_t0|arrival|targetable)", "it was just leaving its post", "12"],
 	["keep\\.(driver_roll\\.\\w+|runup\\.px|flash\\.px|driver_gear|archer\\._stand_t)|(mod\\.buff|chip)\\.driver_gear\\..*|chip\\.prism_runup\\.stacks", "how long and how far he has been running, how long he has stood: he stands", "12"],
+	["keep\\.slip_out##", "(바나나 껍질) it is dropped where he is, and he stands", "1"],
 	["keep\\.coins(_out(#+)?(\\.#)?)?", "a coin that rolls to him is there a step sooner or later", "12"],
 	["keep\\.tamer_\\w*dogs?#+", "a dog that was running sets out anew", "12"],
 	["keep\\.magic_trick", "his trick is drawn when it is shown: the cast that begins anew shows it later", "1"],
@@ -1301,6 +1302,8 @@ func _same(id: String, a: Dictionary, b: Dictionary, when: int) -> void:
 			continue                                 # (a time that is over is not kept)
 		if k == "hero.combo_step" and minf(float(a.get("hero.combo_reset_at", ta + 9.0)) - ta, float(b.get("hero.combo_reset_at", tb + 9.0)) - tb) <= STEP:
 			continue                                 # (the clock of the combo has run out: his next swing is the first, whichever stands here)
+		if when > 0 and k.ends_with(").st") and str(a.get(k.trim_suffix("st") + "posted")) != str(b.get(k.trim_suffix("st") + "posted")):
+			continue                                 # (it left its post in that very step, in one of the two)
 		var why := _may(k, when)
 		if why != "":
 			_seen[why] = int(_seen.get(why, 0)) + 1
