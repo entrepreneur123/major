@@ -309,7 +309,8 @@ static func _may_slip(e: Enemy) -> bool:
 
 
 ## He goes down over what lies at `at`, and takes `more` of his friends with him. more = 0: he was run into.
-static func _fall(p: Player, e: Enemy, at: Vector2, more: int = SLIP_MORE) -> void:
+## `hurt` = false: a fall that is not the peel's (PerksToysMore: the flick) costs him nothing.
+static func _fall(p: Player, e: Enemy, at: Vector2, more: int = SLIP_MORE, hurt: bool = true) -> void:
 	var big := _big(e)
 	var sec := SLIP_BIG if big else SLIP_DOWN
 	e.set_meta(M_SLIP, G.t + sec + SLIP_GAP)
@@ -320,7 +321,8 @@ static func _fall(p: Player, e: Enemy, at: Vector2, more: int = SLIP_MORE) -> vo
 	e.stun(sec)
 	if not big:
 		e.knockback(d, SLIP_SLIDE)
-	p.world.hit_one(e, _hit(T_SLIP, SLIP_MULT, 0.0))
+	if hurt:
+		p.world.hit_one(e, _hit(T_SLIP, SLIP_MULT, 0.0))
 	if e.dead:
 		return
 	var f := Fall.new()

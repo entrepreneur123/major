@@ -1286,6 +1286,24 @@ func _check_toy_more(id: StringName, x: float, x2: float) -> void:
 						_say(id, "not again before 8 s are over", 0.0, _toy_dealt.size())
 						_wait(2.4)
 						_say(id, "... then again", 1.0, float(_toy_dealt.size() > 0))
+			# whom he is thrown into goes down for a second too, and that is all: the words promise no damage
+			_toys_fresh(id, 1)
+			var hit := _w.spawn_enemy(&"grunt", _p.position + Vector2(40, -170), {"instant": true, "hp": 100000.0})
+			var beside := _w.spawn_enemy(&"grunt", _p.position + Vector2(50, -214), {"instant": true, "hp": 100000.0})
+			while not hit.targetable or hit.state == &"spawn" or not beside.targetable or beside.state == &"spawn":
+				_w._step(DT)
+			hit.position = _p.position + Vector2(40, -170)
+			beside.position = _p.position + Vector2(50, -214)
+			_p.stats.base[&"aspd"] = 0.01
+			_p.stats._dirty = true
+			_p.input_locked = false
+			_p.emit1(&"stage_start", 5)
+			var fell := 0.0
+			for _i in int(3.0 / DT):
+				_w._step(DT)
+				fell = maxf(fell, beside.stun_t)
+			_say(id, "the one he is thrown into falls", PerksToys.SLIP_DOWN, fell, 0.06)
+			_say(id, "... and is not hurt", 0.0, beside.max_hp - beside.hp)
 		&"pebble":
 			for n: int in [1, 2]:
 				for two: bool in [true, false]:

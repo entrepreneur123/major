@@ -520,7 +520,7 @@ class Finger extends PerksToys.Toy:
 			for o: Enemy in p.world.enemies:
 				if o != e and PerksToys._may_slip(o) and not PerksToys._big(o) and o.position.distance_to(e.position) <= e.radius + o.radius + 10.0:
 					_bowl -= 1
-					PerksToys._fall(p, o, o.position, 0)
+					PerksToys._fall(p, o, o.position, 0, false)
 					break
 		dead = age >= IN + HOLD + OUT
 
