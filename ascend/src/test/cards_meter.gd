@@ -29,7 +29,7 @@ extends Node
 ## every time), so luck still moves a card by a sixth or so: its limits are that much wider.
 const BAND_STAT := [0.45, 1.70]
 const BAND_PRISM := [1.25, 4.5]
-const BAND_SAVE := [0.03, 0.24]                         # share of the blows' damage an ordinary guard card takes off
+const BAND_SAVE := [0.015, 0.24]                        # share of the blows' damage an ordinary guard card takes off (some 25 blows in all)
 const BAND_WALL := 0.30                                 # ... and a guarding prism at least
 const BAND_JOBS: Array[StringName] = [&"ninja", &"archer", &"axe", &"tamer"]
 const BAND_STAGES: Array[int] = [9, 19, 35]

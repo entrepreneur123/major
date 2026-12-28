@@ -74,7 +74,7 @@ const STAT_CARDS: Array[Dictionary] = [
 	{"id": &"move", "name": "이동 속도 강화", "group": "유", "build": "기동", "weight": 7.0, "glyph": "풍",
 		"mods": [[&"move", 0.06, 0.09, 0.13]], "lines": ["이동 속도 +{0}%"]},
 	{"id": &"chain", "name": "처치 충전", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "순", "needs": "skill",
-		"mods": [[&"kill_cdr", 0.4, 0.6, 0.9]], "lines": ["처치할 때마다 스킬 쿨타임 -{0}초"]},
+		"mods": [[&"kill_cdr", 0.4, 0.6, 0.9], [&"skill_dmg", 0.12, 0.18, 0.26]], "lines": ["처치할 때마다 스킬 쿨타임 -{0}초", "스킬 피해 +{1}%"]},
 ]
 
 ## Tiers dealt in an ordinary round, by Cfg.stat_round_index (stage 5, 9, 11, 17, 19+): how many

@@ -1,5 +1,5 @@
 class_name Prisms
-## The prism augments: forty-six rule-changing cards, each at most once per run. Each entry of LIST:
+## The prism augments: forty-eight rule-changing cards, each at most once per run. Each entry of LIST:
 ##   { "id": StringName, "name": String, "group": "공" | "방", "glyph": String (one Hangul syllable),
 ##     "build": String (the build it feeds, same words as the stat cards; "" = any),
 ##     "chip": String (when it triggers, e.g. "평타"),
@@ -11,7 +11,8 @@ class_name Prisms
 ## rules of the next fourteen, prisms_look.gd the drawings of those thirty; prisms_play.gd the rules of six
 ## more (폭탄 돌리기, 부메랑, 주사위, 돼지 저금통, 그대로 멈춰라, 박치기), prisms_play_look.gd their drawings;
 ## prisms_toys.gd the rules of the ones that put a toy on the field (동그라미 그리기, 따라쟁이, 거인, 오리 가족,
-## 우산, 징검다리, 팽이, 피아노, 불꽃놀이, 한 줄로 묶기), prisms_toys_look.gd their drawings.
+## 우산, 징검다리, 팽이, 피아노, 불꽃놀이, 한 줄로 묶기), prisms_toys_look.gd their drawings; prisms_safe.gd the ones during
+## which nothing can hurt him (비눗방울, 지금은 무적, 죽은 척), untouchable.gd how that is seen.
 ##
 ## Names say what happens, in words a child uses (두 번 치기, 볼링, 고기 한 점). No coined hanja, no drama.
 ##
@@ -30,24 +31,20 @@ class_name Prisms
 ##     exactly that, and it starts at the top of a round.
 ##   - No prism takes anything away from the hero.
 ##
-## One band: an offensive prism is worth about a third more damage in the fight it is built for and little
-## in the others; none is the answer to everything. Measured with test/prisms_bench.gd (bots of three jobs, a
-## crowd and one big enemy, two seeds, one prism on top of four stat cards): +12 .. +24 % over all of it (회전
-## 칼날 +7 %), +20 .. +43 % in the job and fight that suit it best. A defensive
-## one takes a third to all of the damage out of a round
-## that is played well, about 40-60 % of one that is played badly.
-## The toys, measured the same way (stage 9, six jobs, two seeds, 60 s): 따라쟁이 +16 %, 거인 +12 %, 오리 가족 +17 %
-## (four jobs). 동그라미 그리기 is worth what one draws with it: +6 % to a player who never thinks of it (who steps on
-## the line is pricked), +26 % to one who runs rings round them (three jobs; against the same rings without it).
-## 우산 takes 45 % off what he loses (a third in a crowd, half against one big enemy; six jobs, four seeds) and adds +2 %.
-## (stage 9, six jobs, two or three seeds, 70 s, a player who does nothing special:) 징검다리 +15 %, 팽이 +21 %, 피아노 +16 %,
-## 불꽃놀이 +21 %, 한 줄로 묶기 +14 %. Who runs to the stones gets +32 % out of them and who chases the top +33 %
-## (against the same running about without them).
+## THE BAND. The yardstick is the plain card 공격력 강화 희귀: +7 % damage over 36 real rounds (ninja, archer, axe, tamer at stages
+## 8-10, 18-20 and 34-36, test/cards_meter.gd). A prism that deals damage adds at least half as much again as that, over ALL of these
+## rounds together: +10 .. +22 %, and +15 .. +30 % in the job and fight that suit it best. One that guards takes half or more off
+## what the blows cost, or gives a sixth of his health back in a round. None is the answer to everything. `--cm-band=prism` holds them
+## to it. The ones nobody can book are measured by what they do: 스킬 충전 brings 53 % of the cooldowns back (21 % come
+## back without it), 그대로 멈춰라 and 박치기 hold everybody as well as hurting them, 지금은 무적 keeps him safe for 6 s of a 25 s round.
+## What a player does with it counts for more than in the plain cards: the bot of these rounds never draws a ring for 동그라미 그리기
+## (+5 %) and never runs to a stone of 징검다리 or after the 팽이. (Who does got +26 % and +32 % out of them with the smaller
+## numbers they had before.)
 ## The ones that ADD damage (칼바람, 벼락,
 ## 회전 칼날, 터지는 치명타, 달리며 베기, 튕기는 평타, 작은 새, 볼링, 큰 망치, 주먹세례, 폭탄 돌리기, 부메랑, 박치기,
-## 동그라미 그리기, 오리 가족, 징검다리, 팽이, 피아노, 불꽃놀이) fall
+## 동그라미 그리기, 오리 가족, 징검다리, 팽이, 피아노, 불꽃놀이, 지금은 무적) fall
 ## behind as the hero's own hits grow, unless the build feeds them; the ones that MULTIPLY (두 번 치기, 결정타,
-## 집중 공격, 마무리, 스킬 달인, 몰아치기, 스킬 한 번 더, 뿌리내리기, 시작이 반, 도움닫기, 주사위, 돼지 저금통, 따라쟁이,
+## 집중 공격, 마무리, 스킬 달인, 몰아치기, 스킬 한 번 더, 뿌리내리기, 시작이 반, 도움닫기, 별 다섯 개, 주사위, 돼지 저금통, 따라쟁이,
 ## 한 줄로 묶기) keep their share.
 ## A crowd feeds 튕기는 평타, 볼링, 주먹세례, 터지는 치명타, 폭탄 돌리기, 박치기, 한 줄로 묶기; one big enemy 집중 공격, 큰 망치,
 ## 부메랑, 돼지 저금통; keeping still 뿌리내리기 and 부메랑, running 도움닫기 and 달리며 베기.
@@ -70,7 +67,9 @@ class_name Prisms
 ##     prism_swordwave  stacks = swings counted toward the next wave (0 .. 2)
 ##     prism_finisher   stacks = hits counted (0 .. 3); 3 = the next basic is the big one
 ##     prism_undying    stacks 1 = ready, 0 = spent until the next boss stage is cleared
-##     prism_barrier    stacks 1 = shield up; stacks 0 with dur 7 = recharging (timer = time left)
+##     prism_barrier    stacks 1 = the bubble is up; stacks 0 with dur 7 = until the next one
+##     prism_ram        dur 9 = until the next time (it has just begun when it is set)
+##     prism_possum     dur 10 = until he can play dead again
 ##     prism_laststand  stacks = current damage bonus in percent (0 .. 50)
 ##     prism_retaliate  dur 1.5 = internal cooldown running
 ##     prism_frenzy     stacks = 몰아치기 stacks (1 .. 5), dur = time left

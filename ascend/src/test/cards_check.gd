@@ -40,6 +40,7 @@ func _ready() -> void:
 	for c in Perks.CARDS:
 		if only.is_empty() or String(c.id) in only:
 			_rule(c)
+			_plain(c)
 			await get_tree().process_frame
 	for c in Deck.STAT_CARDS:
 		if only.is_empty() or String(c.id) in only:
@@ -750,21 +751,24 @@ func _check_prompt(x: float, x2: float) -> void:
 	_say(&"prompt", "on x%d: the cap" % (int(ceil(cap / x)) + 1), minf(cap, _p.cd_skill.total - (_p.cd_skill.min_ready_at - at)), at + _p.cd_skill.total - _p.cd_skill.ready_at, 0.03)
 
 
-## A plain stat card: the stat moves by what the card prints.
+## Every plain stat a card moves (all of a stat card, the second line of some others): by what the card prints.
 func _plain(c: Dictionary) -> void:
-	_fresh(&"", 0)
-	var stat: StringName = c.mods[0][0]
-	var before := _p.stats.get_stat(stat)
-	var value := float(c.mods[0][1 + _tier])
-	var card := G.dir.deck.debug_card("stat:%s:%d" % [c.id, _tier], _p)
-	(card.apply as Callable).call(_p)
-	var after := _p.stats.get_stat(stat)
-	var got := after - before
-	if stat == &"def":
-		got = 1.0 - (1.0 - after) / (1.0 - before)      # armour from two places: each takes its share of what is left
-	elif absf(got - value) > 0.0005 and before > 0.0:
-		got = after / before - 1.0                      # a multiplying stat
-	_say(c.id, "%s (printed: %s)" % [stat, card.value], value, got, 0.002)
+	for m: Array in c.mods:
+		var stat: StringName = m[0]
+		if Stats.is_fx(stat):
+			continue
+		_fresh(&"", 0)
+		var before := _p.stats.get_stat(stat)
+		var value := float(m[1 + _tier])
+		var card := G.dir.deck.debug_card("stat:%s:%d" % [c.id, _tier], _p)
+		(card.apply as Callable).call(_p)
+		var after := _p.stats.get_stat(stat)
+		var got := after - before
+		if stat == &"def":
+			got = 1.0 - (1.0 - after) / (1.0 - before)      # armour from two places: each takes its share of what is left
+		elif absf(got - value) > 0.0005 and before > 0.0:
+			got = after / before - 1.0                      # a multiplying stat
+		_say(c.id, "%s (printed: %s)" % [stat, " · ".join(PackedStringArray(card.lines))], value, got, 0.002)
 
 
 # --- the playthings (PerksToys) ------------------------------------------------------------------------------------------
