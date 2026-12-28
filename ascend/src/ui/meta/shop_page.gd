@@ -314,8 +314,10 @@ func _skin(id: StringName) -> void:
 		return
 	BuySheet.open(ui, {"skin": id, "title": Skins.name_of(id), "chip": Skins.grade_of(id), "cur": p.cur, "n": p.n,
 		"lines": ["%s 꾸미기입니다. 겉모습만 바뀌고 능력은 그대로입니다." % Skins.SLOT_NAME[int(Skins.row(id).slot)], "사면 바로 입습니다."]}, func(yes: bool) -> void:
-			if yes and Shop.buy_skin(id):
-				_got("%s: 입었습니다" % Skins.name_of(id)))
+			if yes and Shop.buy_skin(id, int(p.n)):
+				_got("%s: 입었습니다" % Skins.name_of(id))
+			elif yes:
+				say("날이 바뀌어 값이 달라졌습니다. 다시 확인해 주세요"))
 
 
 func _char(id: StringName) -> void:

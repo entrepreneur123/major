@@ -44,6 +44,7 @@ func opened() -> void:
 
 func layout() -> void:
 	super.layout()
+	_title = "시즌 %d" % Season.number()
 	frame(head_y() + UiKit.T_TITLE + 20.0 + UiKit.T_BTN + 16.0 + UiKit.T_CAP + 22.0, floorf(col.y * 0.32))
 	var n := Season.waiting()
 	_b_all.rect = Rect2(b_close.rect.end.x + UiKit.GAP, b_close.rect.position.y, col.y - b_close.rect.size.x - UiKit.GAP, UiKit.BTN_H)
@@ -158,11 +159,14 @@ func _pay() -> void:
 	if _busy:
 		return
 	_busy = true
+	var n := Season.number()
 	Iap.buy("season", func(ok: bool) -> void:
 		_busy = false
 		if not is_inside_tree():
 			return
-		if ok:
+		if ok and Season.number() != n:
+			_got("시즌 %d의 패스를 샀습니다. 오른 단계의 보상을 모두 넣어 두었습니다" % n)
+		elif ok:
 			_got("시즌 패스를 샀습니다. 지금까지의 보상도 받을 수 있습니다" if Season.waiting() > 0 else "시즌 패스를 샀습니다")
 		else:
 			say(Iap.why)

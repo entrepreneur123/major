@@ -157,6 +157,7 @@ func _connected() -> void:
 func _lost() -> void:
 	_on = false                        # (the plugin connects again by itself with the next question; look() asks one)
 	_asked = -1000.0
+	_busy.clear()                      # (what it was being told may not have arrived: it is told again)
 
 
 func _no_connection(_code: int, _words: String) -> void:
@@ -222,7 +223,7 @@ func _take(p: Dictionary) -> void:
 		if ok:
 			_given += 0 if known else 1
 			_finish(id, token, bool(p.get("is_acknowledged", false)))
-		if id == _want:
+		if id == _want and not (known and ok):       # (one he had long ago, that the store still held open, is not what he pays for now)
 			_answer(ok, "" if ok else NO_ROOM)
 
 

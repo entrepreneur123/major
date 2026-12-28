@@ -24,23 +24,24 @@ static func skin_price(id: StringName) -> Dictionary:
 	return {"cur": p[0], "n": roundi(float(n) * (1.0 - OFF)) if id in offers() else n, "was": n}
 
 
-static func buy_skin(id: StringName) -> bool:
+## `asked`: the price he has said yes to. The day may have ended while he was reading it: then nothing is taken that he was not told.
+static func buy_skin(id: StringName, asked: int = -1) -> bool:
 	var p := skin_price(id)
-	if p.is_empty() or Skins.owns(id):
+	if p.is_empty() or Skins.owns(id) or (asked >= 0 and int(p.n) != asked):
 		return false
 	return Acct.buy(p.cur, int(p.n), func() -> void:
 		_bought(id)
-		Skins.take(id))
+		Skins.take(id), "k_" + String(id))
 
 
 ## Today's offers. One that was bought as an offer stays in its place until tomorrow. (Every skin has a number of its own for the
 ## day and the lowest are shown, so buying one does not deal the others anew.)
 static func offers() -> Array[StringName]:
 	var day := Quests.day()
-	if _day == int(day.n) and _own == Skins.count():
+	if _day == int(day.n) and _own == Skins.turn:
 		return _offers
 	_day = int(day.n)
-	_own = Skins.count()
+	_own = Skins.turn
 	var pool: Array[Array] = []
 	for r in Skins.LIST:
 		if Skins.from_of(r.id) == &"shop" and (not Skins.owns(r.id) or day.got.has("o_" + String(r.id))):

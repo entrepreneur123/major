@@ -190,7 +190,7 @@ func _played(coins: int, stage: int, jobs: int = 3) -> void:
 	Save.lands[0].jobs["knight"] = stage
 	for id in JobDB.playable().slice(0, jobs):
 		Acct.d.chars[String(id)] = 1
-	Skins.take(&"face_smile")
+	Skins.take(&"face_cat")
 
 
 func _go(pull: bool = true) -> void:

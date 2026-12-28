@@ -13,6 +13,7 @@ extends Node
 ##   [codex]    enemies ({kind: true} every enemy met), jobs ({id: true} every job played)
 ##   [skins]    owned ({id: true} every skin of the account), worn ({place: id}). See Skins
 ##   [acct]     dev, doc: what the account has earned, bought and unlocked. See Acct
+##   [over]     result: what a run that is over came to, until its result page has been up (result_due)
 ##
 ## THE RUNS IN PROGRESS: SLOTS places, one run in each: user://run.cfg, run_2.cfg, run_3.cfg. `slot` is the place the run that is
 ## played keeps to (use_slot, before Director.start_run / resume_run), and `run`, store_run, clear_run … all mean that one. A run
@@ -71,6 +72,8 @@ var seen_enemies: Dictionary = {}
 var seen_jobs: Dictionary = {}
 var acct_raw: Dictionary = {}          # the account's page of the file as it was read (Acct takes it over at the start)
 
+var result_due: Dictionary = {}        # a run that is over and whose result nobody has got yet (Director._end_run, hand_in)
+
 var slot: int = 1
 var run: Dictionary:                   # the run in the current slot ({} = none)
 	get:
@@ -122,6 +125,7 @@ func _ready() -> void:
 		if not _no_io():              # (a test run plays the plain hero whatever the player's file says)
 			Skins.unpack(cf.get_value("skins", "owned", {}), cf.get_value("skins", "worn", {}))
 		acct_raw = _dict(cf.get_value("acct", "a", {}))
+		result_due = _sound_result(_dict(cf.get_value("over", "result", {}))) if not _no_io() else {}
 	if G.args.has("skins"):
 		Skins.from_args(String(G.args.skins))
 	if not land_open(land):
@@ -135,7 +139,27 @@ func _ready() -> void:
 ## it just ends early, so its first line says that there must be a last one (files before 0.8 have neither). An
 ## empty one, what a phone that lost its power leaves behind, reads well too and says nothing.
 static func _read(cf: ConfigFile, path: String) -> bool:
-	return cf.load(path) == OK and not cf.get_sections().is_empty() and (not cf.has_section("file") or cf.has_section("end"))
+	return _load(cf, path) and not cf.get_sections().is_empty() \
+		and (not cf.has_section("file") or cf.has_section("end") and (cf.has_section("sum") or _num(cf.get_value("file", "v"), 0.0) < 3.0))
+
+
+## ... any file of ours. The power can also take a piece out of the middle (a block of nothing), and what is left may still read well, as
+## an account that owns nothing: the last lines say what all before them adds up to (files before 0.14 have no such lines).
+const SUM := "[sum]\n\nall=\"%s\"\n"
+
+static func _load(cf: ConfigFile, path: String) -> bool:
+	var data := FileAccess.get_file_as_bytes(path)
+	var at := data.size() - (SUM % "".rpad(64)).length()
+	if at > 0 and data.slice(at, at + 5).get_string_from_ascii() == SUM.left(5) and data.slice(at) != _sum(data.slice(0, at)):
+		return false
+	return cf.load(path) == OK
+
+
+static func _sum(data: PackedByteArray) -> PackedByteArray:
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	h.update(data)
+	return (SUM % h.finish().hex_encode()).to_ascii_buffer()
 
 
 ## Frame-rate cap. A phone with a 90 / 120 Hz panel would otherwise draw this game two times more
@@ -150,8 +174,20 @@ static func _dict(v: Variant) -> Dictionary:
 	return (v as Dictionary) if v is Dictionary else {}
 
 
+## A stored result as Quests and Net can take it ({} = there is none, or it is damaged).
+static func _sound_result(d: Dictionary) -> Dictionary:
+	var name: Variant = d.get("rid", "")
+	var job: Variant = d.get("job_id", "")
+	var in_land := int(_num(d.get("land", 0), 0.0))
+	if not name is String or name == "" or not (job is String or job is StringName) or in_land < 1 or in_land > Land.COUNT:
+		return {}
+	return {"rid": name, "land": in_land, "from": clampi(int(_num(d.get("from", 1), 1.0)), 1, Land.STAGES), "stage": clampi(int(_num(d.get("stage", 1), 1.0)), 1, Land.STAGES),
+		"time": maxf(0.0, _num(d.get("time", 0.0), 0.0)), "job_id": StringName(job), "won": _flag(d.get("won", false), false), "revived": _flag(d.get("revived", false), false),
+		"rest": clampi(int(_num(d.get("rest", 0), 0.0)), 0, 9999)}
+
+
 static func _num(v: Variant, other: float) -> float:
-	return float(v) if v is int or v is float else other
+	return float(v) if v is int or (v is float and is_finite(v)) else other
 
 
 static func _flag(v: Variant, other: bool) -> bool:
@@ -169,7 +205,7 @@ func write() -> bool:
 	if _no_io():
 		return true
 	var cf := ConfigFile.new()
-	cf.set_value("file", "v", 2)              # (first and last: see _read)
+	cf.set_value("file", "v", 3)              # (first and last: see _read)
 	cf.set_value("settings", "sound", sound)
 	cf.set_value("settings", "quiet", quiet)
 	cf.set_value("settings", "haptic", haptic)
@@ -190,6 +226,8 @@ func write() -> bool:
 	cf.set_value("skins", "owned", skins.owned)
 	cf.set_value("skins", "worn", skins.worn)
 	cf.set_value("acct", "a", Acct.pack() if Acct.is_node_ready() else acct_raw)
+	if not result_due.is_empty():
+		cf.set_value("over", "result", result_due)
 	cf.set_value("end", "whole", true)
 	stored = _save(cf, PATH, _whole)
 	_whole = stored or (_whole and _read(ConfigFile.new(), PATH))
@@ -215,6 +253,7 @@ static func _save(cf: ConfigFile, path: String, keep: bool = false) -> bool:
 ## Write a file and look whether all of it is there: on a full disk the engine reports no error and leaves an empty one.
 static func _put(cf: ConfigFile, path: String) -> bool:
 	var data := cf.encode_to_text().to_utf8_buffer()
+	data.append_array(_sum(data))
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return false
@@ -468,7 +507,7 @@ func _load_run() -> void:
 func _take_run(name: String) -> void:
 	run = {}
 	var cf := ConfigFile.new()
-	if cf.load(name) == OK:
+	if _load(cf, name):
 		run = sound_run(_dict(cf.get_value("run", "data", {})))
 
 
@@ -557,7 +596,10 @@ func store_run(data: Dictionary, aside: bool = false) -> void:
 		return
 	_wait_run()
 	data["v"] = RUN_VERSION
-	data["at"] = Cal.now()                     # (the server's time when it is known: two phones have to agree which copy is the later one)
+	# (the server's time when it is known: two phones have to agree which copy is the later one. The copy before it may have been left while
+	# the phone's clock stood ahead: this one is later all the same)
+	var last := maxi(int(data.get("at", 0)), int(run.get("at", 0)) if run.get("rid", "") == data.get("rid", "") else 0)
+	data["at"] = Cal.now() if Cal.now() >= last else last + 1
 	run = data
 	var cf := ConfigFile.new()
 	cf.set_value("run", "data", data.duplicate(true) if aside else data)

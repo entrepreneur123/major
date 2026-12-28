@@ -50,8 +50,8 @@ export -f one
   echo "formations --tool=hp_table"
   for r in table save from13 gate end; do echo "own_land_$r --tool=land_check --fixed --fast=8 --seed=1 --stage=2 --job=chain --dc-only=$r"; done
   # the account: what it keeps and pays, its pages, the shop, the server's side (with a stand-in for the server)
-  for p in doc money days pages; do echo "own_meta_$p --tool=meta_check --fixed --seed=1 --mc=$p"; done
-  for p in fight paid slots; do echo "save_meta_$p --tool=meta_check --fixed --seed=1 --mc=$p"; done
+  for p in doc money days once pages; do echo "own_meta_$p --tool=meta_check --fixed --seed=1 --mc=$p"; done
+  for p in fight paid over slots; do echo "save_meta_$p --tool=meta_check --fixed --seed=1 --mc=$p"; done
   for p in rules pages billing ads econ; do echo "own_store_$p --tool=store_check --fixed --seed=1 --sc=$p"; done
   for p in revive revive2; do echo "own_store_$p --tool=store_check --fixed --fast=4 --seed=1 --stage=5 --job=knight --sc=$p"; done
   echo "own_net --tool=net_check --fixed"

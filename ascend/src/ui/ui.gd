@@ -396,7 +396,10 @@ func restart() -> void:
 	close_screen()
 	G.world.paused = false
 	G.world.time_scale = 1.0
-	start_game(G.dir.from_stage, Land.cur, Save.slot)      # the same land from the same stage, whatever the home screen shows by now
+	# the same land from the same stage, whatever the home screen shows by now, and in the same place. (Unless another run has come to lie
+	# there: this one is over, and the account's cloud has brought one from his other phone.)
+	var here: bool = not Save.has_run() or String(Save.run.get("rid", "")) == G.dir.rid
+	start_game(G.dir.from_stage, Land.cur, Save.slot if here else 0)
 
 
 ## Director contract. If the screen script is missing the round resolves itself (first open card).

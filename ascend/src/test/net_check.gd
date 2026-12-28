@@ -163,7 +163,8 @@ func _doc() -> Dictionary:
 		"stats": _some(["kill", "boss"], func() -> Dictionary: return _some(["a", "b", "c"], few)), "best": _some(["reach1", "reach2"], few),
 		"day": {"n": few.call(), "c": _some(["kill", "run"], few), "got": _some(["d1", "d2"], mixed)}, "week": {"n": few.call(), "c": _some(["kill", "run"], few), "got": _some(["d1", "d2"], mixed)},
 		"season": {"n": _rng.randi_range(1, 3), "xp": few.call() * 100, "paid": _rng.randf() < 0.3, "got": _some(["f1", "p1", "f2"], mixed)},
-		"moon": {"buys": _some(["m1", "m2", "m3"], func() -> int: return _rng.randi_range(100, 180)), "last": _rng.randi_range(90, 200)},
+		"past": _some(["1", "2", "3", "4"], func() -> Dictionary: return {"n": _rng.randi_range(0, 4), "xp": few.call() * 100, "paid": _rng.randf() < 0.3, "got": _some(["f1", "p1", "f2"], mixed)}),
+		"moon": {"buys": _some(["m1", "m2", "m3"], func() -> int: return _rng.randi_range(100, 180)), "took": _some(["m1", "m2", "m3"], few)},
 		"noads": _pick([true, false, false, "yes"]), "job": _pick(["", "ninja", "mage"]), "job_at": few.call()}
 
 
@@ -278,8 +279,9 @@ func _purchases() -> void:
 		_say("bought", "round %d: the pass" % round, passes > 0, bool(all.season.paid))
 	# the season ends: what lay there untaken is given once, though both phones close it
 	Acct.d = Acct._clean({})
-	Acct.d.season = {"n": Season.number() + 5, "xp": Season.LEVEL_XP * 4, "paid": false, "got": {}}
+	Season.gain(Season.LEVEL_XP * 4)
 	var docs2: Array = [Acct.d.duplicate(true), Acct.d.duplicate(true)]
+	Cal.fake = [Cal.now() + Cal.SEASON_WEEKS * 7 * Cal.DAY, 540]
 	for p in 2:
 		Acct.d = docs2[p]
 		Acct.dev = "phone%d" % p
@@ -288,8 +290,9 @@ func _purchases() -> void:
 	var one: int = Acct.sum(docs2[0], Acct.COIN)
 	_yes("bought", "the rest of a season is paid out", one > 0)
 	_say("bought", "... once, on two phones", one, Acct.sum(Acct.merged(docs2[0], docs2[1]), Acct.COIN))
+	Cal.fake = []
 	# days of monthly gems that nobody took are not lost when it is bought again after a while
-	Acct.d = Acct._clean({"moon": {"buys": {"old": Cal.today() - 50}, "last": Cal.today() - 45}})
+	Acct.d = Acct._clean({"moon": {"buys": {"old": Cal.today() - 50}, "took": {"old": 6}}})
 	Iap.grant("moon", "new")
 	_say("bought", "monthly gems: 24 old days and today", 25, Iap.moon_due())
 	Iap.take_moon()
@@ -335,7 +338,7 @@ func _first() -> void:
 	Acct.give(Acct.COIN, 500)
 	Save.lands[0].jobs["ninja"] = 14
 	Save.seen_enemies["brute"] = true
-	Skins.take(&"face_smile")
+	Skins.take(&"face_cat")
 	Save.put_run(1, _run(Acct.new_id(), Cal.now() - 50))
 	_yes("first", "the first sync", await _sync())
 	_yes("first", "it is a guest with an id and a token", Net.id != "" and Net._token != "" and Net.login == "")
@@ -355,7 +358,7 @@ func _first() -> void:
 	_use("B")
 	r = await _call(func(done: Callable) -> void: Net.log_in(id, "a good password", done))
 	_yes("first", "a phone nobody has played on logs in without a question", r.ok and not r.has("choose") and not Net.asking)
-	_say("first", "... and has everything", [500, 14, true, true, 1], [Acct.coins(), Save.reached(1), Save.enemy_seen(&"brute"), Skins.owns(&"face_smile") and Skins.worn(Skins.FACE) == &"face_smile", Save.saved().size()])
+	_say("first", "... and has everything", [500, 14, true, true, 1], [Acct.coins(), Save.reached(1), Save.enemy_seen(&"brute"), Skins.owns(&"face_cat") and Skins.worn(Skins.FACE) == &"face_cat", Save.saved().size()])
 	_yes("first", "... and nothing to send back", await _sync() and Net._rev == int(_phones.A._rev))
 	r = await _call(func(done: Callable) -> void: Net.make_id(_name(), "a good password", done))
 	_say("first", "an account has one ID", "linked", String(r.get("error", "")))
@@ -464,13 +467,13 @@ func _runs() -> void:
 
 func _dress() -> void:
 	_use("A")
-	Skins.take(&"shoes_rain")
+	Skins.take(&"shoes_cloud")
 	Skins.wear(Skins.FACE, &"face_smile")
 	await _sync()
 	_use("B")
 	Cloud.worn_at -= 5
 	await _sync()
-	_say("dress", "B puts on what A has put on", &"shoes_rain", Skins.worn(Skins.SHOES))
+	_say("dress", "B puts on what A has put on", &"shoes_cloud", Skins.worn(Skins.SHOES))
 	Skins.wear(Skins.SHOES, &"")
 	Cloud.build(Net._line)
 	Cloud.worn_at += 5                       # (some seconds later)
@@ -478,7 +481,7 @@ func _dress() -> void:
 	_use("A")
 	await _sync()
 	_say("dress", "A takes off what B has taken off", [&"", &"face_smile"], [Skins.worn(Skins.SHOES), Skins.worn(Skins.FACE)])
-	_yes("dress", "... and still owns it", Skins.owns(&"shoes_rain"))
+	_yes("dress", "... and still owns it", Skins.owns(&"shoes_cloud"))
 
 
 func _res(rid: String, stage: int) -> Dictionary:
@@ -503,6 +506,13 @@ func _queue() -> void:
 	down.call()
 	_yes("queue", "offline it stays", not await Net._go(false) and Net.queue.size() == 3 and not Net.online)
 	Net._base_url = old_url
+	# (one that was over when the app was closed, before its page was up: at the next start it is handed in, and he may even do it twice)
+	rids.append(Acct.new_id())
+	for i in 2:
+		Save.result_due = _res(rids[3], 9)
+		G.dir.hand_in()
+	_say("queue", "a run whose page never came waits with them", [5, 9], [Net.queue.size(), int(Net.queue.back().stage)])
+	Save.news.clear()
 	# the app is started again
 	var had := Net.queue.duplicate(true)
 	Net._store()
@@ -513,7 +523,7 @@ func _queue() -> void:
 	_yes("queue", "online they go", await Net._go(false) and Net.queue.is_empty() and Net.online)
 	if _fake != null:
 		var there: Dictionary = _fake.accts[Net.id].scores
-		_say("queue", "each once, in their order", rids, Array(there.keys(), TYPE_STRING, "", null).slice(-3))
+		_say("queue", "each once, in their order", rids, Array(there.keys(), TYPE_STRING, "", null).slice(-4))
 	for i in Net.QUEUE + 5:
 		Net.run_over(_res("%016x" % (i + 1), 3))
 	_say("queue", "no more than so many wait", [Net.QUEUE, "%016x" % 6], [Net.queue.size(), Net.queue[0].rid])
@@ -536,6 +546,9 @@ func _queue() -> void:
 
 func _login() -> void:
 	_use("A")
+	var runs := func() -> Array: return Save.saved().map(func(n: int) -> String: return Save.slot_run(n).rid)
+	var ids: Array = [Acct.new_id(), Acct.new_id(), Acct.new_id()]      # (a run of the account's, of the guest's, and of the third phone's)
+	Save.put_run(2, _run(ids[0], Cal.now(), 31))
 	await _sync()
 	var id := Net.login
 	var coins := Acct.coins()
@@ -544,6 +557,7 @@ func _login() -> void:
 	_use("G")
 	Acct.give(Acct.COIN, 9000)
 	Save.lands[0].jobs["boxer"] = 33
+	Save.put_run(1, _run(ids[1], Cal.now(), 12))
 	await _sync()
 	var guest := Net.id
 	var token := Net._token
@@ -556,14 +570,14 @@ func _login() -> void:
 	_say("login", "... and sees both", [9000, 33, coins], [r.choose.phone.coins, r.choose.phone.stage, r.choose.account.coins] if r.has("choose") else [])
 	_say("login", "nothing has happened yet", [guest, 9000], [Net.id, Acct.coins()])
 	r = await _call(func(done: Callable) -> void: Net.choose(&"", done))
-	_yes("login", "he changes his mind: he is the guest he was", r.ok and Net.id == guest and Acct.coins() == 9000 and not Net.asking and await _sync())
+	_yes("login", "he changes his mind: he is the guest he was", r.ok and Net.id == guest and Acct.coins() == 9000 and runs.call() == [ids[1]] and not Net.asking and await _sync())
 	# the page has gone before the question comes: nobody is there to be asked, so nothing happens
 	await Net.log_in(id, "a good password", Callable())
 	_yes("login", "without a page nothing is decided", not Net.asking and Net.asked_login() == "" and Net.id == guest and Acct.coins() == 9000)
 	# ... he keeps the account's
 	await _call(func(done: Callable) -> void: Net.log_in(id, "a good password", done))
 	r = await _call(func(done: Callable) -> void: Net.choose(&"account", done))
-	_say("login", "the account's stays", [true, id, coins, 0], [r.ok, Net.login, Acct.coins(), Save.job_reached(1, &"boxer")])
+	_say("login", "the account's stays", [true, id, coins, 0, [ids[0]]], [r.ok, Net.login, Acct.coins(), Save.job_reached(1, &"boxer"), runs.call()])
 	await get_tree().create_timer(0.3).timeout
 	_yes("login", "the account has not become richer by it", await _sync() and Net._rev == rev and Acct.coins() == coins)
 	var gone := await Net._ask("GET", "/v1/save", "", token)
@@ -572,13 +586,14 @@ func _login() -> void:
 	_use("H")
 	Acct.give(Acct.COIN, 123)
 	Save.lands[0].jobs["boxer"] = 21
+	Save.put_run(3, _run(ids[2], Cal.now(), 13))
 	await _call(func(done: Callable) -> void: Net.log_in(id, "a good password", done))
 	r = await _call(func(done: Callable) -> void: Net.choose(&"phone", done))
-	_say("login", "his own stays", [true, id, 123, 21], [r.ok, Net.login, Acct.coins(), Save.reached(1)])
+	_say("login", "his own stays", [true, id, 123, 21, [ids[2]]], [r.ok, Net.login, Acct.coins(), Save.reached(1), runs.call()])
 	_use("A")
 	Acct.give(Acct.COIN, 5)
 	_yes("login", "the other phone of the account syncs", await _sync())
-	_say("login", "... and has the new progress, not a mixture", [123, 21, 0], [Acct.coins(), Save.reached(1), Save.job_reached(1, &"ninja")])
+	_say("login", "... and has the new progress, not a mixture", [123, 21, 0, [ids[2]]], [Acct.coins(), Save.reached(1), Save.job_reached(1, &"ninja"), runs.call()])
 	# out, and in again on a third
 	r = await _call(Net.log_out)
 	_yes("login", "logged out: the phone is new", r.ok and Net.id == "" and Net._token == "" and Net.login == "" and Acct.coins() == 0 and Save.reached(1) == 0 and Cloud.blank(Cloud.build(Net._line)))

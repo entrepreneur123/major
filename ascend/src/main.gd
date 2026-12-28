@@ -52,6 +52,7 @@ func _ready() -> void:
 		_add_tool("res://src/test/%s.gd" % t)
 	if G.args.has("shots") or G.args.has("quit-after") or G.args.has("rec"):
 		_add_tool("res://src/test/shots.gd")
+	d.hand_in()
 	var skip_title: bool = G.bot or G.args.has("play") or G.args.has("stage") or G.args.has("job")
 	if G.args.has("resume") and world.director.resume_run():
 		world.player.input_locked = false

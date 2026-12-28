@@ -304,7 +304,7 @@ func _file() -> void:
 	var dir := DirAccess.open("user://")
 	var cf := ConfigFile.new()
 	for n in [1, 2]:
-		cf.set_value("file", "v", 2)
+		cf.set_value("file", "v", 3)
 		cf.set_value("skins", "n", n)
 		cf.set_value("end", "whole", true)
 		_yes("save", "file %d is written" % n, Save._save(cf, AT, n == 2))
@@ -313,12 +313,27 @@ func _file() -> void:
 	_yes("save", "the newer file is whole", Save._read(a, AT) and int(a.get_value("skins", "n", 0)) == 2)
 	_yes("save", "the one before it is kept", Save._read(b, AT + Save.BAK) and int(b.get_value("skins", "n", 0)) == 1)
 	var text := FileAccess.get_file_as_string(AT)
-	for cut in range(0, text.length() - 1, 7):
+	for cut in text.length() - 1:
 		var f := FileAccess.open(AT, FileAccess.WRITE)
 		f.store_string(text.left(cut))
 		f.close()
 		var c := ConfigFile.new()
 		_yes("save", "cut off after %d signs it does not count" % cut, not Save._read(c, AT))
+	# a block of nothing in the middle of it, as a phone that lost its power leaves it
+	var whole := text.to_utf8_buffer()
+	for at in whole.size():
+		var hurt := whole.duplicate()
+		for i in range(at, mini(at + 16, whole.size())):
+			hurt[i] = 0
+		var f := FileAccess.open(AT, FileAccess.WRITE)
+		f.store_buffer(hurt)
+		f.close()
+		_yes("save", "a hole at %d: it does not count" % at, not Save._read(ConfigFile.new(), AT))
+	# one from before the sum was written with it
+	var old := FileAccess.open(AT, FileAccess.WRITE)
+	old.store_string(text.left(text.find("[sum]")).replace("v=3", "v=2"))
+	old.close()
+	_yes("save", "an older build's file has no sum and counts", Save._read(a, AT) and int(a.get_value("skins", "n", 0)) == 2)
 	# a write that is not possible leaves what is there alone and says so
 	cf.set_value("skins", "n", 3)
 	_yes("save", "both are whole again", Save._save(cf, AT) and Save._save(cf, AT, true))

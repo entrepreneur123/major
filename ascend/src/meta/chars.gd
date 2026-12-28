@@ -79,7 +79,7 @@ static func buy(id: StringName) -> bool:
 	var p := price(id)
 	if open(id) or p.is_empty():
 		return false
-	return Acct.buy(p[0], int(p[1]), func() -> void: Acct.d.chars[String(id)] = 1)
+	return Acct.buy(p[0], int(p[1]), func() -> void: Acct.d.chars[String(id)] = 1, "c_" + String(id))
 
 
 # --- the quests ---------------------------------------------------------------------------------------------

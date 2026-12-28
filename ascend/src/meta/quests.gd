@@ -14,6 +14,8 @@ class_name Quests
 ## Three of DAILY and three of WEEKLY are asked at a time: which, the date decides, the same for everybody. A reward is TAKEN by the
 ## player (claim), never given in silence; what was not taken when the day is over is gone, so the page says until when.
 ## A FEAT has steps; each pays once.
+## What was taken stands in the wallet under the name of the quest and its day (Acct "w"). That is also what says that it was: a clock
+## set ahead opens tomorrow's quests today, and tomorrow finds them taken.
 
 const FAST := 20.0
 const LOW := 0.3
@@ -71,7 +73,8 @@ const FEATS: Array[Dictionary] = [
 # --- what happens ------------------------------------------------------------------------------------------
 
 ## The Director: a stage is won. Returns the coins it paid. info: land, stage, job, boss, time, hurt (blows taken), hp (0..1), kills,
-## combo, best (how far the land has been got to; past its last stage when that is won), rid (the run's name).
+## combo, best (how far the land has been got to; past its last stage when that is won), rid (the run's name), prism (the 프리즘 cards he
+## chose before this, his first fight).
 ## A stage of a run pays and counts once: a phone that was cut off right after the win fights it again (Acct "paid").
 static func stage_won(info: Dictionary) -> int:
 	var rid := String(info.get("rid", ""))
@@ -87,12 +90,13 @@ static func stage_won(info: Dictionary) -> int:
 		note(&"low", 1)
 	if float(info.time) <= FAST:
 		note(&"fast", 1)
+	note(&"prism", int(info.get("prism", 0)))
 	Acct.raise_best("combo", int(info.combo))
 	Acct.raise_best("reach%d" % int(info.land), mini(int(info.stage) + 1, Land.STAGES))
 	Season.gain(STAGE_XP)
 	var n := coins_for(int(info.land), int(info.stage), int(info.stage) >= maxi(int(info.best), 1))
 	Acct.mark_paid(rid, int(info.stage), n)
-	Acct.give(Acct.COIN, n)
+	Acct.give(Acct.COIN, n, "" if rid == "" else Season.row_of(int(Acct.d.day.n), "r_" + rid))
 	return n
 
 
@@ -150,21 +154,32 @@ static func _count(span: Dictionary, ev: String) -> int:
 	return n
 
 
-## The three that are asked now: [{"id", "text", "at", "of", "done", "got", "pay"}]
+## The three that are asked now: [{"id", "text", "at", "of", "done", "got", "row", "pay"}]
 static func daily() -> Array[Dictionary]:
-	return _asked(DAILY, day(), DAILY_PAY)
+	var span := day()
+	return _asked(DAILY, span, _day_row(int(span.n)), DAILY_PAY)
 
 
 static func weekly() -> Array[Dictionary]:
-	return _asked(WEEKLY, week(), WEEKLY_PAY)
+	var span := week()
+	return _asked(WEEKLY, span, _week_row(int(span.n)), WEEKLY_PAY)
 
 
-static func _asked(pool: Array[Dictionary], span: Dictionary, pay: Dictionary) -> Array[Dictionary]:
+## The names of a day's and a week's rewards in the wallet, without the quest at their end.
+static func _day_row(n: int) -> String:
+	return Season.row_of(n, "d%d_" % n)
+
+
+static func _week_row(n: int) -> String:
+	return Season.row_of(n * 7 - 3, "w%d_" % n)          # (its Monday; a season begins on one)
+
+
+static func _asked(pool: Array[Dictionary], span: Dictionary, row: String, pay: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for i in _pick(pool.size(), int(span.n)):
 		var q := pool[i]
 		var at := mini(_count(span, q.ev), int(q.of))
-		out.append({"id": q.id, "text": q.text, "at": at, "of": int(q.of), "done": at >= int(q.of), "got": span.got.has("q_" + String(q.id)), "pay": pay})
+		out.append({"id": q.id, "text": q.text, "at": at, "of": int(q.of), "done": at >= int(q.of), "got": Acct.paid_for(row + String(q.id)), "row": row + String(q.id), "pay": pay})
 	return out
 
 
@@ -212,18 +227,16 @@ static func _same(a: Array[int], b: Array[int]) -> bool:
 
 ## Take a reward: `list` is &"day" or &"week". Returns what it paid ({} = nothing to take).
 static func claim(list: StringName, id: String) -> Dictionary:
-	var span := day() if list == &"day" else week()
 	for q in daily() if list == &"day" else weekly():
 		if q.id == id and q.done and not q.got:
-			span.got["q_" + id] = 1
-			_pay(q.pay)
+			_pay(q.pay, q.row)
 			return q.pay
 	return {}
 
 
-static func _pay(pay: Dictionary) -> void:
-	Acct.give(Acct.COIN, int(pay.get("coin", 0)))
-	Acct.give(Acct.GEM, int(pay.get("gem", 0)))
+static func _pay(pay: Dictionary, row: String) -> void:
+	Acct.give(Acct.COIN, int(pay.get("coin", 0)), row)
+	Acct.give(Acct.GEM, int(pay.get("gem", 0)), row)
 	Season.gain(int(pay.get("xp", 0)))
 	if pay.has("skin"):
 		Skins.take(StringName(pay.skin), false)
@@ -264,7 +277,7 @@ static func claim_feat(id: String) -> Dictionary:
 	for f in feats():
 		if f.id == id and f.done:
 			Acct.d.done["%s_%d" % [id, int(f.step)]] = 1
-			_pay(f.pay)
+			_pay(f.pay, "f_%s_%d" % [id, int(f.step)])
 			return f.pay
 	return {}
 

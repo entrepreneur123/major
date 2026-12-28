@@ -94,17 +94,23 @@ static func show(kind: StringName, done: Callable) -> void:
 		G.ui.open_test_ad(kind, over)
 
 
+## (The coins say how many were taken: they stand in the wallet under their day. A clock set ahead day by day only brings the gifts of
+## days to come sooner.)
 static func gifts_left() -> int:
-	return maxi(0, GIFTS - int(Quests.day().c.get("gift", 0)))
+	return maxi(0, GIFTS - Acct.came_in(Acct.COIN, _gift_row()) / GIFT_COINS)
+
+
+## A day's gifts in the wallet, without the phone at its end: what each of two phones has earned with an ad is his.
+static func _gift_row() -> String:
+	var day := int(Quests.day().n)
+	return Season.row_of(day, "g%d_" % day)
 
 
 ## The free gift was earned: its coins.
 static func take_gift() -> int:
 	if gifts_left() <= 0:
 		return 0
-	var c: Dictionary = Quests.day().c
-	c["gift"] = int(c.get("gift", 0)) + 1
-	Acct.give(Acct.COIN, GIFT_COINS)
+	Acct.give(Acct.COIN, GIFT_COINS, _gift_row() + Acct.dev)
 	Save.write()
 	return GIFT_COINS
 
@@ -120,6 +126,6 @@ static func take_double(rid: String, coins: int) -> int:
 	if rid == "" or coins <= 0 or doubled(rid):
 		return 0
 	Acct.end_run("x2_" + rid)
-	Acct.give(Acct.COIN, coins)
+	Acct.give(Acct.COIN, coins, Season.row_of(int(Quests.day().n), "x_" + rid))
 	Save.write()
 	return coins
