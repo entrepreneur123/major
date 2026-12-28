@@ -121,7 +121,8 @@ interface Row {
 	listed: number;
 }
 
-const FIELDS = "b.acct, a.name, b.k, b.at, b.start, b.stage, b.secs, b.job, b.won, b.revived, b.timed, b.listed";
+// (a nickname enough others have reported is not shown: report.ts)
+const FIELDS = "b.acct, CASE WHEN a.hid = 1 THEN NULL ELSE a.name END AS name, b.k, b.at, b.start, b.stage, b.secs, b.job, b.won, b.revived, b.timed, b.listed";
 const FROM = "FROM best b JOIN accounts a ON a.id = b.acct WHERE b.span = ?1 AND b.land = ?2";
 
 /** The first hundred of a list, as this isolate has read them last. */

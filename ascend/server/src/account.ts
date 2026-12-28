@@ -18,6 +18,7 @@ export interface Who {
 	shown: string | null;
 	name: string | null;
 	name_at: number;
+	hid: number; //           1: others have reported his nickname, the ranking shows none (report.ts)
 	seen: number;
 	made: number;
 	hash: string; //          of the token he came with
@@ -37,7 +38,7 @@ export async function maybe(req: Request, env: Env, ctx: ExecutionContext): Prom
 	if (!TOKEN.test(token)) return null;
 	const hash = await sha256(token);
 	const row = await env.DB.prepare(
-		"SELECT a.id, a.login, a.shown, a.name, a.name_at, a.made, t.seen FROM tokens t JOIN accounts a ON a.id = t.acct WHERE t.hash = ?",
+		"SELECT a.id, a.login, a.shown, a.name, a.name_at, a.hid, a.made, t.seen FROM tokens t JOIN accounts a ON a.id = t.acct WHERE t.hash = ?",
 	)
 		.bind(hash)
 		.first<Omit<Who, "hash">>();
@@ -65,10 +66,11 @@ function tokenFor(env: Env, id: string, hash: string): D1PreparedStatement[] {
 	];
 }
 
-const card = (w: { shown: string | null; name: string | null; name_at: number }): Body => ({
+const card = (w: { shown: string | null; name: string | null; name_at: number; hid: number }): Body => ({
 	login: w.shown ?? "",
 	name: w.name ?? "",
-	name_next: w.name ? w.name_at + NAME_REST : 0,
+	name_next: w.name && w.hid !== 1 ? w.name_at + NAME_REST : 0,
+	name_hid: w.hid === 1,
 });
 
 /** An ID and a nickname are for whoever says that he is 14 or older: before that the law wants a parent's yes. The game is whole without. */
@@ -144,6 +146,7 @@ interface Row extends Pass {
 	shown: string;
 	name: string | null;
 	name_at: number;
+	hid: number;
 	recover: string;
 }
 
@@ -164,7 +167,7 @@ export async function verify(req: Request, env: Env, login: string, pw: string):
 	const here = await take(env, `login ${key} ${address(req)}`, TRIES, 900);
 	const all = await count(env, `login ${key}`, DAY);
 	if (all.n > TRIES_ALL && here.n > TRIES_LATE) throw new Refused(429, "slow_down", { wait: here.wait });
-	const row = known ? await env.DB.prepare("SELECT id, shown, name, name_at, salt, pass, iter, recover FROM accounts WHERE login = ?").bind(key).first<Row>() : null;
+	const row = known ? await env.DB.prepare("SELECT id, shown, name, name_at, hid, salt, pass, iter, recover FROM accounts WHERE login = ?").bind(key).first<Row>() : null;
 	if (!(await checkPass(pw.slice(0, 200), row)) || !row) throw new Refused(403, "wrong");
 	await here.forget();
 	await all.forget();
@@ -189,7 +192,7 @@ export async function recover(req: Request, env: Env): Promise<Response> {
 	if (pw.toLowerCase() === key) throw new Refused(400, "weak_password");
 	const typed = typeof b.code === "string" ? readCode(b.code.slice(0, 64)) : "";
 	await take(env, `recover ${key} ${address(req)}`, 10, 900);
-	const row = await env.DB.prepare("SELECT id, shown, name, name_at, recover FROM accounts WHERE login = ?").bind(key).first<Row>();
+	const row = await env.DB.prepare("SELECT id, shown, name, name_at, hid, recover FROM accounts WHERE login = ?").bind(key).first<Row>();
 	const right = same(await sha256(typed), row?.recover ?? "0".repeat(64));
 	if (!right || !row || typed === "") throw new Refused(403, "wrong");
 	const p = await hashPass(pw);
@@ -221,6 +224,7 @@ export async function name(req: Request, env: Env, w: Who): Promise<Response> {
 	const want = b.name.normalize("NFC").trim();
 	const fault = nameFault(want);
 	if (fault) throw new Refused(400, fault);
+	if (w.hid === 1 && keyOf(want) === keyOf(w.name ?? "")) throw new Refused(400, "name_word"); // (that is the one others have reported)
 	if (want === w.name) return answer(card(w));
 	if (!w.name) {
 		if (!w.login) grown(b); //                              (who has an ID was asked then)
@@ -229,15 +233,17 @@ export async function name(req: Request, env: Env, w: Who): Promise<Response> {
 	const t = now();
 	try {
 		const r = await env.DB.batch([
-			env.DB.prepare("UPDATE accounts SET name = ?, name_key = ?, name_at = ? WHERE id = ? AND (name IS NULL OR name_at <= ?)").bind(want, keyOf(want), t, w.id, t - NAME_REST),
+			env.DB.prepare("UPDATE accounts SET name = ?, name_key = ?, name_at = ?, hid = 0 WHERE id = ? AND (name IS NULL OR hid = 1 OR name_at <= ?)").bind(want, keyOf(want), t, w.id, t - NAME_REST),
 			// (from now on he stands in the ranking, with what he has done so far)
 			env.DB.prepare("UPDATE best SET listed = 1 WHERE acct = ?1 AND listed = 0 AND EXISTS (SELECT 1 FROM accounts WHERE id = ?1 AND name IS NOT NULL AND barred = 0)").bind(w.id),
+			// (what was said about the old one says nothing about this one)
+			env.DB.prepare("DELETE FROM reports WHERE acct = ?1 AND EXISTS (SELECT 1 FROM accounts WHERE id = ?1 AND name = ?2)").bind(w.id, want),
 		]);
 		if (r[0]?.meta.changes !== 1) throw new Refused(409, "name_soon", { name_next: w.name_at + NAME_REST });
 	} catch (e) {
 		throw taken(e) ? new Refused(409, "name_taken") : e;
 	}
-	return answer(card({ ...w, name: want, name_at: t }));
+	return answer(card({ ...w, name: want, name_at: t, hid: 0 }));
 }
 
 // --- the end --------------------------------------------------------------------------------------------------------------------

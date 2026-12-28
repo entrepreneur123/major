@@ -76,7 +76,10 @@ func _open(name: StringName, args: Dictionary = {}) -> void:
 
 
 func _button(id: StringName) -> UiKit.Btn:
-	for b in _page().buttons:
+	var face := _page()
+	while face.over != null:                 # (a question lies over it)
+		face = face.over
+	for b in face.buttons:
 		if b.id == id and b.shown:
 			return b
 	return null
@@ -607,7 +610,7 @@ func _rank() -> void:
 	_fake.board = [_row(1, {"from": 1}), _row(2, {"from": 1})]
 	Net._ranks.clear()
 	await _tap(&"all")
-	_say("rank", "... and nothing where there are none", 0, _page().get("_marks").size())
+	_say("rank", "... and nothing where there are none, but how a nickname is reported", ["닉네임을 누르면 신고할 수 있습니다."], Array(_page().get("_marks")))
 	await _tap(&"week")
 	_fill(0, 0)
 	await _tap(&"all")
@@ -654,6 +657,54 @@ func _rank() -> void:
 	await _key(KEY_ENTER)
 	await _frames(30)
 	_say("rank", "... and is back in the ranking, on the list he came from", [true, true, "새이름"], [_page().get("_state") != null, _page().get("_week"), Net.nick])
+	await _report()
+
+
+## Somebody else's nickname is reported and hidden, seen again, reported without a connection; and his own is the one that was.
+func _report() -> void:
+	_fill(6, 3, "새이름")
+	await _open(&"rank", {"land": 1})
+	var page := _page()
+	var list: Rect2 = page.get("_list")
+	var row := func(i: int) -> Vector2: return list.position + Vector2(200.0, 88.0 * (float(i) + 0.5))
+	var who := func(i: int) -> String: return page.get("_rows")[i].who
+	var name: String = who.call(1)
+	await _touch(row.call(2))
+	_say("report", "a tap on his own row asks nothing", null, page.over)
+	await _touch(row.call(1))
+	_say("report", "somebody else's", ["신고하고 가리기", "닫기"], [_button(&"yes").label, _button(&"no").label])
+	await _look("rank_report")
+	await _tap(&"no")
+	_say("report", "thought better of", [name, 0, 0], [who.call(1), Net.hidden.size(), _fake.reported.size()])
+	await _touch(row.call(1))
+	await _tap(&"yes")
+	_say("report", "hidden here, and the server knows", ["가린 닉네임", [name], [name], "신고했습니다."], [who.call(1), Net.hidden, _fake.reported, page.get("_note")])
+	await _look("rank_reported")
+	list = page.get("_list")                 # (the note has moved it)
+	await _touch(row.call(1))
+	_say("report", "it can be seen again", "다시 보기", _button(&"yes").label)
+	await _tap(&"yes")
+	_say("report", "... it is", [name, 0], [who.call(1), Net.hidden.size()])
+	_fake.faults.assign([&"down"])
+	await _touch(row.call(1))
+	await _tap(&"yes")
+	_say("report", "without a connection it is hidden here, and he is told", ["가린 닉네임", true, 1], [who.call(1), String(page.get("_note")).begins_with("연결이 안 되어"), _fake.reported.size()])
+	Net.hide(name, false)
+	# others have reported his
+	_fill(6, 3, "새이름")
+	_fake.board[2].name = ""
+	Net.nick_next = int(Cal.now()) + 86400 * 5
+	await _open(&"rank", {"land": 1})
+	_say("report", "his own is hidden: he is told, and may take another now", [true, 0, "가려짐, 새로 정하기 ›"], [Net.nick_hid, Net.nick_next, _page().get("_own").who])
+	await _look("rank_hidden")
+	await _tap(&"own")
+	_say("report", "... there", [&"name", "", true], [_view(), _text(&"nick"), _button(&"do").enabled])
+	await _look("account_name_hidden")
+	await _type("고운이름")
+	_fill(6, 3, "고운이름")                 # (what the server says from then on)
+	await _key(KEY_ENTER)
+	await _frames(30)
+	_say("report", "... and it is over", [false, "고운이름"], [Net.nick_hid, Net.nick])
 
 
 func _gone() -> void:

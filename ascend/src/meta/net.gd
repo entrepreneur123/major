@@ -25,6 +25,9 @@ extends Node
 ## THE RANKING. A run asks for its ticket when it starts: the server notes the time (a ticket that comes late is worth less than none,
 ## so after TICKET seconds it is given up). Its result waits in `queue`, which lies on the disk, until it is delivered.
 ##
+## NICKNAMES are the one thing players see of each other. A nickname can be reported (report): this phone shows it no more at once (`hidden`,
+## on this phone only), and when enough others have done so the server shows it to nobody (server: src/report.ts; `nick_hid`: it is his own).
+##
 ## What a page calls ends with done.call({"ok": bool, "error": a word, …}); it is not called when the page is gone by then.
 ##
 ## Dev: --server=http://127.0.0.1:8787 (server/README.md: npm run dev). `wire` takes the place of the network in tests.
@@ -42,12 +45,15 @@ const QUEUE := 30                           # results that wait at most (the old
 const STALE := 300.0                        # s: a phone that comes back after so long asks what is new
 const FRESH := 30.0                         # s a ranking is shown again without being asked for
 const ANSWER_MOST := 1024 * 1024            # bytes
+const HIDDEN := 200                         # nicknames this phone keeps hidden at most (the oldest comes back)
 
 var on: bool = false
 var id: String = ""                         # the account's ("" = none yet)
 var login: String = ""                      # its ID as he typed it ("" = a guest)
 var nick: String = ""                       # the name in the ranking ("" = none chosen)
 var nick_next: int = 0                      # when it may be changed again (server time)
+var nick_hid: bool = false                  # others have reported it: the ranking shows none until he takes another
+var hidden: Array[String] = []              # nicknames he does not want to see
 var out: bool = false                       # it has an ID, but its token no longer counts: he has to log in again
 var old: bool = false                       # the document in the cloud is a newer game's: this one leaves it alone
 var synced_at: int = 0
@@ -121,6 +127,11 @@ func _read() -> void:
 	login = word.call("login")
 	nick = word.call("nick")
 	nick_next = Acct._int(cf.get_value("net", "nick_next", 0))
+	nick_hid = Acct._flag(cf.get_value("net", "nick_hid", false))
+	var unseen: Variant = cf.get_value("net", "hidden", [])
+	for s: Variant in (unseen if unseen is Array else []):
+		if s is String and s != "":
+			hidden.append(s)
 	out = Acct._flag(cf.get_value("net", "out", false))
 	erasing = Acct._flag(cf.get_value("net", "erasing", false))
 	synced_at = Acct._int(cf.get_value("net", "synced_at", 0))
@@ -143,7 +154,7 @@ func _store() -> bool:
 	if Save._no_io():
 		return true
 	var cf := ConfigFile.new()
-	for row: Array in [["base", _base_url], ["token", _token], ["id", id], ["login", login], ["nick", nick], ["nick_next", nick_next], ["out", out],
+	for row: Array in [["base", _base_url], ["token", _token], ["id", id], ["login", login], ["nick", nick], ["nick_next", nick_next], ["nick_hid", nick_hid], ["hidden", hidden], ["out", out],
 			["synced_at", synced_at], ["line", _line], ["worn", Cloud.worn], ["worn_at", Cloud.worn_at], ["queue", queue], ["erasing", erasing],
 			["left_over", _left_over]]:
 		cf.set_value("net", row[0], row[1])
@@ -421,6 +432,7 @@ func _named(d: Dictionary) -> void:
 	if d.get("name") is String:
 		nick = d.name
 		nick_next = Acct._int(d.get("name_next", 0))
+		nick_hid = Acct._flag(d.get("name_hid"))
 
 
 # --- what the page of the account does ----------------------------------------------------------------------------------------
@@ -626,6 +638,8 @@ func _forget() -> void:
 	login = ""
 	nick = ""
 	nick_next = 0
+	nick_hid = false
+	hidden.clear()
 	out = false
 	old = false
 	erasing = false
@@ -651,6 +665,7 @@ func go_on_alone(done: Callable) -> void:
 	login = ""
 	nick = ""
 	nick_next = 0
+	nick_hid = false
 	id = ""
 	out = false
 	_line = Acct.new_id()
@@ -748,8 +763,35 @@ func rank(land: int, week: bool, done: Callable) -> void:
 		var own := _rows([r.d.get("me")])
 		if not own.is_empty():
 			res.me = own[0]
+			var hid: bool = own[0].listed and own[0].name == ""          # (he stands in the list, and it does not say his nickname)
+			if hid != nick_hid and nick != "":
+				nick_hid = hid
+				nick_next = 0 if hid else nick_next
+				_store()
 		_ranks[key] = {"t": _clock(), "res": res}
 	_tell(done, res)
+
+
+## A nickname he should not have to see: this phone shows it no more, and the server is told.
+func report(name: String, done: Callable) -> void:
+	hide(name, true)
+	await _mine()
+	var r := {"code": 0, "d": {}}
+	if _token != "" or await _guest():
+		r = await _ask("POST", "/v1/report", JSON.stringify({"name": name}), _token)
+		if int(r.code) != 200:
+			_refused(r)
+	_free_again()
+	_tell(done, _told(r))
+
+
+func hide(name: String, yes: bool) -> void:
+	hidden.erase(name)
+	if yes:
+		hidden.append(name)
+		while hidden.size() > HIDDEN:
+			hidden.pop_front()
+	_store()
 
 
 static func _rows(v: Variant) -> Array[Dictionary]:

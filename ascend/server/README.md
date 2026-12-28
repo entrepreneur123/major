@@ -10,6 +10,7 @@
 | `src/save.ts` | 저장 문서 주고받기 |
 | `src/rank.ts`, `src/rules.ts` | 판 표, 점수, 랭킹, 믿을 만한 점수인지 |
 | `src/names.ts` | 닉네임 규칙과 금칙어 |
+| `src/report.ts` | 닉네임 신고 |
 | `src/limits.ts` | 너무 잦은 요청 막기 |
 | `src/secret.ts` | 토큰, 비밀번호, 복구 코드 |
 | `src/page.ts` | 계정 삭제 웹 페이지(`/delete`) |
@@ -86,7 +87,7 @@ D1이 세는 것은 읽은 행과 쓴 행입니다. 아래는 이 컴퓨터의 w
 | `POST /v1/login` | `login, password` | `id, token, login, name, name_next` |
 | `POST /v1/recover` | `login, code, password` | 로그인과 같고 새 `recovery`. 다른 휴대폰은 모두 로그아웃된다 |
 | `POST /v1/logout` · 토큰 | | `ok` |
-| `GET /v1/account` · 토큰 | | `id, login, name, name_next` |
+| `GET /v1/account` · 토큰 | | `id, login, name, name_next, name_hid`(신고가 쌓여 랭킹에서 닉네임이 가려졌는지) |
 | `DELETE /v1/account` · 토큰 | | `ok`. 계정에 딸린 것이 한꺼번에 지워진다 |
 | `PUT /v1/name` · 토큰 | `name`, ID가 없는 계정의 첫 닉네임이면 `of14: true` | 계정과 같다 |
 | `GET /v1/save?have=번호` · 토큰 | | `rev, at, doc`, 그 번호 그대로면 `rev, same` |
@@ -94,6 +95,7 @@ D1이 세는 것은 읽은 행과 쓴 행입니다. 아래는 이 컴퓨터의 w
 | `POST /v1/run` · 토큰 | `rid, land, from, job` | `ok`. 판이 시작됐다고 적어 둔다 |
 | `POST /v1/score` · 토큰 | `rid, land, from, stage, secs, job, won, revived, ver` | `ok, shown, timed` |
 | `GET /v1/rank?land=&span=all\|week&around=me` | | `rows`(100등까지), `me`(`listed`: 닉네임이 있어 랭킹에 섰는지), `around`(내 앞뒤) |
+| `POST /v1/report` · 토큰 | `name` | `ok`. 그 닉네임을 신고한다. 이미 바뀐 닉네임이어도 `ok` |
 | `GET /delete`, `POST /delete` | 양식 | 계정을 지우는 웹 페이지 |
 | `GET /health` | | `ok` |
 
@@ -109,6 +111,24 @@ D1이 세는 것은 읽은 행과 쓴 행입니다. 아래는 이 컴퓨터의 w
 - 랭킹에는 닉네임이 있는 계정만 섭니다. 높은 단계가 먼저, 같으면 1단계부터 한 판이 13단계부터 한 판보다 먼저, 그것도 같으면 짧은 시간이 먼저, 계정마다 가장 좋은 판 하나. 주는 월요일 0시(한국)에 바뀝니다.
 - 비밀번호는 한 주소에서 한 ID에 15분에 10번까지 넣어 볼 수 있습니다. 어디서든 하루에 200번 넘게 틀린 ID는 한 주소에서 3번으로 줄지만 닫히지는 않습니다. 남의 ID를 아는 사람이 주인을 못 들어오게 막을 수 없어야 하기 때문입니다.
 - 한 계정에 휴대폰 10대까지. 더 로그인하면 가장 오래 안 쓴 것이 로그아웃됩니다.
+
+## 신고된 닉네임
+
+랭킹에서 남이 보는 것은 닉네임뿐이고, 닉네임은 게임 안에서 신고할 수 있습니다. 서로 다른 플레이어 5명이 신고하면 랭킹에서 그 닉네임이 바로 가려집니다.
+기록과 순위는 그대로이고, 당사자는 한 주를 기다리지 않고 다른 닉네임을 정할 수 있습니다. 만든 지 하루가 안 된 계정과 인정된 기록이 없는 계정의 신고는 저장은 하지만 세지 않습니다.
+한 계정이 하루에 20번까지 신고할 수 있고, 신고는 180일 뒤에 지웁니다.
+
+플레이어가 적을 때는 5명이 모이기 어렵습니다. **그래서 사람이 자주 들여다봐야 합니다**(Google Play는 신고에 조치할 것을 요구합니다). 신고된 닉네임 보기(`hid` 1: 가려짐, 2: 봤고 문제없음):
+
+```bash
+npx wrangler d1 execute ascend --remote --command "SELECT a.name, a.hid, COUNT(*) AS n, datetime(MAX(r.at), 'unixepoch', '+9 hours') AS last FROM reports r JOIN accounts a ON a.id = r.acct WHERE a.hid < 2 GROUP BY a.id ORDER BY n DESC LIMIT 50"
+```
+
+바로 가리려면 `1`, 문제없는 닉네임이라 그대로 두려면 `2`를 넣습니다. 계속 되풀이하는 계정은 아래의 `barred`로 내립니다.
+
+```bash
+npx wrangler d1 execute ascend --remote --command "UPDATE accounts SET hid = 1 WHERE name = '닉네임'"
+```
 
 ## 점수를 믿는 법
 
