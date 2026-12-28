@@ -474,6 +474,22 @@ static func _on(out: PackedFloat32Array) -> void:
 	out[Rig.WEAPON_B] = -out[Rig.ARM_B] - out[Rig.ELBOW_B]
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("방망이 세 번", "두 번 휘두르고, 세 번째는 공을 던져 올려 친다. 친 공은 날아가 맞고 옆 적에게 한 번 튄다.",
+			[["첫째", MULT[0], "b1"], ["둘째", MULT[1], "b2"], ["셋째 방망이와 공", "%s + %s" % [pct(MULT[2]), pct(BALL_MULT)], "b3"]], [["닿는 거리", share(REACH[0])], ["공이 나는 거리", share(BALL_RANGE)]]),
+		fact("특성", "받아치기", "방망이에 닿은 적의 탄은 가까운 적에게 되날아간다. 탄이 오면 저절로 휘두른다.",
+			[["되날아간 탄", pct(BACK_MULT), "t_back"], ["날아가는 거리", "화면 끝까지"]]),
+		fact("스킬", skill_label, "크게 쳐서 적을 날려 보낸다. 날아간 적에 부딪힌 적도 다친다. 준비하는 동안 덜 아프다.",
+			[["한 적에게", pct(HR_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["부딪힌 적에게", pct(FLY_MULT)], ["날아가는 거리", share(FLY)], ["준비 동안 받는 피해", "-" + pct(HR_GUARD), "t_guard"]]),
+		fact("각성", awaken_name, "방망이가 커지고, 홈런을 치면 공 다섯 개가 부채꼴로 함께 날아간다.",
+			gain_nums(awake_gain, awake_heal) + [["방망이의 힘", num(AW_BAT) + "배"], ["닿는 거리", num(AW_REACH) + "배"], ["공 %d개" % FAN.size(), "하나에 " + pct(FAN_MULT)], ["쿨타임", sec(AW_CD), "a_cd"]]),
+		fact("강점", "", "쏘는 적에게 가장 강하다. 날아온 탄을 막으면서 그대로 돌려준다."),
+		fact("약점", "", "탄을 쏘지 않는 적에게 둘러싸이면 되받아칠 것이 없다. 휘두르는 동안 느리다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 두 번 휘두르고 공을 쳐서 날린다", "특성 · 받아치기: 날아온 탄을 되돌려 100%", "스킬 · 홈런: 400%로 쳐서 멀리 날려 보낸다"]
 

@@ -60,6 +60,7 @@ func _main() -> void:
 				G.fast = maxi(1, int(G.args.get("fast", "1")))
 				row.merge(await _fights(cards, int(s), main), true)
 			print("JM ", JSON.stringify(row))
+	print("JM_DONE")
 	get_tree().quit()
 
 

@@ -538,6 +538,22 @@ func _win_up(p: Player) -> void:
 	_fx_win(p)
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("네 주먹", "빠르게 두 번 치고, 낮게 후려치고, 올려쳐서 띄운다.",
+			[["두 번 치기", pct(MULT[0]) + " × 2", "b1"], ["낮게 치기", MULT[1], "b2"], ["올려치기", MULT[2], "b3"]], [["닿는 거리", share(REACH[0])]]),
+		fact("특성", "연속 주먹", "맞힐 때마다 손이 빨라진다. 한동안 못 맞히면 처음부터다.",
+			[["한 번에 공격 속도", "+" + pct(COUNT_ASPD), "t_aspd"], ["쌓이는 수", "%d번까지" % COUNT_MAX, "t_max"], ["다 쌓이면", "+" + pct(COUNT_ASPD * COUNT_MAX)], ["남는 시간", sec(COUNT_KEEP)]]),
+		fact("스킬", skill_label, "앞의 적에게 주먹을 쏟아붓고 큰 한 방으로 날린다. 치는 동안 작은 적은 움직이지 못한다.",
+			[["한 적에게", "%s × %d + %s" % [pct(RAIN_MULT), RAIN_N, pct(STR_MULT)], "skill"], ["쿨타임", sec(skill_cd), "cd"], ["닿는 거리", share(RAIN_REACH)]]),
+		fact("각성", awaken_name, "글러브가 커지고 주먹이 더 많이 나간다. 마지막 한 방이 멀리까지 뻗는다.",
+			gain_nums(awake_gain, awake_heal) + [["평타의 거리", "+" + pct(WIDE_AWAKE)], ["스킬, 한 적에게", "%s × %d + %s" % [pct(RAIN_MULT), RAIN_N_AWAKE, pct(STR_MULT)], "a_skill"], ["마지막 한 방의 거리", share(SHOCK_LEN)]]),
+		fact("강점", "", "한 명을 붙잡고 때리는 힘이 가장 세다. 정예와 보스에게 강하다."),
+		fact("약점", "", "주먹이 가장 짧고 좁다. 여럿이 둘러싸면 하나씩밖에 못 친다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 두 번 치고, 낮게 치고, 올려친다", "특성 · 연속 주먹: 맞힐 때마다 공격 속도 +3%", "스킬 · 주먹 소나기: 10번 치고 크게 한 방"]
 

@@ -553,6 +553,22 @@ func _win_knock(_p: Player) -> void:
 	_slack_v += Vector2(0.0, 120.0)
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("물 뿌리기", "짧게 쏘고, 넓게 뿌리고, 굵은 물줄기로 뚫는다. 맞은 적은 밀려나고 젖는다.",
+			[["짧게 쏘기", MULT[0], "b1"], ["넓게 뿌리기", MULT[1], "b2"], ["굵은 물줄기", MULT[2], "b3"]], [["닿는 거리", share(B1_LEN)], ["굵은 물줄기의 거리", share(B3_LEN)], ["젖은 적", "%s 동안 이동 속도 -%s" % [sec(WET_T), pct(WET_SLOW)]]]),
+		fact("특성", "밀어내기", "밀려난 적이 화면 끝이나 다른 적에 부딪치면 다치고 기절한다.",
+			[["부딪친 피해", pct(SLAM_MULT), "t_slam"], ["기절", sec(SLAM_STUN)]]),
+		fact("스킬", skill_label, "굵은 물줄기를 길게 쏘며 천천히 돌린다. 닿은 적을 밀고, 닿은 탄을 지운다.",
+			[["계속 맞은 적에게", "%s × %d" % [pct(SK_MULT), SK_TICKS], "skill"], ["쿨타임", sec(skill_cd), "cd"], ["쏘는 시간", sec((SK_OFF - SK_ON) * SK_DUR)], ["닿는 거리", share(SK_LEN)]]),
+		fact("각성", awaken_name, "두 줄로 쏴서 물줄기가 굵어지고, 물대포가 끝나면 둘레로 물이 터진다.",
+			gain_nums(awake_gain, awake_heal) + [["물줄기의 굵기", num(AWAKE_WIDE) + "배"], ["터지는 물", pct(RING_MULT)], ["터지는 넓이", share(RING_R)]]),
+		fact("강점", "", "적이 다가오지 못하게 한다. 밀고 적시고 탄까지 지워서 가장 안전하게 싸운다."),
+		fact("약점", "", "물이 닿는 만큼만 아프다. 밀어낸 적이 흩어져서 한꺼번에 끝내기 어렵다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 짧게 쏘고, 넓게 뿌리고, 굵게 뚫는다", "특성 · 밀어내기: 벽·적에 부딪치면 60%, 0.5초 기절", "스킬 · 물대포: 1.2초 돌려 쏴 495%, 적 탄도 지운다"]
 

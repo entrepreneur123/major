@@ -614,6 +614,22 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 	_hands(out, x, y, deg, 0.0, awake, GRIP_AW, stance[Rig.ARM_F], 0.0)
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("망치 세 번", "두 번 치고, 땅에 못을 박아 둘레의 적을 기절시킨다.",
+			[["첫째", MULT[0], "b1"], ["둘째", MULT[1], "b2"], ["못 박기", MULT[2], "b3"]], [["닿는 거리", share(REACH[0])], ["못 박기의 기절", sec(NAIL_STUN)]]),
+		fact("특성", "고쳐 쓰기", "발사대 곁에서 평타를 맞히면 발사대가 더 오래 버티고 잠깐 빨리 쏜다.",
+			[["한 번 맞히면", "+" + sec(MEND), "t_mend"], ["늘어나는 시간", "모두 %s까지" % sec(MEND_MAX)], ["빨리 쏘기", "%s배, %s" % [num(HURRY), sec(HURRY_T)]], ["곁이라는 거리", share(NEAR)]]),
+		fact("스킬", skill_label, "못 발사대를 뚝딱 세운다. 스스로 가까운 적에게 못을 쏜다. 그동안 나는 따로 움직인다.",
+			[["못 하나", pct(GUN_MULT), "t_nail"], ["쏘는 간격", sec(GUN_EVERY)], ["버티는 시간", sec(GUN_T), "t_gun"], ["못이 닿는 거리", share(GUN_RANGE)], ["쿨타임", sec(skill_cd), "cd"]]),
+		fact("각성", awaken_name, "망치가 길어지고, 발사대를 두 대까지 세운다. 다 지으면 둘레의 적을 친다.",
+			gain_nums(awake_gain, awake_heal) + [["망치가 닿는 거리", num(AWAKE_REACH) + "배"], ["지으며 치는 피해", pct(WAKE_MULT)], ["그 넓이", share(WAKE_R)]]),
+		fact("강점", "", "발사대가 쉬지 않고 쏜다. 내가 도망 다니는 동안에도 싸움이 이어진다."),
+		fact("약점", "", "발사대가 없으면 평범하다. 발사대에서 멀어지면 고쳐 쓸 수도 없다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 세 번째에 못을 박아 0.4초 기절시킨다", "특성 · 고쳐 쓰기: 발사대 곁에서 치면 오래 버틴다", "스킬 · 못 발사대: 9초 동안 못을 쏜다. 한 발 35%"]
 

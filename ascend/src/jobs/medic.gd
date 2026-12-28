@@ -526,6 +526,23 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 	_between(out, up, -0.85 * (out[Rig.ROOT_Y] - run_style.sink), swing + sin(ph + 0.6) * 3.0 + sin(ph * 2.0 - 0.9) * 2.0)
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("주사기 세 번", "두 번 찌르고, 깊게 찔러 독을 넣는다. 바늘이 길어 조금 떨어져서 찌른다.",
+			[["첫째", MULT[0], "b1"], ["둘째", MULT[1], "b2"], ["깊게 찌르기", MULT[2], "b3"]],
+			[["닿는 거리", share(REACH[0])], ["독, %s 동안 모두" % sec(POISON_DUR), pct(POISON_MULT * POISON_DUR / POISON_TICK), "t_poison"], ["독에 걸린 적", "이동 속도 -" + pct(POISON_SLOW)]]),
+		fact("특성", "응급 치료", "한동안 안 맞으면 스스로 붕대를 감아, 잃은 체력의 일부를 되찾는다.",
+			[["안 맞아야 하는 시간", sec(CARE_WAIT), "t_wait"], ["되찾는 몫", "잃은 체력의 " + pct(CARE_SHARE), "t_care"]]),
+		fact("스킬", skill_label, "적이 모인 곳에 약병을 던진다. 맞은 적은 느려지고, 한동안 모든 피해를 더 받는다.",
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["맞은 적이 받는 피해", "+" + pct(DOSE_VULN), "t_vuln"], ["맞은 적의 이동 속도", "-" + pct(DOSE_SLOW)], ["그 시간", sec(DOSE_DUR)], ["터지는 넓이", share(SK_R)]]),
+		fact("각성", awaken_name, "주사기를 두 개 들고 약병을 세 개 던진다. 깊게 찌르면 둘레의 적도 중독된다.",
+			gain_nums(awake_gain, awake_heal) + [["튄 약", "%s와 독" % pct(CLOUD_MULT)], ["약이 튀는 넓이", share(POISON_R)], ["약병 세 개", "한 병에 " + pct(SK2_MULT)]]),
+		fact("강점", "", "혼자서 낫는 단 하나의 직업이다. 맞고 물러났다가 다시 싸울 수 있다."),
+		fact("약점", "", "때리는 힘이 약하다. 쉴 틈 없이 맞으면 치료가 시작되지 않는다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 두 번 찌르고, 깊게 찔러 독을 넣는다", "특성 · 응급 치료: 4초 안 맞으면 받은 피해 50% 회복", "스킬 · 약병 던지기: 240%, 맞은 적은 피해를 더 받는다"]
 

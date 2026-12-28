@@ -71,6 +71,7 @@ func _init() -> void:
 	skill_label = "얼음 기둥"
 	skill_icon = &"mage_ice"
 	skill_cd = 9.0
+	gain = {"max_hp": 20.0, "atk": 0.15, "aspd": 0.05, "area": 0.10}
 	heal = 0.40                       # the safest form: it gives back the most
 	bolt_speed = 1.0
 	Enemy.STACK_STYLE[CHILL] = {"shape": "tick", "col": Pal.MAGE_ICE}
@@ -111,13 +112,14 @@ func setup(base_stance: PackedFloat32Array) -> void:
 
 
 func awaken_stats(p: Player) -> void:
+	super.awaken_stats(p)
 	_pl = p
-	var s := p.stats
-	s.add_base(&"max_hp", 20.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.15)
-	s.add_base(&"aspd", 0.05)
-	s.add_base(&"area", 0.10)
 	p.on(&"kill", _on_kill, &"job")
+
+
+func facts() -> Array:
+	return [["마력탄의 피해", Job.num(BOLT_MULT) + "배"], ["서리 하나에", "이동 속도 -" + Job.pct(CHILL_SLOW)], ["서리 %d개면" % CHILL_MAX, Job.sec(FREEZE_T) + " 얼어붙음"], ["언 적이 받는 피해", "+" + Job.pct(FREEZE_VULN)],
+		["언 적이 죽으면 둘레에", Job.pct(SHATTER_MULT)], ["스킬 · " + skill_label, "%s, %s 얼림" % [Job.pct(SK_MULT), Job.sec(SK_FREEZE)]], ["얼리는 넓이", Job.share(SK_R)]]
 
 
 # ---- 서리, 얼어붙음, 깨짐 ---------------------------------------------------------------------------------------------

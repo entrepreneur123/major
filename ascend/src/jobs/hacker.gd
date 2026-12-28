@@ -551,6 +551,22 @@ static func _level(out: PackedFloat32Array) -> void:
 	out[Rig.WEAPON_F] = LID - out[Rig.ARM_F] - out[Rig.ELBOW_F]
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("커서 쏘기", "커서가 적을 쫓아가 누른다. 세 번째는 두 번 누르고, 거기서 창이 열려 둘레의 적도 친다.",
+			[["첫째", B_MULT[0], "b1"], ["둘째", B_MULT[1], "b2"], ["두 번 누르기", "%s + %s" % [pct(B_MULT[2]), pct(B_MULT[3])], "b3"]], [["열린 창, 둘레의 적에게", pct(WIN_MULT)], ["닿는 거리", share(RANGE)]]),
+		fact("특성", "바이러스", "맞은 적에게 바이러스가 쌓여 모든 피해를 더 받는다. 그 적이 쓰러지면 옆의 적에게 옮는다.",
+			[["하나에 받는 피해", "+" + pct(V_DMG), "t_vuln"], ["쌓이는 수", "%d개까지" % V_MAX, "t_max"], ["옮는 적", "%d명" % V_JUMP], ["옮는 거리", share(V_JUMP_R)], ["남는 시간", sec(V_DUR)]]),
+		fact("스킬", skill_label, "바이러스에 걸린 적을 모두 멈춰 세우고 친다. 많이 쌓인 적일수록 아프다. 걸린 적이 없으면 가까운 %s 명." % cnt(SK_FEW),
+			[["기본 피해", pct(SK_MULT), "skill"], ["바이러스 하나마다", "+" + pct(SK_PER)], ["멈추는 시간", sec(SK_STOP)], ["쿨타임", sec(skill_cd), "cd"]]),
+		fact("각성", awaken_name, "화면이 하나 더 열려 커서가 하나씩 더 나간다. 멈춘 채 쓰러진 적은 터진다.",
+			gain_nums(awake_gain, awake_heal) + [["둘째 화면의 커서", pct(AW_SIDE)], ["멈추는 시간", sec(AW_STOP)], ["터지는 피해", pct(AW_BURST)], ["터지는 넓이", share(AW_BURST_R)]]),
+		fact("강점", "", "화면에 흩어진 적을 한꺼번에 멈춘다. 적이 많을수록 바이러스가 빨리 퍼진다."),
+		fact("약점", "", "몸이 약하다. 적이 하나뿐이면 옮길 곳이 없고, 처음 몇 초는 힘이 안 난다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 커서를 쏜다. 세 번째는 두 번 누르기", "특성 · 바이러스: 하나당 피해 +4%, 죽으면 옮는다", "스킬 · 강제 종료: 감염된 적을 모두 멈춘다"]
 

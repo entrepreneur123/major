@@ -36,6 +36,12 @@ static var A_BRACE := Brush.art(&"chain", &"brace")
 const R_BASIC := 158.0         # reach of the basic chain (px at area 1)
 const R_STORM := 232.0         # reach of 쇠사슬 폭풍
 const R_SLAM := 64.0           # radius of the slam's ring (the ring drawn IS this circle)
+const B_MULT: Array[float] = [0.55, 0.55, 0.7, 1.5]        # the four basics (a body the tip meets: x TIP_MULT)
+const AW_BACK := 0.4         # awakened: the weight on the other end, behind him
+const AW_WHIRL := 0.5        # ... each of the two turns
+const AW_SLAM2 := 0.8        # ... the second slam
+const AW_TICK := 1.25        # ... the storm drags harder ...
+const AW_STORM2 := 1.2       # ... and comes down twice
 const TIP_FROM := 0.64         # from this fraction of the reach outward a hit is a TIP hit
 const TIP_MULT := 1.5
 const CEN_H := 54.0            # height of the centre the weight flies round (px above the feet)
@@ -572,6 +578,23 @@ func _init() -> void:
 	awaken_name = "쇠사슬 대장"
 	awaken_title = "사슬꾼 각성"
 	awaken_tagline = "반대쪽 끝에도 추가 달린다. 양 끝이 함께 난다."
+
+
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("사슬 휘두르기", "두 번 쓸고, 한 바퀴 돌리고, 내려찍는다. 쓸고 도는 동안 둘레의 적이 모두 맞는다.",
+			[["쓸기", B_MULT[0], "b1"], ["되받아치기", B_MULT[1], "b2"], ["한 바퀴", B_MULT[2], "b3"], ["내려찍기", B_MULT[3], "b4"]], [["닿는 거리", share(R_BASIC)]]),
+		fact("특성", "묵직한 끝", "사슬 끝의 추에 맞은 적은 더 아프고 더 멀리 밀려난다. 평타에만 붙는다.",
+			[["끝에 맞은 피해", num(TIP_MULT) + "배", "t_tip"], ["사슬 끝", "닿는 거리의 바깥쪽 " + pct(1.0 - TIP_FROM)]]),
+		fact("스킬", skill_label, "사슬을 크게 돌려 둘레의 적을 끌어모은 뒤 내려찍어 띄운다. 돌리는 동안에는 천천히 걷는다.",
+			[["한 적에게 모두", "%s × %d + %s" % [pct(SK_TICK_MULT), SK_TICKS.size(), pct(SK_SLAM_MULT)], "skill"], ["쿨타임", sec(skill_cd), "cd"], ["닿는 거리", share(R_STORM)], ["돌리는 동안 걸음", pct(SK_MOVE)]]),
+		fact("각성", awaken_name, "반대쪽 끝에도 추가 달려 뒤쪽까지 쓴다. 두 바퀴 돌고, 두 번 내려찍는다.",
+			gain_nums(awake_gain, awake_heal) + [["뒤쪽 쓸기", pct(AW_BACK)], ["두 바퀴", pct(AW_WHIRL) + " × 2", "a_b3"], ["둘째 내려찍기", pct(AW_SLAM2)],
+			["스킬, 한 적에게", "%s × %d + %s + %s" % [pct(SK_TICK_MULT * AW_TICK), SK_TICKS.size(), pct(SK_SLAM_MULT), pct(AW_STORM2)], "a_skill"]]),
+		fact("강점", "", "여섯 명이 둘러싸도 한 번에 다 친다. 사슬 끝이 닿을 만큼 떨어져 싸울수록 세다."),
+		fact("약점", "", "코앞에 붙은 적에게는 피해가 작다. 적이 하나뿐이면 오래 걸린다."),
+	]
 
 
 func card_lines() -> Array[String]:
@@ -1177,26 +1200,26 @@ func _land(p: Player, n: int) -> void:
 func _hit_sweep(p: Player) -> void:
 	_swing = p.begin_swing(&"chain_sweep")
 	var reach := R_BASIC * _span(p)
-	_land(p, _strike_arc(p, reach, _aim_a, deg_to_rad(115.0), 0.55, &"chain_sweep", &"light", &"medium", 40.0, _hs))
+	_land(p, _strike_arc(p, reach, _aim_a, deg_to_rad(115.0), B_MULT[0], &"chain_sweep", &"light", &"medium", 40.0, _hs))
 	if awakened:
-		_strike_arc(p, reach * 0.94, _aim_a + PI, deg_to_rad(76.0), 0.4, &"chain_sweep_b", &"light", &"medium", 30.0, _hs)
+		_strike_arc(p, reach * 0.94, _aim_a + PI, deg_to_rad(76.0), AW_BACK, &"chain_sweep_b", &"light", &"medium", 30.0, _hs)
 
 
 func _hit_back(p: Player) -> void:
 	_swing = p.begin_swing(&"chain_back")
 	var reach := R_BASIC * _span(p)
-	_land(p, _strike_arc(p, reach, _aim_a, deg_to_rad(115.0), 0.55, &"chain_back", &"light", &"medium", 40.0, -_hs))
+	_land(p, _strike_arc(p, reach, _aim_a, deg_to_rad(115.0), B_MULT[1], &"chain_back", &"light", &"medium", 40.0, -_hs))
 	if awakened:
-		_strike_arc(p, reach * 0.94, _aim_a + PI, deg_to_rad(72.0), 0.4, &"chain_back_b", &"light", &"medium", 30.0, -_hs)
+		_strike_arc(p, reach * 0.94, _aim_a + PI, deg_to_rad(72.0), AW_BACK, &"chain_back_b", &"light", &"medium", 30.0, -_hs)
 
 
 func _hit_whirl_a(p: Player) -> void:
 	_swing = p.begin_swing(&"chain_whirl")
 	var reach := R_BASIC * _span(p)
 	if awakened:
-		_land(p, _strike_arc(p, reach, _aim_a, PI, 0.5, &"chain_whirl", &"light", &"medium", 46.0, -_hs))
+		_land(p, _strike_arc(p, reach, _aim_a, PI, AW_WHIRL, &"chain_whirl", &"light", &"medium", 46.0, -_hs))
 	else:
-		_land(p, _strike_arc(p, reach, _aim_a, PI * 0.5, 0.7, &"chain_whirl", &"light", &"medium", 46.0, -_hs))
+		_land(p, _strike_arc(p, reach, _aim_a, PI * 0.5, B_MULT[2], &"chain_whirl", &"light", &"medium", 46.0, -_hs))
 	if has_trait(&"gather"):
 		_gather(p, reach)
 
@@ -1204,9 +1227,9 @@ func _hit_whirl_a(p: Player) -> void:
 func _hit_whirl_b(p: Player) -> void:
 	var reach := R_BASIC * _span(p)
 	if awakened:
-		_land(p, _strike_arc(p, reach, _aim_a + PI, PI, 0.5, &"chain_whirl_b", &"light", &"medium", 46.0, -_hs))
+		_land(p, _strike_arc(p, reach, _aim_a + PI, PI, AW_WHIRL, &"chain_whirl_b", &"light", &"medium", 46.0, -_hs))
 	else:
-		_land(p, _strike_arc(p, reach, _aim_a + PI, PI * 0.5, 0.7, &"chain_whirl", &"light", &"medium", 46.0, -_hs))
+		_land(p, _strike_arc(p, reach, _aim_a + PI, PI * 0.5, B_MULT[2], &"chain_whirl", &"light", &"medium", 46.0, -_hs))
 	if has_trait(&"gather"):
 		_gather(p, reach)
 
@@ -1217,7 +1240,7 @@ func _hit_slam(p: Player) -> void:
 	_slam_at = p.position + Vector2(cos(_aim_a), sin(_aim_a)) * (_slam_d * reach)
 	var r := R_SLAM * sqrt(p.area())
 	_fx_slam(_slam_at, r, false)
-	var h := Hit.make(&"basic", 1.5, &"heavy").with_tag(&"chain_slam").with_origin(_slam_at - Vector2(cos(_aim_a), sin(_aim_a)) * 30.0)
+	var h := Hit.make(&"basic", B_MULT[3], &"heavy").with_tag(&"chain_slam").with_origin(_slam_at - Vector2(cos(_aim_a), sin(_aim_a)) * 30.0)
 	h.with_knock(TR_HAUL_KNOCK if has_trait(&"haul") else 78.0, 24.0).with_accent(Pal.CHAIN)
 	h.swing_id = _swing
 	p.world.strike_circle(_slam_at, r, h)
@@ -1229,7 +1252,7 @@ func _hit_slam2(p: Player) -> void:
 	var at := p.position + Vector2(cos(ang), sin(ang)) * (minf(_slam_d + 0.08, 1.0) * reach)
 	var r := R_SLAM * sqrt(p.area())
 	_fx_slam(at, r, false)
-	var h := Hit.make(&"basic", 0.8, &"medium").with_tag(&"chain_slam_b").with_origin(at - Vector2(cos(ang), sin(ang)) * 30.0)
+	var h := Hit.make(&"basic", AW_SLAM2, &"medium").with_tag(&"chain_slam_b").with_origin(at - Vector2(cos(ang), sin(ang)) * 30.0)
 	h.with_knock(TR_HAUL_KNOCK if has_trait(&"haul") else 60.0, 20.0).with_accent(Pal.CHAIN)
 	h.swing_id = _swing
 	p.world.strike_circle(at, r, h)
@@ -1341,7 +1364,7 @@ func _storm_tick(p: Player) -> void:
 	Sfx.play(&"swing", 0.7, 1.0 + f)
 	if list.is_empty():
 		return
-	var h := Hit.make(&"skill", SK_TICK_MULT * (1.25 if awakened else 1.0), &"light").with_tag(&"chain_storm_tick").with_knock(0.0).with_accent(Pal.CHAIN)
+	var h := Hit.make(&"skill", SK_TICK_MULT * (AW_TICK if awakened else 1.0), &"light").with_tag(&"chain_storm_tick").with_knock(0.0).with_accent(Pal.CHAIN)
 	Tally.made(h, Tally.AWAKEN, h.mult / SK_TICK_MULT)
 	h.cast_id = p.cast_id
 	h.origin = p.position
@@ -1382,7 +1405,7 @@ func _storm_slam2(p: Player) -> void:
 	var ang := _aim_a + PI
 	var at := p.position + Vector2(cos(ang), sin(ang)) * (_slam_d * _reach)
 	_fx_slam(at, R_SLAM * 1.5 * sqrt(p.area()), true)
-	var h := Hit.make(&"skill", 1.2 * _pile_mult(), &"skill").with_tag(&"chain_storm_b").with_knock(60.0, 40.0).with_accent(Pal.CHAIN)
+	var h := Hit.make(&"skill", AW_STORM2 * _pile_mult(), &"skill").with_tag(&"chain_storm_b").with_knock(60.0, 40.0).with_accent(Pal.CHAIN)
 	Tally.made(h, &"trait:chain:pile", _pile_mult())
 	h.cast_id = p.cast_id
 	h.origin = p.position

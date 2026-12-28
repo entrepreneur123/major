@@ -22,6 +22,9 @@ const MARK_NEED := 3
 const MARK_MAX := 6
 const MARK_DUR := 5.0
 const POP_DELAY := 0.10
+const B_MULT: Array[float] = [0.8, 0.8, 0.45, 1.3]        # (the third cuts twice)
+const B4_STUN := 0.35
+const DASHCUT_MULT := 1.3
 const POP_MULT := 0.5
 const POP_R := 60.0
 const POP_R_AWAKE := 85.0
@@ -416,6 +419,24 @@ func equip(p: Player) -> void:
 			engage_range = maxf(_engage0, TR_RELAY_REACH))
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("칼로 네 번 베기", "두 번 베고, 뛰어 돌며 두 번 베고, 적을 뚫고 지나가며 벤다. 뚫은 다음 평타는 치명타다.",
+			[["첫째", B_MULT[0], "b1"], ["둘째", B_MULT[1], "b2"], ["돌며 베기", pct(B_MULT[2]) + " × 2", "b3"], ["뚫고 베기", B_MULT[3], "b4"]],
+			[["뚫고 가는 거리", share(ISSEN_CAP)], ["뚫는 순간 무적", sec(ISSEN_IFRAMES)]]),
+		fact("특성", "표식", "평타가 적에게 표식을 새긴다. 치명타는 한 번에 2개다. 다 모이면 터져서 둘레의 적도 다친다.",
+			[["터지는 표식", "%d개" % MARK_NEED, "t_marks"], ["터지는 피해", pct(POP_MULT), "t_pop"], ["둘레의 적", pct(POP_MULT * POP_NEAR)], ["터지는 넓이", share(POP_R)], ["표식이 남는 시간", sec(MARK_DUR)]]),
+		fact("스킬", skill_label, "사라져서 가까운 적들을 차례로 베고, 끝에 벤 만큼 한꺼번에 터뜨린다. 그동안 맞지 않는다.",
+			[["혼자 있는 적에게", "%s × 6 + %s × 6" % [pct(SK_CUT), pct(SK_BOOM_PER_CUT)], "skill"], ["쿨타임", sec(skill_cd), "cd"], ["무적", sec(SK_DUR), "inv"], ["찾는 거리", share(SK_POOL)], ["벨 적이 없었으면", "쿨타임 " + sec(SK_CD_MISS)]]),
+		fact("각성", awaken_name, "평타마다 그림자가 따라 벤다. 스킬이 아홉 번 베고, 끝나면 발이 빨라진다.",
+			gain_nums(awake_gain, awake_heal) + [["그림자의 피해", "평타의 " + pct(ECHO_MULT)], ["스킬, 혼자 있는 적", "%s × 9 + %s × 9" % [pct(SK_CUT), pct(SK_BOOM_PER_CUT)], "a_skill"],
+			["스킬 뒤 이동 속도", "+%s, %s" % [pct(AWAKE_RUSH), sec(AWAKE_RUSH_TIME)]], ["평타로 터진 표식마다", "쿨타임 -%s (최대 %s)" % [sec(REFUND_STEP), sec(REFUND_CAP)]]]),
+		fact("강점", "", "발이 가장 빠르고 치명타가 잦다. 스킬을 쓰는 동안에는 아무것도 맞지 않는다."),
+		fact("약점", "", "체력이 가장 낮다. 칼이 짧아 붙어야 하는데, 몇 대만 맞아도 쓰러진다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["표식 3개면 터진다. 치명타는 2개씩 새긴다", "네 번째 평타는 뚫고 지나가고 다음은 치명타", "스킬 · 그림자 베기: 여섯 번 베고 모두 터뜨린다"]
 
@@ -690,14 +711,14 @@ func _b1_hit(p: Player) -> void:
 	Sfx.play(&"slash", 0.75)
 	var sh := {"k": SECTOR, "c": p.position, "r": 80.0 * p.area(), "dir": p.aim, "half": deg_to_rad(75.0), "sw": float(p.facing)}
 	_fx_b1(p, sh)
-	_strike(p, sh, Hit.make(&"basic", 0.8, &"blade").with_knock(TR_LEFT_HOLD if has_trait(&"left") else 40.0).with_tag(&"ninja_b1"))
+	_strike(p, sh, Hit.make(&"basic", B_MULT[0], &"blade").with_knock(TR_LEFT_HOLD if has_trait(&"left") else 40.0).with_tag(&"ninja_b1"))
 
 
 func _b2_hit(p: Player) -> void:
 	Sfx.play(&"slash", 0.75, 1.12)
 	var sh := {"k": SECTOR, "c": p.position, "r": 74.0 * p.area(), "dir": p.aim, "half": deg_to_rad(60.0), "sw": -float(p.facing)}
 	_fx_b2(p, sh)
-	_strike(p, sh, Hit.make(&"basic", 0.8, &"blade").with_knock(20.0, 150.0).with_tag(&"ninja_b2"))
+	_strike(p, sh, Hit.make(&"basic", B_MULT[1], &"blade").with_knock(20.0, 150.0).with_tag(&"ninja_b2"))
 
 
 ## 왼손 칼: the left hand cuts across the same fan, the other way. A swing of its own (like each half of the
@@ -718,7 +739,7 @@ func _b3_hit(p: Player, k: int) -> void:
 	Sfx.play(&"swing", 0.7, 1.26 if k == 0 else 1.335)
 	var sh := {"k": CIRCLE, "c": p.position + p.aim * 12.0, "r": 78.0 * p.area(), "dir": p.aim, "sw": float(p.facing), "i": k}
 	_fx_b3(p, sh)
-	_strike(p, sh, Hit.make(&"basic", 0.45, &"blade").with_knock(6.0, 100.0).with_tag(&"ninja_b3"))
+	_strike(p, sh, Hit.make(&"basic", B_MULT[2], &"blade").with_knock(6.0, 100.0).with_tag(&"ninja_b3"))
 
 
 func _b3_land(p: Player) -> void:
@@ -766,7 +787,7 @@ func _b4_strike(p: Player) -> void:
 		cut.append(e.chest())
 	_fx_b4_streak(p, from, to_pt, stay)
 	var fallen := p.kills
-	_strike(p, sh, Hit.make(&"basic", 1.3, &"blade_heavy").with_knock(0.0).with_stun(0.35).with_tag(&"ninja_b4"))
+	_strike(p, sh, Hit.make(&"basic", B_MULT[3], &"blade_heavy").with_knock(0.0).with_stun(B4_STUN).with_tag(&"ninja_b4"))
 	if p.kills > fallen and has_trait(&"relay"):
 		_relay_on(p)
 	if not cut.is_empty():
@@ -1052,7 +1073,7 @@ func _dash_cut_hit(p: Player) -> void:
 	var to := Mx.clamp_to_rect(_dc_from + p.aim * DASHCUT_DIST, Cfg.ARENA, Cfg.ARENA_PAD)
 	Sfx.play(&"slash", 0.8, 0.9)
 	_fx_dash_cut(p, _dc_from, to)
-	var h := Hit.make(&"skill", 1.3, &"skill").with_origin(_dc_from).with_tag(&"ninja_dashcut")
+	var h := Hit.make(&"skill", DASHCUT_MULT, &"skill").with_origin(_dc_from).with_tag(&"ninja_dashcut")
 	h.cast_id = p.cast_id
 	p.world.strike_capsule(_dc_from, to, ISSEN_R * p.area(), h)
 

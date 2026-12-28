@@ -558,6 +558,22 @@ static func _toe_leg(out: PackedFloat32Array, front: bool, ph: float, hip: float
 	Rig.leg_ik(out, front, x - hip_x, hip - up)
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("카드 던지기", "카드가 적을 쫓아간다. 한 장, 한 장, 그리고 한꺼번에 여러 장. 무늬마다 하는 일이 다르다.",
+			[["첫째", B_MULT[0]], ["둘째", B_MULT[1]], ["셋째", "%s × %d" % [pct(B_MULT[2]), B3_N]]], [["닿는 거리", share(RANGE)]]),
+		fact("특성", "카드 뽑기", "카드의 무늬는 던질 때마다 저절로 정해진다.",
+			[["다이아몬드", "피해 +" + pct(DIA_UP), "t_dia"], ["하트", sec(HEART_T) + " 멈춤", "t_heart"], ["클로버", "둘레에 " + pct(CLUB_MULT), "t_club"], ["스페이드", "모두 꿰뚫음"]]),
+		fact("스킬", skill_label, "모자를 두드리면 셋 가운데 하나가 나온다. 무엇이 나올지는 모른다.",
+			[["비둘기 %d마리" % BIRD_N, "한 마리에 " + pct(BIRD_MULT)], ["큰 토끼", "%s, %s 멈춤" % [pct(RAB_MULT), sec(RAB_STUN)]], ["둘레에 폭죽", pct(PAPER_MULT) + ", 밀어냄"], ["쿨타임", sec(skill_cd), "cd"]]),
+		fact("각성", awaken_name, "모자가 높아져 서로 다른 마술이 둘씩 나온다. 세 번째 평타가 카드 다섯 장을 던진다.",
+			gain_nums(awake_gain, awake_heal) + [["셋째 평타", "%s × %d" % [pct(B_MULT[2]), AW_N]]]),
+		fact("강점", "", "멀리서 무엇이든 조금씩 다 한다. 꿰뚫고, 멈추고, 터뜨리고, 밀어낸다."),
+		fact("약점", "", "필요할 때 필요한 것이 나온다는 보장이 없다. 몸도 약하다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 카드를 던진다. 세 번째는 세 장", "특성 · 카드 뽑기: 카드 무늬마다 효과가 다르다", "스킬 · 모자 마술: 비둘기, 토끼, 폭죽 중 하나"]
 

@@ -516,6 +516,22 @@ static func _on(out: PackedFloat32Array) -> void:
 	out[Rig.WEAPON_B] = -out[Rig.ARM_B] - out[Rig.ELBOW_B]
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("낚싯대 세 번", "바늘을 던져 먼 적을 끌어오고, 낚싯대로 쓸고, 한 명을 들어 올렸다가 내리친다.",
+			[["바늘", HOOK_MULT, "b1"], ["쓸기", SWEEP_MULT, "b2"], ["들었다 내리치기", LIFT_MULT, "b3"]], [["떨어진 자리의 적", pct(LIFT_AROUND)], ["바늘이 닿는 거리", share(HOOK_REACH)], ["끌어오는 거리", share(HOOK_PULL)]]),
+		fact("특성", "큰 물고기", "평타를 몇 번 하면 다음 평타에 큰 물고기가 올라와 적을 덮친다. 헛친 평타도 센다.",
+			[["물고기", "평타 %d번째마다" % FISH_EVERY, "t_every"], ["물고기의 피해", pct(FISH_MULT), "t_fish"], ["덮치는 넓이", share(FISH_R)], ["기절", sec(FISH_STUN)]]),
+		fact("스킬", skill_label, "그물을 던져 안의 적을 한데 모아 묶는다. 모인 적은 한꺼번에 칠 수 있다.",
+			[["한 적에게", pct(NET_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["묶는 시간", sec(NET_HOLD)], ["그물의 넓이", share(NET_R)], ["던지는 거리", share(NET_FAR)]]),
+		fact("각성", awaken_name, "낚싯대가 길어지고, 훨씬 큰 물고기가 올라와 앞으로 미끄러진다. 그물을 둘 던진다.",
+			gain_nums(awake_gain, awake_heal) + [["바늘이 닿는 거리", share(AW_HOOK)], ["물고기가 덮치는 넓이", share(AW_FISH_R)], ["미끄러지며", "+" + pct(AW_SLIDE_MULT)], ["그물 두 개", "하나에 " + pct(NET_MULT)]]),
+		fact("강점", "", "흩어진 적을 한데 모은다. 멀리 숨어서 쏘는 적도 끌어낸다."),
+		fact("약점", "", "정예와 보스는 거의 안 끌려온다. 적을 모은 만큼 자기도 위험하다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 바늘로 걸어 끌어오고, 들었다 놓는다", "특성 · 큰 물고기: 평타 6번째마다 260%", "스킬 · 그물: 280%를 주고 한데 모아 묶는다"]
 

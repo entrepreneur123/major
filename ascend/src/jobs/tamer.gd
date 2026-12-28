@@ -577,6 +577,22 @@ func _free_hand(out: PackedFloat32Array) -> void:
 		out[Rig.SQUASH] -= 0.04 * k
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("원반 던지기", "원반이 휘어 나갔다가 손으로 돌아오며 또 맞힌다. 세 번째는 옆의 적에게 튄다.",
+			[["첫째, 돌아올 때", "%s + %s" % [pct(MULT[0]), pct(MULT[0] * BACK)], "b1"], ["둘째, 돌아올 때", "%s + %s" % [pct(MULT[1]), pct(MULT[1] * BACK)], "b2"], ["셋째", MULT[2], "b3"]], [["셋째가 튀면", "%s, %d명까지" % [pct(MULT[2] * BOUNCE), HOPS]], ["나가는 거리", share(LENGTH)]]),
+		fact("특성", "강아지", "강아지가 스스로 적을 찾아 문다. 원반에 맞은 적을 먼저 쫓아가고, 물린 적은 느려진다.",
+			[["무는 피해", pct(BITE), "t_bite"], ["무는 간격", sec(BITE_EVERY), "t_every"], ["물린 적", "%s 동안 이동 속도 -%s" % [sec(BITE_SLOW_T), pct(BITE_SLOW)]]]),
+		fact("스킬", skill_label, "휘파람을 불면 강아지 떼가 화면을 가로질러 달린다. 치인 적은 넘어진다.",
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["지나가는 폭", share(SK_WIDE)], ["기절", sec(SK_STUN)]]),
+		fact("각성", awaken_name, "강아지가 둘이 되고, 강아지 떼가 갔다가 돌아온다.",
+			gain_nums(awake_gain, awake_heal) + [["강아지", "두 마리"], ["갈 때와 올 때", pct(SK2_MULT) + " × 2", "a_skill"]]),
+		fact("강점", "", "내가 도망치는 동안에도 강아지가 문다. 떨어져서 끊이지 않게 싸운다."),
+		fact("약점", "", "한 번에 큰 피해를 못 준다. 원반이 돌아올 때까지 손이 빈다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 원반이 나갔다가 손으로 돌아온다", "특성 · 강아지: 0.8초마다 35%, 물린 적 15% 느려짐", "스킬 · 모두 달려: 강아지 여섯이 지나간다 280%"]
 

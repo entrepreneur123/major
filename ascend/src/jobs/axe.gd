@@ -600,6 +600,22 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 	_hands(out, ax[0] + 3.0 - 7.0 * back, ax[1] - 1.0 + s2 * 2.4 + 3.0 * back, deg + 30.0 * back, 180.0, stance[Rig.ARM_F], stance[Rig.ARM_B])
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("큰 도끼 세 번", "찍고, 넓게 휘두르고, 땅을 내려쳐 둘레를 기절시킨다. 한 번 한 번이 느리고 무겁다.",
+			[["찍기", MULT[0], "b1"], ["넓게 휘두르기", MULT[1], "b2"], ["땅 내려치기", MULT[2], "b3"]], [["닿는 거리", share(REACH[0])], ["내려치기의 기절", sec(SLAM_STUN)]]),
+		fact("특성", "처형", "맞고 체력이 조금 남은 적은 그 자리에서 쓰러진다. 정예와 보스는 안 된다.",
+			[["쓰러뜨리는 체력", pct(LINE_AT) + " 이하", "t_line"], ["처형한 뒤 다음 평타", "피해 +" + pct(HOT), "t_hot"]]),
+		fact("스킬", skill_label, "뛰어올라 도끼로 땅을 찍는다. 둥글게 맞은 적이 모두 기절한다.",
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["처형하면", "쿨타임 -" + sec(SK_BACK)], ["찍는 넓이", share(SK_R)], ["기절", sec(SK_STUN)]]),
+		fact("각성", awaken_name, "도끼날이 둘이 되어 휘두르기가 되돌아오며 또 벤다. 스킬은 앞으로 가며 세 번 찍는다.",
+			gain_nums(awake_gain, awake_heal) + [["쓰러뜨리는 체력", pct(LINE_AWAKE) + " 이하", "t_line2"], ["넓게 휘두르기", "%s + %s" % [pct(MULT[1]), pct(BACK_MULT)], "a_b2"], ["스킬 세 번", "한 번에 " + pct(SK3_MULT)]]),
+		fact("강점", "", "약해진 적을 바로 끝낸다. 체력이 많은 적일수록 마지막 몫을 크게 아낀다."),
+		fact("약점", "", "손이 가장 느리다. 한 번 헛치면 그동안 맞는다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 찍고, 넓게 휘두르고, 땅을 내려친다", "특성 · 처형: 체력 15% 이하면 처형, 다음 평타 +30%", "스킬 · 내려찍기: 둥글게 380%, 처형하면 4초 빨리 찬다"]
 

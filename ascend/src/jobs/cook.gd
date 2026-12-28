@@ -558,6 +558,23 @@ static func _level(out: PackedFloat32Array, more: float) -> void:
 	out[Rig.WEAPON_B] = LEFT0[2] + more - out[Rig.ARM_B] - out[Rig.ELBOW_B]
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("프라이팬 세 번", "두 번 치고, 내려찍어 기절시킨다.",
+			[["첫째", MULT[0], "b1"], ["둘째", MULT[1], "b2"], ["내려찍기", MULT[2], "b3"]], [["닿는 거리", share(REACH[0])], ["내려찍기의 기절", sec(BONK_STUN)]]),
+		fact("특성", "달군 팬", "평타로 맞힌 적의 수를 센다. 다 차면 팬이 뜨거워져 더 아프고, 맞은 적에게 불이 붙는다.",
+			[["달구기까지", "%d번 맞히기" % HEAT_NEED, "t_need"], ["뜨거운 시간", sec(HOT_TIME), "t_hot"], ["뜨거운 평타", "피해 +" + pct(HOT_BONUS), "t_bonus"], ["불, %s 동안 모두" % sec(BURN_TICKS * BURN_EVERY), pct(BURN_TICKS * BURN_MULT), "t_burn"]]),
+		fact("스킬", skill_label, "앞의 적을 모두 팬에 담아 던져 올린다. 한데 모여 떨어지며 또 맞는다. 던지는 동안 맞지 않는다.",
+			[["한 적에게", "%s + %s" % [pct(SK_MULT1), pct(SK_MULT2)], "skill"], ["쿨타임", sec(skill_cd), "cd"], ["무적", sec(SK_T2 * SK_DUR), "inv"], ["담는 거리", share(SK_REACH)]]),
+		fact("각성", awaken_name, "큰 팬으로 두 번 던져 올린다. 평타도 크고 무거워진다.",
+			gain_nums(awake_gain, awake_heal) + [["평타의 피해", "+" + pct(WOK_DMG)], ["평타의 거리", "+" + pct(WOK_REACH)], ["뜨거운 시간", sec(HOT_TIME_AWAKE)],
+			["스킬, 한 적에게", "%s + %s + %s" % [pct(SK2_MULT1), pct(SK2_MULT2), pct(SK2_MULT3)], "a_skill"], ["무적", sec(SK2_T3 * SK2_DUR), "a_inv"]]),
+		fact("강점", "", "뭉친 적을 한 번에 던져 올리고, 여럿을 칠수록 팬이 빨리 달궈진다."),
+		fact("약점", "", "적이 하나뿐이면 팬이 늦게 달궈진다. 흩어져서 쏘는 적이 까다롭다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 두 번 치고, 내려찍어 기절시킨다", "특성 · 달군 팬: 6번 맞히면 4초 평타 +15%, 불붙인다", "스킬 · 볶기: 앞의 적을 모두 던져 올린다 380%"]
 

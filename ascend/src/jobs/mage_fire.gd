@@ -68,6 +68,7 @@ func _init() -> void:
 	skill_label = "불덩이"
 	skill_icon = &"mage_fire"
 	skill_cd = 8.0
+	gain = {"max_hp": 10.0, "atk": 0.20, "aspd": 0.05, "area": 0.15}
 	heal = 0.30                       # the hardest hitter of the three gives back the least
 	bolt_speed = 0.92                 # the slowest hitter of the three: heavy flames, a late blast
 	Enemy.STACK_STYLE[BURN] = {"shape": "tick", "col": SOOT}
@@ -107,12 +108,9 @@ func setup(base_stance: PackedFloat32Array) -> void:
 	], {"lag": {"head": 0.03}})
 
 
-func awaken_stats(p: Player) -> void:
-	var s := p.stats
-	s.add_base(&"max_hp", 10.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
-	s.add_base(&"aspd", 0.05)
-	s.add_base(&"area", 0.15)
+func facts() -> Array:
+	return [["평타가 터지면 둘레에", "그 피해의 " + Job.pct(SPLASH)], ["화상 하나에", "%s마다 %s" % [Job.sec(BURN_TICK), Job.pct(BURN_MULT)]], ["화상", "%d개까지, %s" % [BURN_MAX, Job.sec(BURN_DUR)]],
+		["스킬 · " + skill_label, "%s, 화상 %d개" % [Job.pct(SK_MULT), SK_BURN]], ["터지는 넓이", Job.share(SK_R)]]
 
 
 # ---- 화상 (burn) ---------------------------------------------------------------------------------------------------

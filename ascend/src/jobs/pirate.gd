@@ -22,6 +22,14 @@ const KegScript := preload("res://src/jobs/pirate_keg.gd")
 const POWDER := &"powder"
 const POWDER_MAX := 5
 const POWDER_DUR := 6.0
+const B_MULT: Array[float] = [0.8, 0.8, 1.1, 0.9]        # three cuts and the bullet ...
+const BLAST_MULT := 0.6              # ... and what bursts where the bullet ends
+const WAVE_MULT := 0.5               # awakened: the slam runs on along the ground
+const IGNITE_MULT := 0.2             # one 화약 that catches fire
+const BIG_MULT := 1.5                # five of them at once
+const YUPOK_R := 80.0
+const YUPOK_MULT := 0.7
+const POP_MULT := 1.5                # an elite or a boss that has lost a piece of its life
 const IGNITE_GAP := 0.2              # one 점화 per enemy per 0.2 s
 const BIG_R_AWAKE := 120.0
 const BIG_KNOCK := 60.0
@@ -37,6 +45,7 @@ const YUPOK_MULT_AWAKE := 1.0
 const CHAIN_STOP := 0.025
 const CHAIN_STOP_GAP := 0.08
 const CHAIN_SHAKE := 0.15
+const AWAKE_CD := 8.0
 const AWAKE_REFUND := 0.4            # skill cooldown cut per 유폭 / 대폭발 once awakened ...
 const AWAKE_REFUND_CAP := 2.4        # ... and all of them together, from one cast to the next
 # ---- basic combo (durations at attack speed 1; cw / strike are fractions) ------------------------------
@@ -316,11 +325,11 @@ var _pl: Player = null
 var _legacy_mode: bool = false       # true = this instance only serves a legacy on another main job
 # 유폭 rule
 var tr_on: bool = false
-var tr_r: float = 80.0
-var tr_mult: float = 0.7
+var tr_r: float = YUPOK_R
+var tr_mult: float = YUPOK_MULT
 var tr_hp_bonus: bool = true
 var tr_step: float = 0.20            # boss / elite: one pop per this share of max HP lost
-var tr_pop_mult: float = 1.5
+var tr_pop_mult: float = POP_MULT
 var _refund_left: float = AWAKE_REFUND_CAP
 var tr_knock: float = 120.0
 var _pop_k: float = 1.0              # 더 큰 폭발: × the radius and the damage
@@ -329,9 +338,9 @@ var pw_on: bool = false
 var pw_k: float = 1.0                # 센 화약: × the damage of the powder
 var pw_rk: float = 1.0               # ... and × the radius of a 대폭발
 var pw_auto: bool = false            # legacy: five stacks detonate by themselves, no partial 점화
-var pw_per_stack: float = 0.2
+var pw_per_stack: float = IGNITE_MULT
 var pw_big_r: float = 90.0
-var pw_big_mult: float = 1.5
+var pw_big_mult: float = BIG_MULT
 var pw_big_launch: float = 60.0
 
 var _acts: Array[Dictionary] = []
@@ -570,6 +579,24 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 	out[Rig.ELBOW_B] = 28.0 + 14.0 * roll
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("칼 세 번, 총 한 발", "맞은 적에게 화약이 하나씩 묻는다. 총이나 폭발에 맞으면 묻은 화약이 터진다.",
+			[["첫째 베기", B_MULT[0], "b1"], ["둘째 베기", B_MULT[1], "b2"], ["내려찍기", B_MULT[2], "b3"], ["총알과 폭발", "%s + %s" % [pct(B_MULT[3]), pct(BLAST_MULT)], "b4"]],
+			[["칼이 닿는 거리", share(S_REACH[0])], ["총이 닿는 거리", share(S4_RANGE)], ["화약 하나가 터지면", pct(IGNITE_MULT)], ["화약 %d개가 터지면" % POWDER_MAX, pct(BIG_MULT)]]),
+		fact("특성", "이어 터지기", "쓰러진 적이 터져 옆의 적을 친다. 거기에 쓰러진 적도 또 터진다. 정예와 보스는 체력이 깎일 때 터진다.",
+			[["터지는 피해", pct(YUPOK_MULT), "t_pop"], ["거기에 더해", "쓰러진 적 체력의 %s (최대 %s)" % [pct(YUPOK_HP_FRAC), pct(YUPOK_BONUS_CAP)]], ["터지는 넓이", share(YUPOK_R)], ["정예와 보스", pct(POP_MULT)]]),
+		fact("스킬", skill_label, "화약통을 적이 모인 곳에 차 넣고 총으로 쏘아 터뜨린다. 넓게 띄우고 밀어낸다.",
+			[["한 적에게", pct(KEG_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["터지는 넓이", share(KEG_R)], ["차는 거리", share(KEG_RANGE)]]),
+		fact("각성", awaken_name, "총알이 세 갈래로 나가고, 화약통 뒤에 유령선이 대포를 쏜다. 적이 터질 때마다 스킬이 빨리 찬다.",
+			gain_nums(awake_gain, awake_heal) + [["내려찍기의 충격", "+" + pct(WAVE_MULT)], ["이어 터지는 피해", pct(YUPOK_MULT_AWAKE)], ["화약통", pct(KEG_MULT_AWAKE)], ["대포 %d발" % SHELL_OFFSETS.size(), "한 발에 " + pct(SHELL_MULT)],
+			["쿨타임", sec(AWAKE_CD), "a_cd"], ["터질 때마다", "쿨타임 -%s (최대 %s)" % [sec(AWAKE_REFUND), sec(AWAKE_REFUND_CAP)]]]),
+		fact("강점", "", "떼로 몰려온 적에게 가장 세다. 하나가 터지면 줄줄이 이어 터진다."),
+		fact("약점", "", "칼이 가장 짧다. 보스처럼 혼자 남은 적에게는 이어 터질 것이 없다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 칼로 세 번 베고 총을 쏜다. 화약이 묻는다", "특성 · 이어 터지기: 쓰러진 적이 터지고, 옆으로 이어진다", "스킬 · 화약통 폭파: 넓게 420%, 띄운다. 쿨타임 9초"]
 
@@ -788,7 +815,7 @@ func _s1_swing(p: Player) -> void:
 
 
 func _s1_strike(p: Player) -> void:
-	var h := Hit.make(&"basic", 0.8, &"blade").with_tag(&"pirate_s1").with_knock(60.0)
+	var h := Hit.make(&"basic", B_MULT[0], &"blade").with_tag(&"pirate_s1").with_knock(60.0)
 	var n := p.melee(h, S_REACH[0], S_HALF[0])
 	if n > 0:
 		_stop_basic(p, S_STOP[0])
@@ -801,7 +828,7 @@ func _s2_swing(p: Player) -> void:
 
 
 func _s2_strike(p: Player) -> void:
-	var h := Hit.make(&"basic", 0.8, &"blade").with_tag(&"pirate_s2").with_knock(30.0, 40.0)
+	var h := Hit.make(&"basic", B_MULT[1], &"blade").with_tag(&"pirate_s2").with_knock(30.0, 40.0)
 	var n := p.melee(h, S_REACH[1], S_HALF[1])
 	if n > 0:
 		_stop_basic(p, S_STOP[1])
@@ -816,7 +843,7 @@ func _s3_swing(p: Player) -> void:
 func _s3_strike(p: Player) -> void:
 	p.pop_squash(1.08, 0.92)
 	var reach := S_REACH[2] * p.area()
-	var h := Hit.make(&"basic", 1.1, &"blade_heavy").with_tag(&"pirate_s3").with_knock(40.0, 14.0)
+	var h := Hit.make(&"basic", B_MULT[2], &"blade_heavy").with_tag(&"pirate_s3").with_knock(40.0, 14.0)
 	var n := p.melee(h, S_REACH[2], S_HALF[2])
 	_fx_s3_slam(p, p.position + p.aim * reach * 0.72, p.aim, n)
 	if n > 0:
@@ -835,7 +862,7 @@ func _s3_wave(p: Player, from: Vector2, dir: Vector2, sid: int) -> void:
 		return
 	var to := from + dir * WAVE_LEN
 	var half := WAVE_HALF * p.area()
-	var h := Hit.make(&"basic", 0.5, &"light").with_tag(&"pirate_s3_wave").with_knock(30.0, 10.0)
+	var h := Hit.make(&"basic", WAVE_MULT, &"light").with_tag(&"pirate_s3_wave").with_knock(30.0, 10.0)
 	h.swing_id = sid
 	h.melee = false
 	h.dir = dir
@@ -929,7 +956,7 @@ func _s4_fire(p: Player, sid: int, k: float) -> void:
 			shot_seen[eid] = true
 			if first == null:
 				first = e
-			var h := Hit.make(&"basic", 0.9 * k, &"shot").with_tag(&"pirate_s4").with_knock(40.0)
+			var h := Hit.make(&"basic", B_MULT[3] * k, &"shot").with_tag(&"pirate_s4").with_knock(40.0)
 			h.swing_id = sid
 			h.melee = false
 			h.dir = dir
@@ -945,7 +972,7 @@ func _s4_fire(p: Player, sid: int, k: float) -> void:
 			if not blast_seen.has(e.get_instance_id()):    # … one blast per enemy per S4
 				blast_seen[e.get_instance_id()] = true
 				targets.append(e)
-		var hb := Hit.make(&"basic", 0.6 * k, &"blast").with_tag(&"pirate_s4_blast").with_knock(240.0).as_explosion()
+		var hb := Hit.make(&"basic", BLAST_MULT * k, &"blast").with_tag(&"pirate_s4_blast").with_knock(240.0).as_explosion()
 		hb.swing_id = sid
 		hb.origin = c
 		var nb := G.world.strike_list(targets, hb)         # … then the blast, which ignites it
@@ -1307,7 +1334,7 @@ func awaken(p: Player) -> void:
 	gain(p, awake_gain, awake_heal)
 	skill_label = "일제 포격"
 	skill_icon = &"pirate_broadside"
-	skill_cd = 8.0
+	skill_cd = AWAKE_CD
 	p.cd_skill.reset()
 
 

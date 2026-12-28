@@ -585,6 +585,22 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 	out[Rig.ELBOW_B] = 44.0 - 30.0 * sail
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("화살 3연사", "곧게 날아가며 줄 선 적을 모두 꿰뚫는다. 뚫을 때마다 세지고, 세 번째 화살은 크게 당긴다.",
+			[["첫째", B_MULT[0], "b1"], ["둘째", B_MULT[1], "b2"], ["셋째", B_MULT[2], "b3"]], [["닿는 거리", share(RANGE)], ["뚫을 때마다", "피해 +%s (%d명까지)" % [pct(PIERCE_UP), PIERCE_MAX]]]),
+		fact("특성", "자리 잡기", "멈춰 서면 자리를 잡고 빨리 쏜다. 다시 걸으면 풀린다.",
+			[["자리 잡기까지", sec(STEADY_T)], ["공격 속도", "+" + pct(STEADY_ASPD), "t_aspd"]]),
+		fact("스킬", skill_label, "적이 가장 많이 선 줄을 골라 크게 당겨 쏜다. 화면 끝까지 모두 꿰뚫는다.",
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["당기는 시간", sec(SK_REL * SK_DUR)]]),
+		fact("각성", awaken_name, "화살이 두 대씩, 세 번째는 세 대씩 나간다. 자리를 금방 잡는다.",
+			gain_nums(awake_gain, awake_heal) + [["화살 하나하나", "원래의 " + pct(AW_ARROW)], ["자리 잡기까지", sec(AW_STEADY_T)], ["스킬 화살 %d대" % AW_SK_REL.size(), "한 대에 " + pct(AW_SK_MULT)]]),
+		fact("강점", "", "가장 멀리서, 줄 선 적을 모두 꿰뚫는다. 한 자리에서 쏠 틈만 있으면 가장 빠르다."),
+		fact("약점", "", "몸이 약하다. 쫓겨서 계속 걸으면 자리를 못 잡아 느려진다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 화살 3연사. 뚫을 때마다 20% 세진다", "특성 · 자리 잡기: 0.6초 서면 공격 속도 +35%",
 		"스킬 · 꿰뚫는 화살: 줄 선 적에게 420%. 쿨타임 9초"]

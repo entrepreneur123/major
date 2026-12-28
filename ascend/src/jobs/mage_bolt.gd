@@ -68,6 +68,7 @@ func _init() -> void:
 	skill_label = "번개 폭풍"
 	skill_icon = &"mage_bolt"
 	skill_cd = 8.0
+	gain = {"max_hp": 10.0, "atk": 0.10, "aspd": 0.15, "move": 0.05}
 	heal = 0.30
 	bolt_speed = 2.2                  # there, not on its way
 	bolt_turn = 2.5
@@ -110,12 +111,13 @@ func setup(base_stance: PackedFloat32Array) -> void:
 
 
 func awaken_stats(p: Player) -> void:
+	super.awaken_stats(p)
 	_pl = p
-	var s := p.stats
-	s.add_base(&"max_hp", 10.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.10)
-	s.add_base(&"aspd", 0.15)
-	s.add_base(&"move", float(s.base[&"move"]) * 0.05)
+
+
+func facts() -> Array:
+	return [["마력탄의 피해", Job.num(BOLT_MULT) + "배"], ["평타의 길이", Job.num(TEMPO) + "배"], ["튀는 적", "%d명, 큰 것은 %d명" % [JUMPS, JUMPS_BIG]], ["튈 때마다", Job.num(JUMP_FALL) + "배"],
+		["스킬 · " + skill_label, "%s마다 벼락 %s" % [Job.sec(STORM_GAP), Job.pct(STORM_MULT)]], ["폭풍이 가는 시간", Job.sec(STORM_DUR)]]
 
 
 # ---- the jumps --------------------------------------------------------------------------------------------------------

@@ -47,7 +47,6 @@ const SK_T := 0.50                # the cut lands
 const SK_REACH := 150.0
 const SK_HALF := 100.0
 const SK_MULT := 3.6
-const SK_GUARD := 0.5             # part of a hit the raised shield takes away until the cut lands
 const SK2_DUR := 1.24
 const SK2_T1 := 0.40
 const SK2_T2 := 0.68
@@ -397,14 +396,14 @@ func _build_actions() -> void:
 	]
 	_act_big = {
 		"id": &"knight_big", "kind": &"skill", "dur": SK_DUR, "aspd": false, "clip": C_BIG, "move": 0.0, "aim_range": 230.0, "aim_pose": 0.35, "aim_back": 0.0,
-		"armor": [0.0, 0.62], "cancel": 0.72, "blend": 0.034, "lunge": {"from": 0.45, "to": SK_T - 0.005, "dist": 46.0, "stop": 42.0},
+		"iframes": [0.0, SK_T], "armor": [0.0, 0.62], "cancel": 0.72, "blend": 0.034, "lunge": {"from": 0.45, "to": SK_T - 0.005, "dist": 46.0, "stop": 42.0},
 		"on_start": _big_start,
 		"events": [{"t": SK_T - 0.03, "fn": _snd_big}, {"t": SK_T, "fn": _big_hit}],
 		"strikes": [SK_T],
 	}
 	_act_big2 = {
 		"id": &"knight_big", "kind": &"skill", "dur": SK2_DUR, "aspd": false, "clip": C_BIG2, "move": 0.0, "aim_range": 250.0, "aim_pose": 0.35, "aim_back": 0.0,
-		"armor": [0.0, 0.78], "cancel": 0.84, "blend": 0.034, "lunge": {"from": 0.35, "to": SK2_T1, "dist": 46.0, "stop": 42.0},
+		"iframes": [0.0, SK2_T1], "armor": [0.0, 0.78], "cancel": 0.84, "blend": 0.034, "lunge": {"from": 0.35, "to": SK2_T1, "dist": 46.0, "stop": 42.0},
 		"on_start": _big_start,
 		"events": [{"t": SK2_T1 - 0.025, "fn": _snd_big}, {"t": SK2_T1, "fn": _big_hit}, {"t": SK2_T2 - 0.03, "fn": _snd_big}, {"t": SK2_T2, "fn": _big_hit2}],
 		"strikes": [SK2_T1, SK2_T2],
@@ -527,6 +526,23 @@ static func _level(out: PackedFloat32Array) -> void:
 	out[Rig.WEAPON_B] = SH0[2] - out[Rig.ARM_B] - out[Rig.ELBOW_B]
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("칼 두 번, 방패 한 번", "옆으로 베고, 올려 베고, 방패로 쳐서 밀어낸다. 방패에 맞은 적은 기절한다.",
+			[["첫째 베기", MULT[0], "b1"], ["둘째 베기", MULT[1], "b2"], ["방패 치기", MULT[2], "b3"]], [["닿는 거리", share(REACH[0])], ["방패의 기절", sec(BASH_STUN)]]),
+		fact("특성", "방패 막기", "방패가 준비되면 다음 공격 하나를 저절로 막는다. 막으면 다음 공격이 세진다.",
+			[["다시 막기까지", sec(BLOCK_CD), "t_block"], ["막은 뒤 첫 공격", "피해 +%s" % pct(BONUS), "t_bonus"], ["그 힘이 남는 시간", sec(BONUS_KEEP)], ["막는 순간 무적", sec(BLOCK_GRACE)]]),
+		fact("스킬", skill_label, "방패를 들고 버티다가 앞과 옆을 크게 벤다. 방패를 든 동안에는 아무것도 맞지 않는다.",
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["방패를 든 동안 무적", sec(SK_T * SK_DUR), "inv"], ["닿는 거리", share(SK_REACH)]]),
+		fact("각성", awaken_name, "방패가 더 자주 막고, 막으면 둘레의 적을 친다. 크게 베기가 두 번 나간다.",
+			gain_nums(awake_gain, awake_heal) + [["다시 막기까지", sec(BLOCK_CD_AWAKE), "t_block2"], ["막으면 둘레의 적에게", pct(SHOCK_MULT)], ["방패 치기의 충격", "+" + pct(WAVE_MULT)],
+			["스킬, 한 적에게", pct(SK2_MULT) + " × 2", "a_skill"], ["무적", sec(SK2_T1 * SK2_DUR), "a_inv"]]),
+		fact("강점", "", "가장 덜 맞는다. 방패가 몇 초마다 공격 하나를 통째로 막고, 스킬로 큰 공격을 버틴다."),
+		fact("약점", "", "발이 느리고 칼이 짧다. 멀리서 쏘는 적에게는 걸어가야 한다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 두 번 베고 방패로 쳐서 기절시킨다", "특성 · 방패 막기: 6초마다 공격 한 번을 막는다", "스킬 · 크게 베기: 방패를 들었다가 넓게 360%"]
 
@@ -565,8 +581,21 @@ func _fill() -> float:
 	return clampf(1.0 - (_block_at - G.t) / maxf(_block_len, 0.1), 0.0, 0.99)
 
 
+## Behind the raised shield, until the cut comes down: nothing gets through (the action's "iframes").
+func _behind(p: Player) -> bool:
+	return p.acting() and p.act.get("id", &"") == &"knight_big" and p.act_frac() < (SK2_T1 if awakened else SK_T)
+
+
+func warded(p: Player, h: Hit) -> void:
+	if not _behind(p) or h.amount <= 0.0 or h.tag == Player.STING:
+		return
+	var d := h.dir if h.dir != Vector2.ZERO else (p.position - h.origin)
+	_pop = 1.0
+	_fx_ward(p, -d.normalized() if d.length_squared() > 0.01 else Vector2(float(p.facing), 0.0))
+
+
 func _tick_shield(p: Player, dt: float) -> void:
-	_pop = maxf(0.0, _pop - dt / 0.2)
+	_pop = maxf(0.75 if _behind(p) else 0.0, _pop - dt / 0.2)
 	var now := block_ready()
 	if now and not _was_ready:
 		_pop = 0.6
@@ -582,8 +611,6 @@ func _on_pre_hurt(h: Hit) -> void:
 		return
 	if block_ready():
 		_block(p, h)
-	elif p.acting() and p.act.get("id", &"") == &"knight_big" and p.act_frac() < (SK2_T1 if awakened else SK_T):
-		h.amount *= 1.0 - SK_GUARD
 
 
 ## The shield takes the whole hit.
@@ -1143,6 +1170,13 @@ func _fx_block(p: Player, to: Vector2) -> void:
 	Sfx.play(&"shield_break", 0.6, 1.25)
 	Sfx.play(&"hit_knight", 0.9, 0.85)
 	G.haptic(1)
+
+
+## ... and one that breaks on the shield he holds up for the big cut: the same blow, without the stop of the world.
+func _fx_ward(p: Player, to: Vector2) -> void:
+	G.fx.play(A_BLOCK, p.chest() + Vector2(to.x * 24.0, to.y * 20.0), to, 60.0, 0.2, {"col": Pal.KNIGHT})
+	Sfx.play(&"hit_knight", 0.8, 0.95)
+	Sfx.play(&"shield_break", 0.4, 1.4)
 
 
 ## Ready again: the shield is a size larger for a moment (_pop) and it rings.

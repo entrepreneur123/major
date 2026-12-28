@@ -509,6 +509,24 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 	out[Rig.ELBOW_B] = 8.0 + w * sway * 0.5
 
 
+func facts() -> Array[Dictionary]:
+	var out: Array[Dictionary] = [
+		body_fact(),
+		blows_fact("마력탄 3연사", "작은 마력탄 둘과 큰 마력탄 하나를 쏜다. 큰 것은 적을 꿰뚫는다. 조금씩 적을 따라 휜다.",
+			[["첫째", B_MULT[0], "b1"], ["둘째", B_MULT[1], "b2"], ["큰 마력탄", B_MULT[2], "b3"]], [["닿는 거리", share(RANGE)]]),
+		fact("특성", "메아리", "평타가 적을 맞힌 수를 센다. 다 차면 마력탄이 한 발 더 나가 그 적을 쫓아간다.",
+			[["메아리까지", "%d번 맞히기" % ECHO_EVERY, "t_every"], ["메아리의 피해", pct(ECHO_MULT), "t_echo"]]),
+		fact("스킬", skill_label, "적이 가장 많이 모인 곳에 떨어져, 넓게 터지며 밀어낸다.",
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["터지는 넓이", share(SK_R)], ["닿는 거리", share(SK_RANGE)]]),
+	]
+	for f in FORMS:
+		var form: RefCounted = load(f.script).new()
+		out.append(fact("각성", f.name, f.tagline, gain_nums(form.gain, form.heal) + form.facts() + [["쿨타임", sec(form.skill_cd)]]))
+	out.append(fact("강점", "", "멀리서 넓게 친다. 각성할 때 불, 얼음, 번개 가운데 하나를 골라 그 판에 맞출 수 있다."))
+	out.append(fact("약점", "", "몸이 약하고 스킬을 쓰면 멈춰 선다. 적이 붙으면 위험하다."))
+	return out
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 지팡이로 마력탄 3연사. 세 번째는 크고 꿰뚫는다", "특성 · 메아리: 네 번 맞힐 때마다 마력탄 한 발 더", "스킬 · 마력 폭발: 적이 몰린 곳에 넓게 420%. 쿨타임 9초"]
 
