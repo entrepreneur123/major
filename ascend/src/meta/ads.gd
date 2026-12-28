@@ -30,6 +30,36 @@ static func use(maker: Object) -> void:
 	_maker = maker
 
 
+## Once, when the app starts: the phone's ads and the phone's shop, where there are such.
+static func begin(under: Node) -> void:
+	var ads := AdsMob.make()
+	if ads != null:
+		under.add_child(ads)
+		use(ads)
+	var shop := IapPlay.make()
+	if shop != null:
+		under.add_child(shop)
+		Iap.use(shop)
+
+
+## A class that a plugin in res://addons brings along, or null. (Written as a name it would keep the game from compiling without it.)
+static func plugin_class(name: String) -> GDScript:
+	for c in ProjectSettings.get_global_class_list():
+		if c["class"] == StringName(name):
+			return load(c.path) as GDScript
+	return null
+
+
+## Has he, by the law of his country, the right to change what he allowed the ads? (Then the settings need a row that opens it.)
+static func has_choice() -> bool:
+	return _maker != null and _maker.has_method("has_choice") and _maker.has_choice()
+
+
+static func open_choice() -> void:
+	if has_choice():
+		_maker.open_choice()
+
+
 ## Can what `kind` stands for be had right now?
 static func ready(kind: StringName) -> bool:
 	if kind == GIFT and gifts_left() <= 0:

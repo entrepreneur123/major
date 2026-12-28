@@ -32,7 +32,8 @@ const LIST: Array[Dictionary] = [
 	{"id": "noads", "won": 9900, "name": "광고 제거", "once": true},
 ]
 
-static var _maker: Object = null             # has ready(), price(id) -> String, buy(id, done), restore(done), finish(order)
+static var _maker: Object = null             # has ready(), price(id) -> String, buy(id, done), restore(done), look()
+static var why: String = ""                  # what to tell him after a purchase that did not come about ("" = he changed his mind)
 
 
 static func use(maker: Object) -> void:
@@ -52,11 +53,10 @@ static func ready() -> bool:
 	return Ads.testing() and G.ui != null and G.ui.has_method("open_test_buy")
 
 
+## The price in words. "" = the store has not told it yet: then the article cannot be bought, and no price is made up for it.
 static func price(id: String) -> String:
 	if _maker != null:
-		var p := String(_maker.price(id))
-		if p != "":
-			return p
+		return String(_maker.price(id))
 	return "₩%s" % TallyRows.num(int(row(id).get("won", 0)))
 
 
@@ -72,6 +72,7 @@ static func has(id: String) -> bool:
 
 ## Buy it, then done.call(true) when it is his. (false: he changed his mind, or the store said no.)
 static func buy(id: String, done: Callable) -> void:
+	why = ""
 	if row(id).is_empty() or has(id) or not ready():
 		done.call(false)
 		return
@@ -82,12 +83,19 @@ static func buy(id: String, done: Callable) -> void:
 		done.call(ok and grant(id, "test_" + Acct.new_id())))
 
 
-## Look for what was paid for and never handed out (a new phone, a purchase that was cut off).
+## Look for what was paid for and never handed out (a new phone, a purchase that was cut off). done.call(n): so many were found,
+## 0 = nothing was missing, -1 = the store does not answer.
 static func restore(done: Callable) -> void:
 	if _maker != null:
 		_maker.restore(done)
 	else:
-		done.call(false)
+		done.call(0 if ready() else -1)
+
+
+## The shop's page opens: prices and unfinished purchases that did not come so far are asked for again.
+static func look() -> void:
+	if _maker != null:
+		_maker.look()
 
 
 ## The store says that `order` of article `id` is paid. Returns whether what it gives is on the disk (now or since before).
