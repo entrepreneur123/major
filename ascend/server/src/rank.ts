@@ -1,0 +1,171 @@
+// The ranking. A run takes a ticket when it starts (run) and brings its result when it is over (score); what is not possible is kept
+// with a word why and not shown (rules.ts: doubt). `best` holds the best run of every account, for good and for each week.
+//
+// WHAT THIS CAN AND CANNOT DO: the fight is computed on the phone, so nobody here sees whether it was really fought. What is checked is
+// that the claim is possible: stage and time fit each other, and that much time has really passed, by this server's clock.
+//
+// A RUN PLAYED OFFLINE has no ticket. It is accepted when the account has that much time left over: accounts.clock is how far the
+// account's life is already taken up by the runs it has claimed, and nobody can have played longer than that. So an offline claim
+// costs as much real time as one with a ticket. It is marked (timed = 0) and the app says so in the list. Runs from before the
+// account existed do not fit and are not shown. The week it counts for is the week it ARRIVES in: the phone's clock proves nothing.
+
+import { answer, type Body, body, type Env, flag, now, number, Refused, whole, word } from "./http";
+import type { Who } from "./account";
+import { doubt, LANDS, rankKey, STAGES, STARTS, type Ticket, weekOf } from "./rules";
+
+const RID = /^[0-9a-f]{16}$/;
+const JOB = /^[a-z][a-z0-9_]{1,15}$/;
+const VER = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+const TOP = 100;
+const NEAR = 3; //          neighbours above and below
+const FAR = 10_000; //      his own place is counted so far, and no further (every place counted is a row read)
+const FRESH = 20; //        s the first hundred may be old
+const OPEN = 300; //        tickets an account may have open at once
+const LATE = 60; //         s an offline claim may reach beyond the time there was
+
+function start(b: Body): number {
+	const n = whole(b, "from", 1, STAGES);
+	if (!STARTS.includes(n)) throw new Refused(400, "bad_field", { field: "from" });
+	return n;
+}
+
+export async function run(req: Request, env: Env, w: Who): Promise<Response> {
+	const b = await body(req);
+	const v = [w.id, word(b, "rid", RID), whole(b, "land", 1, LANDS), start(b), word(b, "job", JOB), now()];
+	const open = await env.DB.prepare("SELECT COUNT(*) AS n FROM (SELECT 1 FROM runs WHERE acct = ? LIMIT ?)").bind(w.id, OPEN).first<number>("n");
+	if ((open ?? 0) >= OPEN) throw new Refused(429, "slow_down", { wait: 3600 });
+	// (sent twice: the first one stands, and its time)
+	await env.DB.prepare("INSERT INTO runs (acct, rid, land, start, job, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
+		.bind(...v)
+		.run();
+	return answer({ ok: true });
+}
+
+export async function score(req: Request, env: Env, w: Who): Promise<Response> {
+	const b = await body(req);
+	const rid = word(b, "rid", RID);
+	const c = {
+		land: whole(b, "land", 1, LANDS),
+		start: start(b),
+		stage: whole(b, "stage", 1, STAGES),
+		secs: Math.round(number(b, "secs", 0, 1_000_000) * 10) / 10,
+		job: word(b, "job", JOB),
+		won: flag(b, "won"),
+		ver: word(b, "ver", VER),
+	};
+	const revived = flag(b, "revived");
+	const [had, ticket] = await env.DB.batch<{ timed: number; flag: string } & Ticket>([
+		env.DB.prepare("SELECT timed, flag FROM scores WHERE acct = ? AND rid = ?").bind(w.id, rid),
+		env.DB.prepare("SELECT land, start, job, at FROM runs WHERE acct = ? AND rid = ?").bind(w.id, rid),
+	]);
+	const old = had?.results[0];
+	if (old) return told(old); //                              (his answer was lost on the way: he sends it again)
+	const t = now();
+	const slip = ticket?.results[0] ?? null;
+	const timed = slip ? 1 : 0;
+	const word_ = doubt(c, slip, t, env.VERSION_MIN, env.VERSION_MAX);
+	const k = rankKey(c.stage, c.won, c.secs);
+	const need = Math.ceil(c.secs);
+	const put = (span: number): D1PreparedStatement =>
+		env.DB.prepare(
+			`INSERT INTO best (span, land, acct, k, at, stage, secs, job, won, revived, timed)
+			 SELECT ?, land, acct, ?, at, stage, secs, job, won, revived, timed FROM scores WHERE acct = ? AND rid = ? AND flag = ''
+			 ON CONFLICT (span, land, acct) DO UPDATE SET k = excluded.k, at = excluded.at, stage = excluded.stage, secs = excluded.secs, job = excluded.job,
+				won = excluded.won, revived = excluded.revived, timed = excluded.timed WHERE excluded.k < best.k`,
+		).bind(span, k, w.id, rid);
+	try {
+		await env.DB.batch([
+			// (without a ticket: is there that much time left over? Decided in the same stroke that takes it, so two at once cannot both have it)
+			env.DB.prepare(
+				`INSERT INTO scores (acct, rid, land, stage, secs, job, won, revived, timed, ver, flag, at)
+				 SELECT id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, CASE WHEN ?11 = '' AND ?9 = 0 AND clock + ?12 > ?13 + ${LATE} THEN 'clock' ELSE ?11 END, ?13 FROM accounts WHERE id = ?1`,
+			).bind(w.id, rid, c.land, c.stage, c.secs, c.job, c.won ? 1 : 0, revived ? 1 : 0, timed, c.ver, word_, need, t),
+			env.DB.prepare("UPDATE accounts SET clock = MIN(?, clock + ?) WHERE id = ? AND EXISTS (SELECT 1 FROM scores WHERE acct = ? AND rid = ? AND flag = '')").bind(t, need, w.id, w.id, rid),
+			put(0),
+			put(weekOf(t)),
+			env.DB.prepare("DELETE FROM runs WHERE acct = ? AND rid = ?").bind(w.id, rid),
+		]);
+	} catch (e) {
+		if (!(e instanceof Error && e.message.includes("UNIQUE constraint failed"))) throw e; // (the same one twice at once)
+	}
+	const got = await env.DB.prepare("SELECT timed, flag FROM scores WHERE acct = ? AND rid = ?").bind(w.id, rid).first<{ timed: number; flag: string }>();
+	if (!got) throw new Refused(401, "no_account"); //         (deleted in this very moment)
+	if (got.flag === "") for (const span of [0, weekOf(t)]) tops.delete(`${span} ${c.land}`);
+	return told(got);
+}
+
+const told = (r: { timed: number; flag: string }): Response => answer({ ok: true, shown: r.flag === "", timed: r.timed === 1 });
+
+// --- the list -------------------------------------------------------------------------------------------------------------------
+
+interface Row {
+	acct: string;
+	name: string | null;
+	k: number;
+	at: number;
+	stage: number;
+	secs: number;
+	job: string;
+	won: number;
+	revived: number;
+	timed: number;
+}
+
+const FIELDS = "b.acct, a.name, b.k, b.at, b.stage, b.secs, b.job, b.won, b.revived, b.timed";
+const FROM = "FROM best b JOIN accounts a ON a.id = b.acct WHERE b.span = ?1 AND b.land = ?2";
+
+/** The first hundred of a list, as this isolate has read them last. */
+const tops = new Map<string, { at: number; rows: Row[] }>();
+
+/** For the tests, and for whoever is deleted: nobody shall stand in the list after that. */
+export const forget = (): void => tops.clear();
+
+const shown = (r: Row, place: number, mine: string): Body => ({
+	place,
+	name: r.name ?? "",
+	job: r.job,
+	stage: r.stage,
+	secs: r.secs,
+	won: r.won === 1,
+	revived: r.revived === 1,
+	timed: r.timed === 1,
+	me: r.acct === mine,
+});
+
+export async function rank(req: Request, env: Env, w: Who | null): Promise<Response> {
+	const q = new URL(req.url).searchParams;
+	const land = Number(q.get("land"));
+	const which = q.get("span") ?? "all";
+	if (!Number.isInteger(land) || land < 1 || land > LANDS) throw new Refused(400, "bad_field", { field: "land" });
+	if (which !== "all" && which !== "week") throw new Refused(400, "bad_field", { field: "span" });
+	const span = which === "week" ? weekOf(now()) : 0;
+	const mine = w?.id ?? "";
+	const key = `${span} ${land}`;
+	let top = tops.get(key);
+	if (!top || now() - top.at > FRESH) {
+		const r = await env.DB.prepare(`SELECT ${FIELDS} ${FROM} ORDER BY b.k, b.at, b.acct LIMIT ${TOP}`).bind(span, land).all<Row>();
+		top = { at: now(), rows: r.results };
+		if (tops.size > 64) tops.clear();
+		tops.set(key, top);
+	}
+	const out: Body = { land, span: which, rows: top.rows.map((r, i) => shown(r, i + 1, mine)), me: null, around: [] };
+	if (w && q.get("around") === "me") {
+		const own = await env.DB.prepare(`SELECT ${FIELDS} ${FROM} AND b.acct = ?3`).bind(span, land, w.id).first<Row>();
+		if (own) {
+			const at = [span, land, own.k, own.at, own.acct];
+			const [n, up, down] = await env.DB.batch<Row & { n: number }>([
+				env.DB.prepare(`SELECT COUNT(*) AS n FROM (SELECT 1 FROM best WHERE span = ?1 AND land = ?2 AND (k, at, acct) < (?3, ?4, ?5) LIMIT ${FAR})`).bind(...at),
+				env.DB.prepare(`SELECT ${FIELDS} ${FROM} AND (b.k, b.at, b.acct) < (?3, ?4, ?5) ORDER BY b.k DESC, b.at DESC, b.acct DESC LIMIT ${NEAR}`).bind(...at),
+				env.DB.prepare(`SELECT ${FIELDS} ${FROM} AND (b.k, b.at, b.acct) > (?3, ?4, ?5) ORDER BY b.k, b.at, b.acct LIMIT ${NEAR}`).bind(...at),
+			]);
+			const before = n?.results[0]?.n ?? 0;
+			const far = before >= FAR; //                      (then the app says "beyond 10,000" and shows no neighbours)
+			out.me = { ...shown(own, before + 1, mine), far };
+			if (!far) {
+				const above = (up?.results ?? []).reverse();
+				out.around = [...above, own, ...(down?.results ?? [])].map((r, i) => shown(r, before + 1 - above.length + i, mine));
+			}
+		}
+	}
+	return answer(out);
+}
