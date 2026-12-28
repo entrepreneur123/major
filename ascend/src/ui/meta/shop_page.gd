@@ -13,15 +13,12 @@ extends SheetPage
 ##                                           직업: the 프리즘 characters, large: who they are, what they cost. Bought, he is asked at
 ##                                           once whether he wants to play it
 ##                                           보석: what is sold for money (Iap), with everything it gives in words, and the small print
+##                                           (Seller). A build that sells nothing has no such tab
 ##     (             닫기             )
 ##
 ## WHAT IS SAID IS WHAT IS SO: every number comes from Shop, Iap, Ads and Chars. The price of what is sold for money is the store's own
 ## (Iap.price); where the store cannot be reached the page says so and those buttons are off, the rest of the shop goes on.
 ## Who has not enough coins or gems is told how many are missing and where they come from.
-##
-## THE SMALL PRINT (PRINT) is written plainly after the Korean rules for shops on the net and Google Play's own. A LAWYER HAS TO READ IT
-## BEFORE THE FIRST SALE, and what stands in TO_FILL has to be put in by the founder: the game invents no name and no number. A test build
-## shows that it is missing (a real one does not say it: it must not be sold before that is done).
 
 const TABS: Array[StringName] = [&"offers", &"chars", &"gems"]
 const TAB_NAME: Array[String] = ["오늘", "직업", "보석"]
@@ -33,29 +30,23 @@ const LINE := 32.0                     # a line of T_CAP
 const CHAR_LO := 292.0
 const CHAR_HI := 380.0
 
-## What the law and the store ask a shop to say.
-const PRINT: Array[String] = [
-	"결제는 Google Play로 합니다. 적힌 값에는 부가가치세가 들어 있습니다.",
-	"보석은 사자마자 들어옵니다. 이 게임 안에서만 쓰며 돈으로 바꿀 수 없고, 쓰는 기한은 없습니다.",
-	"산 날부터 7일 안에는 결제를 취소하고 돈을 돌려받을 수 있습니다. 이미 쓴 보석, 이미 받은 시즌 보상처럼 쓴 것은 취소되지 않습니다.",
-	"미성년자가 보호자 동의 없이 결제했다면 본인이나 보호자가 취소할 수 있습니다.",
-	"취소와 환불은 Google Play의 주문 내역이나 스토어의 앱 소개에 있는 연락처로 신청합니다.",
-]
-const TO_FILL := "출시 전에 채울 것: 판매자 이름, 대표자, 주소, 전화, 이메일, 사업자등록번호, 통신판매업 신고번호"
-
 var _tab: StringName = &"offers"
 var _tabs: Array[UiKit.Btn] = []
 var _cards: Array[Dictionary] = []     # what a tap on the sheet can hit: {"r": Rect2, "id": StringName}
 var _words: Array[Dictionary] = []     # texts on the sheet, measured once: {"x", "y", "s", "fs", "col", "heavy", "al"}
 var _busy := false                     # the store's own page is up
+var _low := false                      # he comes for the small print
 
 
+## `args`: {"tab": which, "print": true = down at the small print}
 func setup(args: Dictionary = {}) -> void:
 	begin("상점")
-	var want: StringName = args.get("tab", &"offers")
-	_tab = want if want in TABS else &"offers"
 	for i in TABS.size():
-		_tabs.append(add_button(TABS[i], TAB_NAME[i]))
+		if TABS[i] != &"gems" or Iap.there():
+			_tabs.append(add_button(TABS[i], TAB_NAME[i]))
+	if _tabs.any(func(b: UiKit.Btn) -> bool: return b.id == args.get("tab", &"offers")):
+		_tab = args.get("tab", &"offers")
+	_low = bool(args.get("print", false))
 	Iap.look()
 
 
@@ -68,11 +59,14 @@ func opened() -> void:
 func layout() -> void:
 	super.layout()
 	var y := head_y() + UiKit.T_TITLE + 20.0
-	var w := (col.y - GAP * 2.0) / 3.0
+	var w := (col.y - GAP * float(_tabs.size() - 1)) / float(_tabs.size())
 	for i in _tabs.size():
 		_tabs[i].rect = Rect2(col.x + (w + GAP) * i, y, w, TAB_H)
-		_tabs[i].look = UiKit.Btn.SOLID if TABS[i] == _tab else UiKit.Btn.OUTLINE
+		_tabs[i].look = UiKit.Btn.SOLID if _tabs[i].id == _tab else UiKit.Btn.OUTLINE
 	frame(y + TAB_H + 18.0)
+	if _low:
+		_low = false
+		sheet.to_end()
 
 
 func _open(tab: StringName) -> void:
@@ -127,20 +121,25 @@ func _fill_today() -> float:
 	else:
 		y += (CARD_H + UiKit.GAP) * ceilf(ids.size() / 2.0) + 14.0
 	# what costs nothing
+	var gift := Ads.there() or Ads.none_needed()
+	var moon := Iap.moon_left() > 0 or Iap.moon_due() > 0
+	if not gift and not moon:
+		return y
 	_word(0.0, y, "오늘 받을 것", UiKit.T_BTN, UiKit.INK, true)
 	y += UiKit.T_BTN + 18.0
-	var left := Ads.gifts_left()
-	var can := Ads.ready(Ads.GIFT)
-	var how := "오늘 %d번 가운데 %d번 남음" % [Ads.GIFTS, left]
-	if left <= 0:
-		how = "오늘 %d번을 모두 받았습니다" % Ads.GIFTS
-	elif not can:
-		how = "지금은 볼 수 있는 광고가 없습니다"
-	elif Ads.none_needed():
-		how = "광고 없이 바로 받습니다. 오늘 %d번 남음" % left
-	y = _row(y, &"gift", "무료 선물 · 코인 %s" % MetaArt.num(Ads.GIFT_COINS), how, &"gift",
-		"받음" if left <= 0 else ("받기" if Ads.none_needed() else ""), can)
-	if Iap.moon_left() > 0 or Iap.moon_due() > 0:
+	if gift:
+		var left := Ads.gifts_left()
+		var can := Ads.ready(Ads.GIFT)
+		var how := "오늘 %d번 가운데 %d번 남음" % [Ads.GIFTS, left]
+		if left <= 0:
+			how = "오늘 %d번을 모두 받았습니다" % Ads.GIFTS
+		elif not can:
+			how = "지금은 볼 수 있는 광고가 없습니다"
+		elif Ads.none_needed():
+			how = "광고 없이 바로 받습니다. 오늘 %d번 남음" % left
+		y = _row(y, &"gift", "무료 선물 · 코인 %s" % MetaArt.num(Ads.GIFT_COINS), how, &"gift",
+			"받음" if left <= 0 else ("받기" if Ads.none_needed() else ""), can)
+	if moon:
 		var due := Iap.moon_due()
 		y = _row(y, &"moon", "월간 보석 · 보석 %s" % MetaArt.num(maxi(due, 1) * Iap.MOON_DAY),
 			"%s · %s" % ["오늘 것은 받았습니다" if due == 0 else ("%d일 치가 쌓여 있습니다" % due if due > 1 else "오늘 것"), "%d일 남음" % Iap.moon_left()],
@@ -218,10 +217,8 @@ func _fill_gems() -> float:
 	b.fs = UiKit.T_BODY
 	y += 80.0 + 12.0
 	y = _para(0.0, y, "휴대폰을 바꿨거나 결제한 것이 들어오지 않았을 때 누릅니다.", w) + 20.0
-	for s in PRINT:
+	for s in Seller.print_lines():
 		y = _para(0.0, y, s, w) + 8.0
-	if Ads.testing():
-		y = _para(0.0, y + 6.0, TO_FILL, w, UiKit.T_CAP, UiKit.INK) + 8.0
 	return y + 10.0
 
 
@@ -348,11 +345,13 @@ func _welcome(id: StringName) -> void:
 func _short(cur: StringName, n: int) -> void:
 	Sfx.play(&"ui_deny", 0.6)
 	var coin := cur == Acct.COIN
+	var earn := coin or not Iap.there()
 	BuySheet.open(ui, {"icon": &"coins" if coin else 2, "title": "%s %s개가 모자랍니다" % [Acct.CUR_NAME[cur], MetaArt.num(n)],
-		"yes": "퀘스트 보기" if coin or _tab == &"gems" else "보석 사기", "no": "닫기",
+		"yes": "퀘스트 보기" if earn else "보석 사기", "no": "닫기",
 		"lines": ["코인은 스테이지를 깰 때마다 나옵니다.", "퀘스트를 하면 더 많이 받습니다."] if coin
+		else ["보석은 퀘스트와 시즌 보상으로 모을 수 있습니다."] if earn
 		else ["보석은 퀘스트와 시즌 보상으로 모을 수 있습니다.", "바로 필요하면 살 수도 있습니다."]}, func(yes: bool) -> void:
-			if yes and coin:
+			if yes and earn:
 				if not ui.open_page(&"quests"):
 					say("퀘스트 화면을 열지 못했습니다")
 			elif yes:

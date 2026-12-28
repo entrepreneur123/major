@@ -11,7 +11,10 @@ class_name Iap
 ## test build shows.
 ##
 ## WHERE THE MONEY GOES: `_maker` (IapPlay, when the phone has the plugin), else in a TEST BUILD a page that says it is a test and
-## costs nothing (Ui.open_test_buy), else nothing is for sale (ready() = false).
+## costs nothing (Ui.open_test_buy), else nothing is for sale (there() = false, and no page speaks of money).
+##
+## BEFORE THE FIRST REAL SALE (store/README.md): this phone believes the store's answer by itself, and a purchase that is given back
+## later takes nothing back. The server has to look every purchase up at Google and to hear of the ones that were given back.
 ##
 ## A PURCHASE IS HANDED OUT EXACTLY ONCE: grant() writes the order's number down with what it gave, in the same write of the file;
 ## an order the store reports again (the app was closed in between, 구매 복원) is not paid twice. The store is told that it is done
@@ -47,10 +50,20 @@ static func row(id: String) -> Dictionary:
 	return {}
 
 
+## Is it the phone's own shop, Google's?
+static func on_phone() -> bool:
+	return _maker != null
+
+
+## Does this build sell anything for money? Not the one for the store without the store's plugin or without all it has to say (Seller).
+static func there() -> bool:
+	return Ads.testing() or (on_phone() and Seller.known())
+
+
 static func ready() -> bool:
 	if _maker != null:
-		return _maker.ready()
-	return Ads.testing() and G.ui != null and G.ui.has_method("open_test_buy")
+		return there() and _maker.ready()
+	return there() and G.ui != null and G.ui.has_method("open_test_buy")
 
 
 ## The price in words. "" = the store has not told it yet: then the article cannot be bought, and no price is made up for it.

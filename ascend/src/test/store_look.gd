@@ -1,7 +1,7 @@
 extends Node
 ## Dev tool: a picture of every page of the shop, the season, the revive question, the result and the two test sheets, in all their states.
 ##   RES=720x1280 run.sh 200 --gfx -- --nosave --fixed --acct=rich --tool=store_look --sl-dir=DIR [--sl-only=art,shop,…] [--inset=60,40]
-## The states are the names in _main; each group (shop, shopask, shopfull, shopoff, season, test, revive) can be asked for alone. Prints PIC <name> for each, SL_DONE at the end.
+## The states are the names in _main; each group (shop, shopask, shopfull, shopoff, shopsold, about, season, test, revive) can be asked for alone. Prints PIC <name> for each, SL_DONE at the end.
 
 var _dir := ""
 var _only: PackedStringArray = []
@@ -151,6 +151,32 @@ func _main() -> void:
 		await _page(&"season", {}, "shopoff_season", 560.0)
 		Iap.use(null)
 		Ads.use(null)
+	if _want("shopsold"):
+		Ads.as_sold = true                 # (the build for the store, without the plugins)
+		var p := await _page(&"shop", {}, "shopsold_offers", 9999.0)
+		p.call(&"_open", &"chars")
+		p.call(&"_short", Acct.GEM, 560)
+		await _wait(0.5)
+		await _pic("shopsold_short_gem")
+		G.ui.screen.over.back()
+		await _page(&"season", {}, "shopsold_season")
+		await _page(&"season", {}, "shopsold_season2", 700.0)
+		Ads.as_sold = false
+	if _want("about"):
+		Ads.use(Silent.new())              # (with ads and a shop in the build there is most to say)
+		Iap.use(Silent.new())
+		G.ui.open_title()
+		G.ui.screen.pressed_button(&"settings")
+		await _wait(0.5)
+		await _pic("about_settings")
+		AppInfo.open(G.ui, G.ui.screen)
+		await _wait(0.4)
+		for i in 4:
+			await _pic("about_%d" % (i + 1))
+			(G.ui.screen.over as AppInfo)._turn(1)
+		G.ui.screen.over.back()
+		Iap.use(null)
+		Ads.use(null)
 	if _want("season"):
 		await _page(&"season", {}, "season_new")
 		Season.gain(Season.LEVEL_XP * 11 + Season.LEVEL_XP / 2)
@@ -188,6 +214,9 @@ class Silent extends RefCounted:
 
 	func look() -> void:
 		pass
+
+	func has_choice() -> bool:
+		return true
 
 
 ## A run at stage 12 that ends: the question, what a broken-off ad leaves of it, what no-ads makes of it, and the result page.

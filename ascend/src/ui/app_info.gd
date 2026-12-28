@@ -1,13 +1,13 @@
 class_name AppInfo
 extends UiScreen
-## 앱 정보: which build this is, what it does with what it knows about the player (nothing leaves the phone), and, on the pages after
-## the first, the terms of what the game is made with, as they ask to be handed on — the two fonts (SIL OFL), the engine (MIT) and
-## what the engine itself is built with (Engine.get_copyright_info / get_license_info). It lies over the home screen (설정).
+## 앱 정보: which build this is, what it does with what it knows about the player (tells), and, on the pages after that, the terms of
+## what the game is made with, as they ask to be handed on — the font (SIL OFL), the engine (MIT) and what the engine itself is built
+## with (Engine.get_copyright_info / get_license_info). It lies over the home screen (설정).
 ##
 ##     앱 정보
-##     ASCEND 0.13.0
+##     ASCEND 0.14.0
 ##     개인정보
-##     이 앱은 개인정보를 수집하거나 …             page 1; from page 2 on: small print
+##     이름, 전화번호, 이메일, 위치는 …            as many pages as that needs (_told); then: small print
 ##                        1 / 61
 ##     ( < ) (       닫기       ) ( > )
 
@@ -15,20 +15,13 @@ const FS := 18
 const PITCH := 24.0
 const PER_LINE := 70               # small letters a line holds
 const BTN := 88.0
-## What it says about itself: a heading, then its lines. (Keep it true: the app asks for no permission but the vibration's, and holds
-## no code that sends anything; Android's own backup is allowed in export_presets.cfg.)
-const TELLS: Array[Array] = [
-	["개인정보", "이 앱은 개인정보를 수집하거나 전송하지 않습니다. 인터넷 권한도 쓰지 않습니다."],
-	["게임 기록", "이 기기에 저장됩니다. 휴대폰의 백업 기능을 켜 두면 사용자의 구글 계정에도 보관될 수 있습니다. 백업이 없으면 앱을 지울 때 기록도 지워집니다."],
-	["오픈소스", "글꼴 Pretendard (SIL OFL 1.1). 게임 엔진 Godot Engine (MIT). 라이선스 전문은 다음 장부터 있습니다."],
-]
 const TELL_PITCH := 38.0
 
 const FONTS := {"res://assets/fonts/OFL.txt": "Pretendard"}
 
 static var _all := PackedStringArray()     # the whole text, a line of the page each (made once)
 
-var _told: Array[PackedStringArray] = []   # TELLS, broken into lines as wide as the page
+var _told: Array[Array] = []       # the first pages: of each its blocks [heading, lines, y]
 
 var _host: UiScreen = null
 var _at: int = 0                   # the page
@@ -61,6 +54,22 @@ static func open(root: Ui, host: UiScreen) -> void:
 
 static func version() -> String:
 	return String(ProjectSettings.get_setting("application/config/version", ""))
+
+
+## What it says about itself: a heading, then its words. KEEP IT TRUE, and the same as store/privacy_ko.md: what is sent stands in Net
+## and Cloud, how long it is kept in server/src (index.ts clean, account.ts), what a phone's own backup takes in export_presets.cfg.
+static func tells() -> Array[Array]:
+	var out: Array[Array] = [
+		["개인정보", "이름, 전화번호, 이메일, 위치는 묻지 않습니다. 인터넷에 처음 연결되면 서버가 무작위 계정 번호를 만들고, 게임 진행과 판 결과를 그 번호로 저장합니다. ID와 닉네임은 직접 만들었을 때만 저장합니다. 비밀번호는 원래 글자를 알 수 없는 값으로 바꾸어 보관합니다."],
+		["어디에 얼마나", "Cloudflare의 서버에 암호화된 연결로 보냅니다. ID가 있는 계정은 삭제할 때까지, ID가 없는 계정은 마지막으로 접속한 날부터 400일 동안 보관합니다. 끝낸 판이 하나도 없으면 30일입니다. 닉네임을 정하면 닉네임, 직업, 기록이 랭킹에서 다른 사람에게 보입니다."],
+		["지우기", "계정 화면의 '계정 삭제'를 누르면 서버와 이 휴대폰의 기록이 함께 지워집니다. 앱을 지운 뒤에는 %s/delete 에서 ID와 비밀번호로 지울 수 있습니다." % Net.BASE.trim_prefix("https://")],
+		["휴대폰의 기록", "게임 진행은 이 휴대폰에도 저장됩니다. 휴대폰의 백업 기능을 켜 두면 사용자의 구글 계정에도 보관될 수 있습니다."],
+	]
+	if Ads.on_phone() or Iap.on_phone():
+		out.append(["광고와 결제", "광고는 직접 골랐을 때만 나옵니다. 광고를 보여 주기 위해 Google AdMob이 광고 ID, 대략적인 위치, 광고 사용 기록을 처리합니다. 결제는 Google Play가 처리하며, 카드 번호는 저희에게 오지 않습니다."])
+	out.append(["개인정보처리방침과 문의", "%s · %s" % [Seller.policy(), Seller.mail()]])
+	out.append(["오픈소스", "글꼴 Pretendard (SIL OFL 1.1). 게임 엔진 Godot Engine (MIT). 라이선스 전문은 다음 장부터 있습니다."])
+	return out
 
 
 ## Everything that has to be said, in lines.
@@ -158,10 +167,17 @@ func layout() -> void:
 	_b_next.rect = Rect2(_col.x + _col.y - 110.0, by, 110.0, BTN)
 	_b_close.rect = Rect2(_col.x + 122.0, by, _col.y - 244.0, BTN)
 	_per = maxi(1, int((_pager_y - 14.0 - _top) / PITCH))
-	_pages = 1 + maxi(1, ceili(float(_all.size()) / float(_per)))
-	_told.clear()
-	for tell in TELLS:
-		_told.append(UiKit.lines_of(String(tell[1]), UiKit.T_BODY, _col.y, false, 5))
+	_told.assign([[]])
+	var y := _top + UiKit.T_NAME + 40.0         # (under the version)
+	for tell in tells():
+		var words := UiKit.lines_of(String(tell[1]), UiKit.T_BODY, _col.y, false, 0)
+		var h := UiKit.T_NAME + 14.0 + TELL_PITCH * words.size()
+		if y + h > _pager_y - 14.0:            # (a block stays whole)
+			_told.append([])
+			y = _top
+		_told[-1].append([tell[0], words, y])
+		y += h + 24.0
+	_pages = _told.size() + maxi(1, ceili(float(_all.size()) / float(_per)))
 	_at = clampi(_at, 0, _pages - 1)
 
 
@@ -198,25 +214,17 @@ func back() -> bool:
 
 func _draw() -> void:
 	wash()
-	UiKit.sign(self, _col.x, ui.my + 18.0, "앱 정보" if _at == 0 else "오픈소스 라이선스", UiKit.T_TITLE, UiKit.INK)
+	var small := _at - _told.size()        # which page of the small print (below 0: one of the first)
+	UiKit.sign(self, _col.x, ui.my + 18.0, "앱 정보" if small < 0 else "오픈소스 라이선스", UiKit.T_TITLE, UiKit.INK)
 	if _at == 0:
-		_draw_tells()
-	for i in mini(_per, _all.size() - (_at - 1) * _per) if _at > 0 else 0:
-		var s := _all[(_at - 1) * _per + i]
+		UiKit.text(self, _col.x, _top, "%s %s" % [ProjectSettings.get_setting("application/config/name", ""), version()], UiKit.T_NAME, UiKit.INK, false)
+	for block: Array in _told[_at] if small < 0 else []:
+		UiKit.text(self, _col.x, block[2], block[0], UiKit.T_NAME, UiKit.INK, false)
+		for i in (block[1] as PackedStringArray).size():
+			UiKit.text(self, _col.x, block[2] + UiKit.T_NAME + 14.0 + TELL_PITCH * float(i), block[1][i], UiKit.T_BODY, UiKit.TEXT2, false)
+	for i in mini(_per, _all.size() - small * _per) if small >= 0 else 0:
+		var s := _all[small * _per + i]
 		if s != "":
 			UiKit.text(self, _col.x, _top + PITCH * float(i), s, FS, UiKit.INK if s.begins_with("— ") else UiKit.TEXT2, false)
 	UiKit.text(self, _col.x + _col.y * 0.5, _pager_y, "%d / %d" % [_at + 1, _pages], UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
 	draw_buttons()
-
-
-func _draw_tells() -> void:
-	var y := _top
-	UiKit.text(self, _col.x, y, "%s %s" % [ProjectSettings.get_setting("application/config/name", ""), version()], UiKit.T_NAME, UiKit.INK, false)
-	y += UiKit.T_NAME + 44.0
-	for i in TELLS.size():
-		UiKit.text(self, _col.x, y, String(TELLS[i][0]), UiKit.T_NAME, UiKit.INK, false)
-		y += UiKit.T_NAME + 16.0
-		for line in _told[i]:
-			UiKit.text(self, _col.x, y, line, UiKit.T_BODY, UiKit.TEXT2, false)
-			y += TELL_PITCH
-		y += 30.0
