@@ -1,7 +1,13 @@
 class_name Perks
 ## RULE CARDS: ordinary augments that say WHEN they help, next to the plain stats of Deck.STAT_CARDS.
-## Weak on purpose (only a prism may change a run by itself): each is worth about one plain stat card of
-## the same tier IF the player plays to it, less if not. (Measured shares: --tool=cards_meter.)
+## Weak on purpose (only a prism may change a run by itself), but never for nothing.
+##
+## THE BAND. The yardstick is the plain card that asks for no thought: 공격력 강화 of the same tier (희귀, over 36 real rounds with
+## four jobs: +7 % damage). An attack card adds 60 .. 140 % of that, its condition as often as it really comes true; a guard card
+## takes 6 .. 15 % off what the blows cost (방어 강화 희귀: 10 %); a life-steal card gives 3 .. 8 % of the maximum health back in a
+## round. A new card is measured before it is dealt (test/cards_meter.gd, tools/cards_audit.py), and `--cm-band=stat` holds
+## all of them to it. Cards for a job that fights differently can be worth more to one job than to another: only one that is
+## worth nothing to a job is kept from it ("needs", "within").
 ##
 ## A card of CARDS has the shape of a STAT_CARDS entry (id, name, group, build, weight, glyph, mods, lines)
 ## plus:
@@ -32,20 +38,20 @@ class_name Perks
 ## The most a rule can add up to, however many copies are taken (about three 영웅 copies).
 const CAPS := {
 	&"fx_opener": 1.60, &"fx_stand": 0.50, &"fx_revenge": 1.40,
-	&"fx_near": 0.80, &"fx_far": 0.85, &"fx_rest": 5.50, &"fx_run": 0.60, &"fx_still": 0.80, &"fx_bunch": 1.30, &"fx_last": 2.00,
+	&"fx_near": 0.80, &"fx_far": 0.85, &"fx_rest": 6.40, &"fx_run": 0.60, &"fx_still": 0.80, &"fx_bunch": 1.30, &"fx_last": 2.00,
 	&"fx_streak": 0.70, &"fx_fifth": 3.60, &"fx_after": 1.40, &"fx_long": 0.16, &"fx_weak": 1.00, &"fx_extra": 1.60, &"fx_windup": 2.80,
 	&"fx_mark": 1.00,
 	&"fx_shell": 0.24, &"fx_cover": 0.45,
 	&"fx_recast": 1.80, &"fx_killrun": 0.60, &"fx_slow": 0.60,
-	&"fx_leech_skill": 0.051, &"fx_leech_low": 0.066,
-	&"fx_crowd": 0.50,
+	&"fx_leech_skill": 0.051, &"fx_leech_low": 0.10,
+	&"fx_crowd": 0.60,
 	&"fx_dodge": 0.50, &"fx_halt": 0.80, &"fx_prompt": 6.00, &"fx_follow": 1.60,
 	&"fx_mercy": 0.90, &"fx_timeout": 3.50, &"fx_hush": 0.80,
 	&"fx_lone": 0.90, &"fx_wall": 1.30,
 	# the playthings (PerksToys)
 	&"fx_slip": 0.80, &"fx_splash": 6.50, &"fx_snow": 5.50, &"fx_coins": 0.50, &"fx_rps": 0.50, &"fx_scare": 4.00,
 	&"fx_plane": 0.60, &"fx_close": 4.00, &"fx_balloon": 0.90,
-	&"fx_spring": 0.70, &"fx_star": 0.60, &"fx_flick": 3.00, &"fx_pebble": 4.20, &"fx_flick_dmg": 16.00, &"fx_giftbox": 1.10, &"fx_ouch": 4.00,
+	&"fx_spring": 0.70, &"fx_star": 0.60, &"fx_flick": 3.00, &"fx_pebble": 4.20, &"fx_flick_dmg": 18.00, &"fx_giftbox": 1.10, &"fx_ouch": 4.00,
 	&"fx_three": 7.90,
 }
 
@@ -59,7 +65,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"leech_skill", "name": "스킬 흡혈", "group": "방", "build": "스킬", "weight": 7.0, "glyph": "술", "needs": "skill",
 		"mods": [[&"fx_leech_skill", 0.009, 0.012, 0.017]], "lines": ["스킬로 준 피해의 {0}%만큼 체력 회복", LEECH_LINE], "perk": &"leech_skill"},
 	{"id": &"leech_low", "name": "위급할 때 흡혈", "group": "방", "build": "생존", "weight": 7.0, "glyph": "위",
-		"mods": [[&"fx_leech_low", 0.01, 0.015, 0.022]], "lines": ["체력이 절반 아래면 준 피해의 {0}%만큼 회복", LEECH_LINE], "perk": &"leech_low"},
+		"mods": [[&"fx_leech_low", 0.016, 0.023, 0.034]], "lines": ["체력이 절반 아래면 준 피해의 {0}%만큼 회복", LEECH_LINE], "perk": &"leech_low"},
 	# --- where the hero stands ---
 	{"id": &"near", "name": "바짝 붙기", "group": "공", "build": "", "weight": 8.0, "glyph": "붙", "within": 150.0,
 		"mods": [[&"fx_near", 0.15, 0.22, 0.32]], "lines": ["바로 앞의 적에게 피해 +{0}%"], "perk": &"near"},
@@ -90,7 +96,7 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_mark", 0.20, 0.30, 0.42]], "lines": ["특성에 맞은 적에게 3초 동안 피해 +{0}%"], "perk": &"mark"},
 	# --- when he hits ---
 	{"id": &"rest", "name": "쉬었다 치기", "group": "공", "build": "평타", "weight": 8.0, "glyph": "숨",
-		"mods": [[&"fx_rest", 1.0, 1.5, 2.2]], "lines": ["1초 쉰 뒤 첫 평타 피해 +{0}%"], "perk": &"rest"},
+		"mods": [[&"fx_rest", 1.2, 1.75, 2.5]], "lines": ["1초 쉰 뒤 첫 평타 피해 +{0}%"], "perk": &"rest"},
 	{"id": &"fifth", "name": "다섯 번째 평타", "group": "공", "build": "평타", "weight": 8.0, "glyph": "오",
 		"mods": [[&"fx_fifth", 0.70, 1.0, 1.5]], "lines": ["평타 5번째마다 피해 +{0}%"], "perk": &"fifth"},
 	{"id": &"streak", "name": "안 맞고 때리기", "group": "공", "build": "평타", "weight": 8.0, "glyph": "연",
@@ -115,7 +121,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"cover", "name": "스킬 방어", "group": "방", "build": "스킬", "weight": 8.0, "glyph": "덮", "needs": "skill",
 		"mods": [[&"fx_cover", 0.10, 0.15, 0.21]], "lines": ["스킬을 쓰면 3초 동안 받는 피해 -{0}%"], "perk": &"cover"},
 	{"id": &"crowd", "name": "둘러싸여 버티기", "group": "방", "build": "생존", "weight": 8.0, "glyph": "둘",
-		"mods": [[&"fx_crowd", 0.13, 0.19, 0.27]], "lines": ["가까운 적이 셋 이상이면 받는 피해 -{0}%"], "perk": &"crowd"},
+		"mods": [[&"fx_crowd", 0.16, 0.23, 0.33]], "lines": ["가까운 적이 셋 이상이면 받는 피해 -{0}%"], "perk": &"crowd"},
 	# --- a moment in which nothing hurts him (Untouchable: what it looks like) ---
 	{"id": &"mercy", "name": "한 대면 됐지", "group": "방", "build": "생존", "weight": 8.0, "glyph": "됐",
 		"mods": [[&"fx_mercy", 0.30, 0.45, 0.70]], "units": ["n"], "lines": ["맞고 나서 무적인 시간이 {0}초 길어진다"], "perk": &"mercy"},
@@ -146,7 +152,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"scare", "name": "허수아비", "group": "방", "build": "스킬", "weight": 12.0, "glyph": "허", "needs": "skill",
 		"mods": [[&"fx_scare", 1.6, 2.0, 2.5]], "units": ["n"], "lines": ["스킬을 쓴 자리에 {0}초 동안 허수아비가 서서 적을 속인다"], "perk": &"scare"},
 	{"id": &"plane", "name": "종이비행기", "group": "공", "build": "특성", "weight": 12.0, "glyph": "종",
-		"mods": [[&"fx_plane", 0.142857, 0.166667, 0.20]], "units": ["every"], "lines": ["{0}초마다 종이비행기가 가장 먼 적에게 피해 650%"], "perk": &"plane"},
+		"mods": [[&"fx_plane", 0.142857, 0.166667, 0.20]], "units": ["every"], "lines": ["{0}초마다 종이비행기가 가장 먼 적에게 피해 750%"], "perk": &"plane"},
 	{"id": &"close", "name": "아슬아슬", "group": "유", "build": "스킬", "weight": 12.0, "glyph": "아", "needs": "skill",
 		"mods": [[&"fx_close", 1.0, 1.5, 2.2]], "units": ["n"], "lines": ["공격을 아슬아슬하게 피하면 스킬 쿨타임 -{0}초"], "perk": &"close"},
 	{"id": &"balloon", "name": "풍선", "group": "방", "build": "생존", "weight": 12.0, "glyph": "풍",
@@ -156,7 +162,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"star", "name": "별 줍기", "group": "공", "build": "", "weight": 12.0, "glyph": "별",
 		"mods": [[&"fx_star", 0.09, 0.13, 0.18]], "lines": ["스테이지마다 별이 하나 떨어진다. 8초 안에 주우면 스테이지 끝까지 피해 +{0}%"], "perk": &"star"},
 	{"id": &"flick", "name": "딱밤", "group": "방", "build": "생존", "weight": 12.0, "glyph": "딱",
-		"mods": [[&"fx_flick", 1.2, 1.5, 2.0], [&"fx_flick_dmg", 3.5, 5.0, 7.0]], "units": ["n", ""],
+		"mods": [[&"fx_flick", 1.2, 1.5, 2.0], [&"fx_flick_dmg", 4.0, 5.5, 8.0]], "units": ["n", ""],
 		"lines": ["8초마다 가장 가까운 적에게 딱밤! {0}초 동안 어질어질, 피해 {1}%"], "perk": &"flick"},
 	{"id": &"pebble", "name": "돌멩이 줍기", "group": "공", "build": "평타", "weight": 12.0, "glyph": "돌",
 		"mods": [[&"fx_pebble", 0.85, 1.2, 1.7]], "lines": ["평타와 함께 돌멩이를 던져 두 번 맞힌다. 피해 {0}%씩. 주우면 바로 또 던진다"], "perk": &"pebble"},

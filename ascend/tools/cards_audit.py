@@ -5,8 +5,10 @@
   tools/run.sh 9000 --headless -- --tool=cards_meter --play --nosave --bot --botui --fixed --fast=64 --stage=5 --job=chain \\
         --cm-list=<dir>/a.txt --cm-out=<dir>/a.csv
   tools/cards_audit.py rank <dir> [ids ...]       -> one line per card, best first
-  tools/cards_audit.py lots <dir> <n> <repeats> <ids ...>   -> lists with n copies of ONE card in a round, against the round without
+  tools/cards_audit.py lots <dir> <n> <repeats> <ids ...>   -> lists with n copies of ONE card in a round (or prism:<id>), against the round without
   tools/cards_audit.py each <dir>                 -> what one of those copies adds to the speed of the fight
+  tools/cards_audit.py jobs <dir>                 -> lists with every card for every job there is
+  tools/cards_audit.py idle <dir>                 -> card and job where the card did next to nothing: is it dealt to him?
 
 A round holds seven ordinary cards or three prisms, drawn at random, so that every card is measured once in every cell
 (job x stage x repeat). What a card adds to the damage is booked by the game itself (Tally): that needs few rounds. What
@@ -27,10 +29,10 @@ JOBS = ["ninja", "archer", "axe", "tamer"]            # one who goes close, one 
 STAGES = [8, 9, 10, 18, 19, 20, 34, 35, 36]
 # Cards that share a gauge of the meter (health given back, shield, cooldown given back, enemies held) never share a round.
 GAUGE = {
-    "heal": "leech leech_skill leech_low leech_big ls feast drain undying",
+    "heal": "leech leech_skill leech_low ls feast drain undying",
     "shield": "shell barrier drain",
-    "back": "chain recast prompt overload charge stars dice",
-    "held": "slow push scare ouch flick slip rps balloon close statues bonk bubble possum",
+    "back": "chain recast prompt close overload charge stars dice",
+    "held": "slow scare ouch flick slip rps balloon statues bonk possum",
 }
 
 
@@ -102,7 +104,7 @@ def lots(where, n, repeats, only):
     for r in range(repeats):
         for job in JOBS:
             for i, stage in enumerate(STAGES):
-                for c in ["none"] + ["stat:%s:1*%d" % (i, n) for i in only]:
+                for c in ["none"] + [i if ":" in i else "stat:%s:1*%d" % (i, n) for i in only]:
                     lines.append("%s %s %d %d" % (c, job, stage, i % 3 + r * 3))
     random.Random(5).shuffle(lines)
     where.mkdir(parents=True, exist_ok=True)
@@ -124,6 +126,38 @@ def each(where):
         lost = 1 - sum(a["lost"] for a, b in got) / max(sum(b["lost"] for a, b in got), .01)
         print("%-16s n=%3d  speed %+5.1f +-%3.1f %% a copy   health lost %+5.1f %% a copy" % (
             c, len(got), 100 * mean / n, 100 * se / n, -100 * lost / n))
+
+
+def jobs(where):
+    every = sorted(p.stem for p in (ROOT / "src/jobs").glob("*.gd") if 'extends Job' in p.read_text(encoding="utf-8")[:400] and p.stem not in ("novice", "job", "job_db", "db"))
+    rng = random.Random(5)
+    stat, prism = ids()
+    lines = []
+    for job in every:
+        for stage, seed in ((9, 0), (20, 1)):
+            lines += ["%s %s %d %d" % ("+".join(h), job, stage, seed) for h in deal(stat, 8, rng) + deal(prism, 4, rng)]
+    rng.shuffle(lines)
+    where.mkdir(parents=True, exist_ok=True)
+    for k, name in enumerate("ab"):
+        (where / (name + ".txt")).write_text("\n".join(lines[k::2]) + "\n", encoding="utf-8")
+    print(len(every), "jobs,", len(lines), "rounds")
+
+
+def idle(where):
+    rows = read(where)
+    share = {}
+    for r in rows:
+        share.setdefault(r["card"], {}).setdefault(r["job"], []).append((r["mine"] / r["dealt"], r["on"] + r["struck"] + r["fired"] + r["sat"]))
+    for card, by in sorted(share.items()):
+        mean = sum(v for l in by.values() for v, _ in l) / sum(len(l) for l in by.values())
+        if mean < .003:                                           # (nothing of it is booked)
+            never = [j for j, l in sorted(by.items()) if sum(n for _, n in l) == 0]
+            if 0 < len(never) < len(by):
+                print("%-20s never seen to act: %s" % (card, " ".join(never)))
+            continue
+        low = ["%s %.1f" % (j, 100 * sum(v for v, _ in l) / len(l)) for j, l in sorted(by.items()) if sum(v for v, _ in l) / len(l) < .2 * mean]
+        if low:
+            print("%-20s mean %4.1f %%: %s" % (card, 100 * mean, ", ".join(low)))
 
 
 def read(where):
@@ -214,13 +248,13 @@ def rank(where, only=()):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3 or sys.argv[1] not in ("lists", "rank", "lots", "each"):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("lists", "rank", "lots", "each", "jobs", "idle"):
         sys.exit(__doc__)
     if sys.argv[1] == "lists":
         lists(Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1, sys.argv[4:])
     elif sys.argv[1] == "lots":
         lots(Path(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5:])
-    elif sys.argv[1] == "each":
-        each(Path(sys.argv[2]))
+    elif sys.argv[1] in ("each", "jobs", "idle"):
+        {"each": each, "jobs": jobs, "idle": idle}[sys.argv[1]](Path(sys.argv[2]))
     else:
         rank(Path(sys.argv[2]), sys.argv[3:])

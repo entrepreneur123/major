@@ -94,7 +94,7 @@ const STONE_SINK := 0.16
 const STONE_FLY := 0.52             # seconds from the floor onto a head
 const STONE_NEXT := 0.09            # ... one after the other
 const STONE_HIGH := 250.0
-const STONE_MULT := 6.0
+const STONE_MULT := 7.0
 const STONE_BLAST := 50.0           # x area
 const STONE_STUN := 0.5
 
@@ -145,7 +145,7 @@ const ROPE_REACH := 250.0           # from the first one (the nearest to him) to
 const ROPE_THROW := 0.24            # seconds it flies round them
 const ROPE_TIME := 3.5
 const ROPE_LEN := 92.0              # px between two of them when it is tight
-const ROPE_SHARE := 0.5
+const ROPE_SHARE := 0.6
 const ROPE_TUG := 0.2               # seconds they are dragged together at the end ...
 const ROPE_BONK := 5.0              # ... and what it costs them
 const ROPE_STUN := 0.6

@@ -49,6 +49,8 @@ func _ready() -> void:
 	if only.is_empty():
 		_new([])
 		_ck("a saved prism:rift deals focus", 1.0 if String(w.director.deck.debug_card("prism:rift", p).get("id", "")) == "prism:focus" else 0.0, 1.0)
+		_id = "text"
+		_texts()
 		_id = "gone"
 		for old: StringName in Perks.RENAMED:
 			var now := String(w.director.deck.debug_card("stat:%s:1" % old, p).get("id", ""))
@@ -260,6 +262,36 @@ func _walk(dir: Vector2, px: float) -> void:
 
 func _at_wall(side: float = -1.0) -> void:
 	p.position = Vector2(Cfg.ARENA.get_center().x, (Cfg.ARENA.end.y - 60.0) if side < 0.0 else Cfg.ARENA.position.y + 60.0)
+
+
+## Does a card say what the code does? Every number of the rules that has a constant has to stand in the card's words.
+func _texts() -> void:
+	var says := {
+		&"overload": [-Prisms.OVERLOAD_CD, Prisms.OVERLOAD_DMG], &"swordwave": [Prisms.WAVE_MULT, Prisms.WAVE_SIDE_MULT, Prisms.WAVE_EVERY],
+		&"thunder": [Prisms.BOLT_MULT, Prisms.FORK_MULT, Prisms.FORK_COUNT], &"finisher": [Prisms.FIN_MULT], &"focus": [Prisms.FOCUS_VULN, Prisms.FOCUS_CRIT],
+		&"flash": [Prisms.FLASH_MULT], &"execute": [Prisms.EXEC_AT, Prisms.EXEC_BIG_AT, Prisms.EXEC_BIG_VULN], &"orbit": [Prisms.ORBIT_MULT, Prisms.ORBIT_BLADES],
+		&"laststand": [Prisms.STAND_MAX / 100.0], &"burst": [Prisms.BURST_SHARE, Prisms.BURST_CRIT], &"frenzy": [Prisms.FRENZY_PER, Prisms.FRENZY_MAX],
+		&"charge": [Prisms.CHARGE_REFUND], &"encore": [PrismsMore.ENCORE_SHARE], &"bounce": [PrismsMore.BOUNCE_SHARE, PrismsMore.BOUNCE_HOPS],
+		&"bird": [PrismsMore.BIRD_MULT], &"roots": [PrismsMore.ROOTS_PER, PrismsMore.ROOTS_PER * PrismsMore.ROOTS_MAX], &"bowling": [PrismsMore.BOWL_MULT],
+		&"hammer": [PrismsMore.HAMMER_MULT, int(PrismsMore.HAMMER_EVERY)], &"headstart": [PrismsMore.HEAD_DMG, int(PrismsMore.HEAD_TIME)],
+		&"fists": [PrismsMore.FISTS_MULT], &"runup": [1.0 + PrismsMore.RUN_BONUS], &"stars": [PrismsMore.STARS_DMG, PrismsMore.STARS_CRIT, PrismsMore.STARS_NEED],
+		&"bomb": [PrismsPlay.BOMB_MULT, PrismsPlay.BOMB_MULT * PrismsPlay.BOMB_GROW], &"boomerang": [PrismsPlay.BOOM_MULT, PrismsPlay.BOOM_GROW],
+		&"dice": [PrismsPlay.DICE_SHARE, PrismsPlay.DICE_EVERY], &"piggy": [PrismsPlay.PIGGY_SAVE], &"loop": [PrismsToys.LOOP_MULT, PrismsToys.LOOP_PRICK],
+		&"copycat": [PrismsToys.COPY_SHARE], &"giant": [PrismsToys.GIANT_HARD - 1.0, PrismsToys.GIANT_LAND, PrismsToys.GIANT_MULT],
+		&"ducks": [PrismsToys.DUCK_MULT, PrismsToys.DUCK_KILLS], &"stones": [PrismsToys.STONE_MULT], &"rope": [PrismsToys.ROPE_SHARE, PrismsToys.ROPE_BONK],
+		&"barrier": [int(PrismsSafe.BUBBLE_WAIT), int(PrismsSafe.BUBBLE_SAFE), PrismsSafe.BUBBLE_MULT],
+		&"ram": [int(PrismsSafe.RAM_EVERY), int(PrismsSafe.RAM_TIME), PrismsSafe.RAM_RUN, PrismsSafe.RAM_MULT],
+		&"possum": [int(PrismsSafe.POSSUM_EVERY), PrismsSafe.POSSUM_MULT], &"undying": [Prisms.UNDYING_HP, Prisms.UNDYING_MULT],
+		&"retaliate": [-Prisms.RETAL_TAKEN, Prisms.RETAL_MULT], &"feast": [PrismsMore.MEAT_HEAL], &"drain": [PrismsMore.DRAIN_SHARE],
+		&"guards": [PrismsMore.GUARDS], &"statues": [PrismsPlay.STATUES_DMG], &"bonk": [PrismsPlay.BONK_MULT],
+	}
+	for d in Prisms.LIST:
+		var words := String(d.text) + "\n" + String(d.detail)
+		for v: Variant in says.get(d.id, []):
+			# a share is written in percent (or as "2.5배"), seconds as "1.5초", a count as it is
+			var n := String.num(float(v), 1)
+			var found := words.contains(str(v)) if v is int else (words.contains("%d%%" % roundi(float(v) * 100.0)) or words.contains(n + "배") or words.contains(n + "초"))
+			_ck("%s says %s" % [d.id, v], 1.0 if found else 0.0, 1.0)
 
 
 # --- the sixteen ---------------------------------------------------------------------------------------------------
@@ -1147,8 +1179,8 @@ func _t_bomb() -> void:
 	_go(2.6)
 	_ck("2.7 s later: not yet, and still one", _n("tag", &"prism_bomb") + _count(&"bomb"), 1)
 	_go(0.6)
-	_ck("3 s: the blast in ATK", _sum("tag", &"prism_bomb", a) / p.atk(), 8.0)
-	_ck("and on the one beside him", _sum("tag", &"prism_bomb", b) / p.atk(), 8.0)
+	_ck("3 s: the blast in ATK", _sum("tag", &"prism_bomb", a) / p.atk(), 9.0)
+	_ck("and on the one beside him", _sum("tag", &"prism_bomb", b) / p.atk(), 9.0)
 	_ck("240 away: none", _n("tag", &"prism_bomb", c), 0)
 	_go(2.4)
 	_blow([a])
@@ -1185,7 +1217,7 @@ func _t_bomb() -> void:
 	_go(0.4)
 	_ck("its bearer falls: it goes on", _count(&"bomb"), 1)
 	_go(2.6)
-	_ck("one hand on: the blast in ATK", _sum("tag", &"prism_bomb", b) / p.atk(), 12.0)
+	_ck("one hand on: the blast in ATK", _sum("tag", &"prism_bomb", b) / p.atk(), 13.5)
 	_with()
 	var row: Array[Enemy] = []
 	for i in 7:
@@ -1197,7 +1229,7 @@ func _t_bomb() -> void:
 		_blow([row[i]], 1.0, &"skill")
 		_go(0.3)
 	_go(3.2)
-	_ck("six hands on: never more than four count", _sum("tag", &"prism_bomb", row[6]) / p.atk(), 24.0)
+	_ck("six hands on: never more than four count", _sum("tag", &"prism_bomb", row[6]) / p.atk(), 27.0)
 	_with()
 	a = _foe(Vector2(0, -120), 50.0)
 	b = _foe(Vector2(0, 60))
@@ -1221,7 +1253,7 @@ func _t_bomb() -> void:
 	_ck("its bearer vanished: it waits, and does not go over", _count(&"bomb") + _n("tag", &"prism_bomb"), 1)
 	a.targetable = true
 	_go(0.1)
-	_ck("he is back: the blast in ATK", _sum("tag", &"prism_bomb", a) / p.atk(), 8.0)
+	_ck("he is back: the blast in ATK", _sum("tag", &"prism_bomb", a) / p.atk(), 9.0)
 	_ck("   once", _n("tag", &"prism_bomb", b), 1)
 	_new([])
 	a = _foe(Vector2(0, -120))

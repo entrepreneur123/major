@@ -4,6 +4,7 @@ extends Node
 ## cards to be measured, and writes one line per card and round. Same seed = same hero, same formation, same dice.
 ##   run.sh 3000 --headless -- --tool=cards_meter --play --nosave --bot --botui --fixed --fast=64 --stage=5 --job=chain
 ##        --cm-list=/path/list.txt --cm-out=/path/out.csv
+##   run.sh 400 ... --cm-band=stat   or   --cm-band=prism      = THE CHECK: a short list of its own (see BAND), prints CHECK_SUM
 ## A line of the list:  <cards> <job> <stage> <seed>   e.g.  stat:near:1+stat:slow:1+prism:twin ninja 9 3
 ##   `none` = without a card. Several cards are measured in ONE round: the damage of each is booked by itself (Tally), and
 ##   so is what each takes off a blow. For what cannot be booked (speed, time won) the lists mix the cards at random, and
@@ -22,6 +23,20 @@ extends Node
 ##   casts = skills used     back = seconds of cooldown given back     wait = ... the casts cost
 ##   foe = enemy-seconds on the field     held = ... of them stunned, staring or fooled     slow = ... slowed
 ##   safe = seconds nothing could hurt him (the beat after a blow aside)     move = seconds he was running
+
+## THE BAND (--cm-band). The yardstick is 공격력 강화 of the same tier. Over the 36 rounds a card of the long lists an ordinary attack
+## card has to add 60 .. 140 % of what the yardstick adds, a prism at least 150 %. The check plays 12 rounds a card (the same ones
+## every time), so luck still moves a card by a sixth or so: its limits are that much wider.
+const BAND_STAT := [0.45, 1.70]
+const BAND_PRISM := [1.25, 4.5]
+const BAND_SAVE := [0.03, 0.24]                         # share of the blows' damage an ordinary guard card takes off
+const BAND_WALL := 0.30                                 # ... and a guarding prism at least
+const BAND_JOBS: Array[StringName] = [&"ninja", &"archer", &"axe", &"tamer"]
+const BAND_STAGES: Array[int] = [9, 19, 35]
+## Nobody books what these are worth (speed, reach, time, health, somebody who must draw a ring): the table of tools/cards_audit.py says.
+const NOT_BOOKED: Array[StringName] = [&"aspd", &"still", &"wave", &"charge", &"frenzy", &"loop"]
+const GUARDS: Array[StringName] = [&"cover", &"crowd", &"stand", &"rps", &"balloon"]
+const WALLS: Array[StringName] = [&"barrier", &"guards", &"umbrella", &"tab"]
 
 const LIFE: Array[float] = [1.0, 0.75, 0.55]            # the health he comes in with, by seed (nobody is healed between rounds)
 const SKILL: Array[float] = [0.7, 0.35, 0.5]            # how good the player is, by seed
@@ -45,6 +60,8 @@ var _hp := 0.0
 var _sh := 0.0
 var _done := 0
 var _next := false
+var _band := ""
+var _part := {}                         # card -> [sum of its shares of the damage, rounds, health it took off blows, health they still took]
 
 
 class Tick extends Node2D:
@@ -73,12 +90,16 @@ class Spy extends Cooldown:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = 100
-	var f := FileAccess.open(String(G.args.get("cm-list", "")), FileAccess.READ)
-	if f == null:
+	_band = String(G.args.get("cm-band", ""))
+	if _band != "":
+		_list = _band_list()
+	var f := FileAccess.open(String(G.args.get("cm-list", "")), FileAccess.READ) if _band == "" else null
+	if f != null:
+		_list = f.get_as_text().split("\n", false)
+	elif _band == "":
 		push_error("cards_meter: no list")
 		get_tree().quit(1)
 		return
-	_list = f.get_as_text().split("\n", false)
 	var path := String(G.args.get("cm-out", ""))
 	if path != "":
 		_out = FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
@@ -94,11 +115,75 @@ func _process(_dt: float) -> void:
 		_deal()
 
 
+## Every card once in every cell (job x stage), eight ordinary ones or four prisms in a round; 공격력 강화 is in it as well.
+func _band_list() -> PackedStringArray:
+	var ids: Array[String] = []
+	if _band == "prism":
+		for d in Prisms.LIST:
+			ids.append("prism:%s" % d.id)
+	else:
+		for d in Deck.cards():
+			ids.append("stat:%s:1" % d.id)
+	var size := 4 if _band == "prism" else 8
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var out := PackedStringArray()
+	for job in BAND_JOBS:
+		for k in BAND_STAGES.size():
+			var heap := ids.duplicate()
+			for i in range(heap.size() - 1, 0, -1):
+				var j := r.randi() % (i + 1)
+				var was: String = heap[i]
+				heap[i] = heap[j]
+				heap[j] = was
+			for i in range(0, heap.size(), size):
+				var some := PackedStringArray(heap.slice(i, i + size))
+				if i == 0 and _band == "prism":
+					some.append("stat:atk:1")
+				out.append("%s %s %d %d" % ["+".join(some), job, BAND_STAGES[k], k])
+	return out
+
+
+func _judge() -> void:
+	var worth := func(card: String) -> float:
+		var a := float(_part[card][0]) / float(_part[card][1])
+		return a / maxf(1.0 - a, 0.01)
+	var yard: float = worth.call("stat:atk:1")
+	var good := 0
+	var bad := 0
+	var left := 0
+	for card: String in _part:
+		var id := StringName(card.get_slice(":", 1))
+		var from := 0.0
+		var to := 0.0
+		var v := 0.0
+		if id in GUARDS or id in WALLS:
+			v = float(_part[card][2]) / maxf(float(_part[card][2]) + float(_part[card][3]), 0.001)
+			from = BAND_WALL if id in WALLS else BAND_SAVE[0]
+			to = 1.0 if id in WALLS else BAND_SAVE[1]
+		elif id in NOT_BOOKED or String(G.dir.deck.debug_card(card, _p).group) != "공":
+			left += 1
+			continue
+		else:
+			v = worth.call(card) / yard
+			var band: Array = BAND_PRISM if card.begins_with("prism:") else BAND_STAT
+			from = band[0]
+			to = band[1]
+		if v >= from and v <= to:
+			good += 1
+		else:
+			bad += 1
+			print("CHECK FAIL %s: %.2f, allowed %.2f .. %.2f" % [card, v, from, to])
+	print("CHECK_SUM band=%s yardstick=+%.1f%% judged=%d by_table=%d ok=%d fail=%d" % [_band, yard * 100.0, good + bad, left, good, bad])
+
+
 func _deal() -> void:
 	if _done >= _list.size():
 		if _out != null:
 			_out.close()
 		print("CARDS_METER %d rounds" % _done)
+		if _band != "":
+			_judge()
 		get_tree().quit()
 		return
 	_line = _list[_done].split(" ", false)
@@ -288,6 +373,13 @@ func _finish(dead: bool) -> void:
 		for k: String in ["on", "saved", "sat"]:
 			line += ",%s=%.3f" % [k, g.call(k + ":" + card)]
 		line += "," + row
+		if _band != "" and card != "none":
+			var sum: Array = _part.get_or_add(card, [0.0, 0, 0.0, 0.0])
+			sum[0] += float(now.get(StringName(card.get_slice(":", 0) + ":" + id), 0.0)) / maxf(all, 1.0)
+			sum[1] += 1
+			sum[2] += float(g.call("saved:" + card))
+			sum[3] += float(g.call("lost"))
+			continue
 		if _out != null:
 			_out.store_line(line)
 		else:

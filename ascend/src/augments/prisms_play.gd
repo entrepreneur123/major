@@ -9,7 +9,7 @@ const HOLD := Prisms.HOLD
 # 폭탄 돌리기
 const BOMB_REST := 3.0              # seconds from one blast to the next bomb
 const BOMB_FUSE := 3.0
-const BOMB_MULT := 8.0
+const BOMB_MULT := 9.0
 const BOMB_R := 110.0               # × area
 const BOMB_GROW := 0.5              # every hand it goes through adds this share of the first blast ...
 const BOMB_HANDS := 4               # ... this many times
