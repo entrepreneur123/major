@@ -8,6 +8,7 @@ extends Node
 ##   touch   what hurts by touch hurts once every THORN_GAP seconds at most, holds nobody, and never more than THORNS_MOST are about
 ##   law     Escape knows all of it: a wall takes ways out, a body that burns takes ways out, a ring with something coming down in it is refused
 ##   save    what stands there is there again, as far gone as it was
+##   big     every one of them as a 두목 (1.5 times as big) and as a 강철 elite: it goes through its whole routine, and what burns of it grows with it
 ##   and each kind by its name: that it does what its text in the 도감 says, with the numbers that stand there
 
 const DT := 1.0 / 60.0
@@ -40,7 +41,8 @@ func _main() -> void:
 	_p.job.combo_len = 0
 	var only := String(G.args.get("sc", ""))
 	for row: Array in [["wall", _wall], ["web", _web], ["wet", _wet], ["touch", _touch], ["law", _law], ["save", _save], ["drum", _drum],
-			["mop", _mop], ["copycat", _copycat], ["tape", _tape], ["porcupine", _porcupine], ["beaver", _beaver], ["spider", _spider], ["fox", _fox]]:
+			["mop", _mop], ["copycat", _copycat], ["tape", _tape], ["porcupine", _porcupine], ["beaver", _beaver], ["spider", _spider], ["fox", _fox],
+			["big", _big]]:
 		if only != "" and not String(row[0]) in only.split(","):
 			continue
 		await _clean()
@@ -465,3 +467,29 @@ func _fox() -> void:
 				_p.position = spot
 				await _go(2.5)
 				_yes("fox", "dead before, its parcel does not go off", tele.cancelled and not tele.fired and _p.hp >= hp)
+
+
+## What each of them does, by its states: all of them have to come round.
+const ROUTINE := {&"drum": [&"hot", &"cool"], &"mop": [&"mop", &"wring", &"shove"], &"copycat": [&"copy", &"burnt"], &"tape": [&"lay", &"swing"],
+	&"porcupine": [&"back", &"flat"], &"beaver": [&"throw", &"proud", &"down"], &"spider": [&"shoot", &"snap"], &"fox": [&"trick", &"gloat"]}
+
+func _big() -> void:
+	for kind: StringName in ROUTINE:
+		var small := 0.0
+		for how: String in ["plain", "champ", "elite"]:
+			await _clean()
+			_stick(Vector2.ZERO)
+			var with: Dictionary = {"champ": {"champ": true, "size": 1.5}, "elite": {"elite": &"steel"}}.get(how, {})
+			var e := _w.spawn_enemy(kind, Vector2(0.0, -60.0), with.merged({"hp": 1.0e6, "instant": true}))
+			var seen := {}
+			var burns := [0.0]
+			var t := await _until(func() -> bool: return (ROUTINE[kind] as Array).all(func(s: StringName) -> bool: return seen.has(s)), 26.0, func() -> void:
+				seen[e.state] = true
+				burns[0] = maxf(burns[0], e.thorn_r)
+				if fposmod(G.t, 7.0) < 0.02:                  # (some of it needs him near, some of it not)
+					_at(0.0, 160.0 if fposmod(G.t, 14.0) < 7.0 else e.position.y + 60.0))
+			if how == "plain":
+				small = burns[0]
+			_yes("big", "%s, %s: %s all come round (%.1f s; %s)" % [kind, how, ROUTINE[kind], t, seen.keys()], t < 26.0)
+			if small > 0.0 and how != "plain":
+				_yes("big", "%s, %s: what burns is %.0f px wide, not %.0f" % [kind, how, burns[0], small], absf(burns[0] / small - e.draw_scale) < 0.02)

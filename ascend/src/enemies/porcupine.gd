@@ -92,7 +92,8 @@ func think(dt: float) -> void:
 					_lock = st
 					Sfx.play(&"bomber_beep", 0.4, 0.8)
 			elif st >= _lock + LOCK:
-				if world.fair_strip(position, _dir, PACE * BACK, (QUILL_R + Cfg.PLAYER_RADIUS) * 2.0 * draw_scale, 0.2, self):
+				thorn_v = _dir * PACE                  # (as if it ran already: can he walk out of its way? _heat() takes it back)
+				if world.fair_at(world.player.position):
 					_go()
 				elif st >= _lock + LOCK + WAIT_MAX:
 					_next()
