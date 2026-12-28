@@ -124,6 +124,8 @@ func _fights(cards: Array, stage: int, main: StringName) -> Dictionary:
 			p.hp = p.max_hp
 			bot.set(&"_last_hp", p.max_hp)
 			return true, &"jm")
+		bot.rewind()                                   # (fresh() set the world clock back: else his thumb stays off the skill until the old time)
+		bot.set(&"_esc_t", -9.0)
 		bot.set(&"_hooked", false)
 		bot.set(&"_last_hp", p.max_hp)
 		bot.set(&"_last_max", p.max_hp)

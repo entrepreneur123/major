@@ -220,7 +220,7 @@ func _quick() -> void:
 		fresh(["quick"] if on else [])
 		hold_hero = true
 		post(NEAR)
-		check("quick", "%s: blows until the pan is hot" % _word(on), 4.0 if on else 6.0, float(await _bodies_to_hot(12)))
+		check("quick", "%s: blows until the pan is hot" % _word(on), float(K.TR_QUICK if on else K.HEAT_NEED), float(await _bodies_to_hot(12)))
 
 
 func _long() -> void:
@@ -233,7 +233,7 @@ func _long() -> void:
 			var t0 := float(hits[-1].t)
 			while p.job.hot():
 				await run(0.016)
-			check("long", "%s%s: hot (s)" % [_word(on), ", awakened" if awake else ""], (5.0 if awake else 4.0) + (2.0 if on else 0.0), G.t - t0, 0.02)
+			check("long", "%s%s: hot (s)" % [_word(on), ", awakened" if awake else ""], (K.HOT_TIME_AWAKE if awake else K.HOT_TIME) + (K.TR_LONG if on else 0.0), G.t - t0, 0.02)
 
 
 func _spread() -> void:
@@ -275,7 +275,7 @@ func _air() -> void:
 		e.z = 40.0
 		e.vz = 300.0
 		p.job._fore_hit(p)
-		check("air", "%s: in the air" % _word(on), 0.95 * (1.2 if on else 1.0), dealt(&"cook_1"))
+		check("air", "%s: in the air" % _word(on), K.MULT[0] * (1.0 + K.TR_AIR if on else 1.0), dealt(&"cook_1"))
 		await run(1.0)
 		p.start_action(p.job.basic(p, 1))
 		var top := 0.0
@@ -293,7 +293,7 @@ func _air() -> void:
 		for h in hits:
 			if h.tag == &"cook_3":
 				best = maxf(best, float(h.x))
-		check("air", "%s: in a real combo the bonk catches it up there" % _word(on), 1.4 * (1.2 if on else 1.0), best)
+		check("air", "%s: in a real combo the bonk catches it up there" % _word(on), K.MULT[2] * (1.0 + K.TR_AIR if on else 1.0), best)
 		# whoever comes down with the pan was in the air, whichever of the two came first in that step
 		for awake: bool in [false, true]:
 			fresh(["air"] if on else [], awake)
@@ -301,7 +301,7 @@ func _air() -> void:
 			await cast()
 			while p.acting():
 				await run(0.016)
-			var k := 1.2 if on else 1.0
+			var k := 1.0 + K.TR_AIR if on else 1.0
 			if awake:
 				check("air", "%s: caught once more" % _word(on), 2.0 * k, dealt(&"cook_toss_mid"))
 			check("air", "%s: %s comes down with the pan" % [_word(on), "awakened, it" if awake else "it"], (2.6 if awake else 1.8) * k, dealt(&"cook_toss_down"))
@@ -314,7 +314,7 @@ func _bonk() -> void:
 		var e := post(NEAR)
 		e.stun_t = 0.0
 		await swing(2)
-		check("bonk", "%s: stun (s)" % _word(on), 0.8 if on else 0.4, float(hits[0].stunned) if not hits.is_empty() else -1.0)
+		check("bonk", "%s: stun (s)" % _word(on), K.BONK_STUN + (K.TR_BONK if on else 0.0), float(hits[0].stunned) if not hits.is_empty() else -1.0)
 
 
 func _guard() -> void:
@@ -369,7 +369,7 @@ func _reach() -> void:
 			p.job._set_heat(160.0 if hot else 0.0)
 			for i in 3:
 				p.job._heat = 0
-				await _far_edge(i, "reach", "%s, %s: basic %d (px)" % [_word(on), "hot" if hot else "cold", i + 1], [98.0, 94.0, 92.0][i] * (1.15 if on and hot else 1.0))
+				await _far_edge(i, "reach", "%s, %s: basic %d (px)" % [_word(on), "hot" if hot else "cold", i + 1], K.REACH[i] * (1.0 + K.TR_REACH if on and hot else 1.0))
 				if not hot:
 					p.job._set_heat(0.0)
 
@@ -405,7 +405,7 @@ func _leg_heat() -> void:
 		if not on:
 			check("leg_heat", "without it nothing burns", 0.0, dealt(&"cook_burn", true))
 			continue
-		check("leg_heat", "blows until it is hot", 10.0, float(n[0]))
+		check("leg_heat", "blows until it is hot", float(K.LEG_HEAT_NEED), float(n[0]))
 		var t1 := G.t
 		var plain: Array[float] = []
 		while h0.hot():
