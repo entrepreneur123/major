@@ -71,6 +71,7 @@ const DATA := {
 	&"tape": {"name": "출입금지", "hint": "주인공 둘레에 테이프를 쳐서 가둔다", "script": "res://src/enemies/tape.gd", "hp": 54.0, "dmg": 8.0, "speed": 105.0, "min_stage": 26, "weight": 1.0, "cap": 1, "role": &"special", "made": &"rag", "top": -392.0},
 	&"porcupine": {"name": "빠꾸도치", "hint": "가시를 세우고 엉덩이부터 달려든다", "script": "res://src/enemies/porcupine.gd", "hp": 46.0, "dmg": 8.0, "speed": 100.0, "min_stage": 25, "weight": 1.2, "cap": 2, "role": &"front", "made": &"soft"},
 	&"beaver": {"name": "뚝딱비버", "hint": "통나무를 던져 가는 길에 둑을 쌓는다", "script": "res://src/enemies/beaver.gd", "hp": 56.0, "dmg": 9.0, "speed": 90.0, "min_stage": 25, "weight": 1.0, "cap": 2, "role": &"special", "made": &"soft", "top": -400.0},
+	&"spider": {"name": "으악거미", "hint": "바닥에 털실을 깔고 걸리면 달려온다", "script": "res://src/enemies/spider.gd", "hp": 44.0, "dmg": 7.0, "speed": 115.0, "min_stage": 25, "weight": 1.0, "cap": 2, "role": &"special", "made": &"rag"},
 	# bosses (hp = base × hp_scale; base 320 before stage 13, 385 from 13 — applied by the Director).
 	# Their scripts do not exist yet: until they do, a boss stage is a designed elite formation.
 	&"boss_ogre":   {"name": "두억시니", "sub": "철퇴 괴수", "script": "res://src/enemies/boss_ogre.gd", "hp": 320.0, "dmg": 12.0, "speed": 85.0, "boss": true, "min_stage": 3, "weight": 0.0, "cap": 1},
