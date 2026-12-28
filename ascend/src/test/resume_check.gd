@@ -339,10 +339,17 @@ func _moment(id: String) -> bool:
 		"between": return _in_skill() and _p.act_frac() > 0.05 and FightSave._unstruck(_p) == &""
 		"aloft": return (_p.vars.get(&"aloft", []) as Array).any(func(a: Array) -> bool: return float(a[1]) > G.t + 0.05)
 		"still": return not _p.acting() and _w.telegraphs.is_empty() and _w._slow.is_empty() and _w._timers.is_empty() and _w.rings.is_empty() \
-			and _w.projectiles.all(func(x: Projectile) -> bool: return x.dead) and _w.enemies.all(func(e: Enemy) -> bool: return e.dead or not (e.airborne() or e.token or e.lane_on or e.mid_attack() or e.stun_t > 0.0))
+			and _w.projectiles.all(func(x: Projectile) -> bool: return x.dead) and _w.enemies.all(func(e: Enemy) -> bool: return e.dead or not (e.airborne() or e.token or e.lane_on or e.mid_attack() or e.stun_t > 0.0)) \
+			and _nails_aloft() == 0
 		"calm": return not _in_skill() and _p.owed(&"skill") + _p.owed(&"sub") == 0.0
 		"warned": return _w.telegraphs.size() >= 2 and _w.alive_count() >= 3
 	return true
+
+
+## (목수) His launchers shoot by themselves, whatever he does: a nail that is flying when the run is left is lost, as is all that flies.
+func _nails_aloft() -> int:
+	var nails: Variant = _p.job.get(&"_nails")
+	return (nails as Node2D).call(&"count") if is_instance_valid(nails) else 0
 
 
 func _rc_jobs() -> void:
@@ -403,7 +410,7 @@ func _rc_foes() -> void:
 ## Nobody starts anything new until everything that was on its way is over.
 func _settle() -> bool:
 	_quiet()
-	for i in 240:
+	for i in 900:                                 # (목수: two launchers side by side stop only when their time is over)
 		if _moment("still"):
 			return true
 		_go()
