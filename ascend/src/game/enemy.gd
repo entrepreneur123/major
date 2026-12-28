@@ -639,6 +639,32 @@ func back_after(d: Dictionary) -> void:
 	token_spent = token
 
 
+## The same for a WIND-UP that is on the floor already: a run left in the middle of it goes on with it, and does not start over. The kind
+## names the states in keep() and lays the warning of its `state` down again in warn_again(); its clocks are put on here.
+func keep_wind(d: Dictionary, states: Array[StringName]) -> void:
+	if state in states and token and not token_spent:
+		d["wind"] = [state, st, token_ranged, token_charge, telegraphs.map(func(t: Telegraph) -> float: return t.t)]
+
+
+func wind_back(d: Dictionary) -> void:
+	if not (d.get("wind") is Array):
+		return
+	var a: Array = d["wind"]
+	set_state(StringName(String(a[0])))
+	token = true
+	token_ranged = bool(a[2])
+	token_charge = bool(a[3])
+	token_at = G.t
+	warn_again()
+	st = float(a[1])
+	for i in mini(telegraphs.size(), (a[4] as Array).size()):
+		telegraphs[i].t = minf(float(a[4][i]), telegraphs[i].dur - 0.05)
+
+
+func warn_again() -> void:
+	pass
+
+
 ## It has begun an attack that has not come down yet: it holds the turn and its warning has not fired, or its body is on the way.
 ## A run left now and taken up again has it stand there and ask first (FightSave).
 func mid_attack() -> bool:

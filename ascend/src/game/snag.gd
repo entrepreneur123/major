@@ -40,6 +40,7 @@ var from: float = 0.0
 var until: float = 0.0
 var leant: float = 0.0           # seconds of pushing (or of walking in it) so far
 var way: Vector2 = Vector2.ZERO  # which way it was pushed last: it falls that way
+var grow: float = 0.0            # the end of the arc that is still being laid: 1 the far one, -1 the one at a0, 0 it is finished
 var seed_id: int = 0
 var gone_at: float = -1.0        # it is falling since then
 var dead: bool = false           # (World._tick_extras frees it)
@@ -140,6 +141,11 @@ func near(p: Vector2) -> Vector2:
 	if turn > sweep:                             # past its ends: the nearer one
 		turn = sweep if turn - sweep < TAU - turn else 0.0
 	return c + Mx.dir(a0 + turn) * r
+
+
+## The end of an arc that is still being laid.
+func tip() -> Vector2:
+	return c + Mx.dir(a0 + (sweep if grow > 0.0 else 0.0)) * r
 
 
 func covers(p: Vector2, more: float = 0.0) -> bool:

@@ -903,6 +903,21 @@ func _tick_thorns() -> void:
 			return
 
 
+## No more than this many bodies that hurt by touch are about at once (each asks before it gets hot): two cut his room, three fill it.
+const THORNS_MOST := 2
+
+func room_for_thorn() -> bool:
+	var n := 0
+	for e in enemies:
+		n += 1 if e.thorn_r > 0.0 and not e.dead else 0
+	return n < THORNS_MOST
+
+
+## Where he will be in `sec` seconds if he walks on as he walks now: whoever heads him off from the first step goes there.
+func hero_soon(sec: float) -> Vector2:
+	return Mx.clamp_to_rect(player.position + (Vector2.ZERO if fooled else player.vel * sec), Cfg.ARENA, Cfg.ARENA_PAD)
+
+
 ## A CLOSE SHAVE: he stood in a red area up to GRAZE_TIME before it went off and is out of it now, or a shot has
 ## passed him by less than GRAZE_PX. Not a skill and no bonus in itself: the walk that saved him gets its own beat
 ## (Feel.graze) and an event, &"graze", that augments may listen to. `along` = the way the thing went.
@@ -1508,6 +1523,9 @@ func draw_ground(ci: CanvasItem) -> void:
 		Telegraph.paint_pool(ci, pool.pos, pool.r, pool.seed, G.t - float(pool.from), float(pool.until) - G.t)
 	for t in telegraphs:
 		t.paint(ci)
+	for e in enemies:
+		if e.thorn_r > 0.0 and not e.dead:
+			Telegraph.paint_touch(ci, e.thorn_spot(), e.thorn_r, e.seed_id)
 	fx.draw_lanes(ci)
 	for ring in rings:
 		_draw_ring(ci, ring)

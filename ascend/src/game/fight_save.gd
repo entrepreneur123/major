@@ -307,11 +307,11 @@ static func unpack(dir: Director, f: Dictionary) -> bool:
 		for q: Dictionary in f.pools:
 			var pool := w.hazard_pool(Vector2(float(q.x), Cfg.place_y(float(q.y))), 0.0, 0.0, 0.0)
 			give(q, pool, ["r", "amount", "seed"], ["from", "until"])
+	Snag.unpack(w, f.get("snags"))          # (before the foes: whoever has put one up looks for it)
 	_back.clear()
 	for d: Dictionary in f.foes:
 		_back.append(_unpack_foe(dir, d))
 	w._pool_next = G.t + float(f.get("bite", 0.0))
-	Snag.unpack(w, f.get("snags"))
 	w._thorn_next = G.t + float(f.get("touch", 0.0))
 	# what opens with a round (a prism's shield, a build's stacks) opens here too, also what comes a tick later; the shield, the
 	# cooldowns and the rest of what he really had are laid over it

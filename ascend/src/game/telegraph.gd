@@ -325,6 +325,14 @@ static func paint_pool(ci: CanvasItem, c: Vector2, r: float, n: int, age: float,
 	Brush.stamp(ci, A_POOL, 1, (h + int(G.rt * 5.0)) % 3 if age < 0.5 else h, c, ax, ay, Pal.DANGER, Brush.FLAT)
 
 
+## The floor under a body that hurts by touch, as far as the touch goes: red like everything that hurts, and thin, for it goes with the
+## body and the body itself is red too.
+static func paint_touch(ci: CanvasItem, c: Vector2, r: float, n: int) -> void:
+	var f := (int(G.rt * BOIL) + n) % 3
+	Brush.stamp(ci, A_POOL, 0, n % 3, c, Vector2(r, 0.0), Vector2(0.0, r), Pal.tint(Pal.DANGER, 0.3), Brush.FLAT)
+	Brush.arc(ci, A_RIM, f, 0, c, r - RIM_W * 0.3, START, START + TAU + PAST, RIM_W * 0.66, Pal.DANGER, 1.0, Brush.FLAT)
+
+
 ## A shockwave that runs out over the floor: its outer side is the line that hurts; `fade` 1..0 = how strong it still is.
 static func paint_ring(ci: CanvasItem, c: Vector2, ro: float, band: float, fade: float) -> void:
 	var f := int(G.rt * BOIL * 1.6) % 3

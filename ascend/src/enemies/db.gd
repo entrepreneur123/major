@@ -64,6 +64,11 @@ const DATA := {
 	&"eye": {"name": "뭘봐", "hint": "눈을 부릅뜨고 한쪽부터 차례로 훑는다", "script": "res://src/enemies/eye.gd", "hp": 58.0, "dmg": 10.0, "speed": 60.0, "min_stage": 23, "weight": 1.0, "cap": 2, "role": &"ranged", "made": &"soft", "ranged": true, "leash": 150.0},
 	&"monkey": {"name": "바나나투수", "hint": "바나나를 부메랑처럼 던졌다 받는다", "script": "res://src/enemies/monkey.gd", "hp": 34.0, "dmg": 9.0, "speed": 120.0, "min_stage": 23, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 130.0},
 	&"band": {"name": "고무줄남매", "hint": "주인공을 사이에 두고 고무줄을 튕긴다", "script": "res://src/enemies/band.gd", "hp": 44.0, "dmg": 11.0, "speed": 125.0, "min_stage": 24, "weight": 1.2, "cap": 4, "role": &"special", "made": &"rag"},
+	# --- they hurt by touch, shut the way, change the floor (the alley, then the animals) ---
+	&"drum": {"name": "앗뜨거", "hint": "빨갛게 달군 드럼통을 밀고 달려온다", "script": "res://src/enemies/drum.gd", "hp": 52.0, "dmg": 8.0, "speed": 95.0, "min_stage": 25, "weight": 1.2, "cap": 2, "role": &"front", "made": &"hard", "top": -396.0, "reach": 40.0},
+	&"mop": {"name": "미끄덩", "hint": "바닥을 물걸레로 적시고 밀대로 민다", "script": "res://src/enemies/mop.gd", "hp": 48.0, "dmg": 5.0, "speed": 105.0, "min_stage": 25, "weight": 1.2, "cap": 2, "role": &"front", "made": &"soft", "tall": 1.2},
+	&"copycat": {"name": "따라쟁이", "hint": "주인공이 걸은 길을 불꽃막대를 들고 따라 걷는다", "script": "res://src/enemies/copycat.gd", "hp": 30.0, "dmg": 6.0, "speed": 150.0, "min_stage": 26, "weight": 1.2, "cap": 2, "role": &"special", "made": &"rag"},
+	&"tape": {"name": "출입금지", "hint": "주인공 둘레에 테이프를 쳐서 가둔다", "script": "res://src/enemies/tape.gd", "hp": 54.0, "dmg": 8.0, "speed": 105.0, "min_stage": 26, "weight": 1.0, "cap": 1, "role": &"special", "made": &"rag", "top": -392.0},
 	# bosses (hp = base × hp_scale; base 320 before stage 13, 385 from 13 — applied by the Director).
 	# Their scripts do not exist yet: until they do, a boss stage is a designed elite formation.
 	&"boss_ogre":   {"name": "두억시니", "sub": "철퇴 괴수", "script": "res://src/enemies/boss_ogre.gd", "hp": 320.0, "dmg": 12.0, "speed": 85.0, "boss": true, "min_stage": 3, "weight": 0.0, "cap": 1},
@@ -221,6 +226,22 @@ const HOW := {
 	&"band": {
 		"attack": "둘이 주인공을 가운데 두고 서서 고무줄을 힘껏 당긴다. 둘 사이에 빨간 줄이 생기고, 고무줄이 튕길 때 맞으면 옆으로 멀리 밀려난다.",
 		"trait": "튕기고 나면 둘 다 1초쯤 주저앉는다. 하나가 쓰러지면 남은 하나는 고무줄에 얼굴을 맞고, 그 뒤로는 혼자 새총처럼 쏜다.",
+	},
+	&"drum": {
+		"attack": "부채질로 고구마 드럼통에 불을 지핀다. 빨간 원이 다 차면 통이 시뻘겋게 달아오르고, 그걸 밀며 3.4초 동안 주인공이 가려는 쪽으로 달린다. 통에 닿으면 데고, 닿아 있으면 0.7초마다 또 덴다.",
+		"trait": "수레가 무거워 방향을 휙휙 못 바꾼다. 다 달리면 1.7초 동안 뜨거운 고구마를 이 손 저 손으로 옮긴다. 쓰러지면 그 자리에 숯불이 쏟아져 3초 동안 남는다.",
+	},
+	&"mop": {
+		"attack": "가까이 가면 빨간 줄을 긋고 젖은 밀대로 배를 확 민다. 아프기보다는 멀리 밀려난다.",
+		"trait": "주인공이 가려는 길을 가로질러 물걸레질을 한다. 젖은 바닥은 6.5초쯤 가고, 그 위에서는 발이 미끄러져 출발도 방향 바꾸기도 멈추기도 늦다.",
+	},
+	&"copycat": {
+		"attack": "불꽃막대에 불을 붙이고, 주인공이 지나간 길을 5초 동안 그대로 따라 걷는다. 처음에는 1.5초 늦게 오다가 끝에는 0.7초 뒤까지 붙는다. 불꽃에 닿으면 덴다.",
+		"trait": "한 번 지지고 나면 0.6초 동안 깔깔 웃느라 못 움직인다. 불꽃이 다 타면 1.3초 동안 꺼진 막대를 흔들어 본다. 둘이 있으면 하나는 조금 더 늦게 따라온다.",
+	},
+	&"tape": {
+		"attack": "호루라기를 불고는 주인공을 빙 돌며 출입금지 테이프를 친다. 그러고는 터놓은 틈에 서서, 가까이 온 주인공에게 빨간 부채꼴을 그리고 봉을 휘두른다.",
+		"trait": "테이프는 4.5초 뒤에 저절로 걷힌다. 0.55초쯤 밀거나 두 번 때리면 통째로 넘어간다. 봉을 휘두르고 나면 0.9초 동안 숨을 고른다.",
 	},
 }
 
