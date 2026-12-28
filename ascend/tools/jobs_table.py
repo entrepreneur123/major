@@ -71,8 +71,8 @@ def each(dirs):
                 for k in ("one", "five", "sec", "lives"):
                     if r.get(k):
                         logs[(r["job"], r["v"])][k][int(r["stage"])] = float(r[k])
-                if r["v"] == "all":
-                    for v, x in r.get("by", {}).items():
+                for v, x in r.get("by", {}).items():
+                    if r["v"] in ("all", v):
                         did[(r["job"], v)].append(float(x))
     out = {}
     for (j, v), got in logs.items():

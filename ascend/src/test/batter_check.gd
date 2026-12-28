@@ -267,16 +267,23 @@ func _t_back() -> void:
 	await swing(0)
 	await run(0.5)
 	check("back+", "a stone sent back", B.TR_BACK, dealt(&"batter_back", true))
+	await finish()
+	hits.clear()
+	await swing(2)
+	await run(0.8)
+	check("back+", "the ball he hits himself", B.BALL_MULT * (1.0 + B.TR_BACK_BALL), dealt(&"batter_ball"))
 
 
 func _t_guard() -> void:
 	fresh(["guard"])
 	hold_hero = true
+	post(HOME + Vector2(110.0, 0.0))
 	await cast()
 	await run(0.2)
 	check("guard", "a blow while he winds up", 40.0 * (1.0 - p.stats.get_stat(&"def")) * (1.0 - B.TR_GUARD), struck())
 	await finish()
 	check("guard", "a blow afterwards", 40.0 * (1.0 - p.stats.get_stat(&"def")), struck())
+	check("guard", "the swing", B.HR_MULT * (1.0 + B.TR_GUARD_UP), dealt(&"batter_hr", true))
 
 
 func _t_tip() -> void:

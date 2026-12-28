@@ -617,8 +617,8 @@ func _on_hit(h: Hit, _e: Enemy) -> void:
 
 func _on_stage(_stage: int) -> void:
 	_third.clear()
-	if _n > 0 and _owner != null:
-		_set_count(_owner, 0)                # (식지 않는 주먹 holds it for one round, not for the run)
+	if _n > 0 and _owner != null and not has_trait(&"slow"):
+		_set_count(_owner, 0)
 
 
 # --- the rules that sit on every blow ------------------------------------------------------------------------------
@@ -959,7 +959,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"slow", "name": "식지 않는 주먹", "group": "유", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "못 때려도 연속 주먹이 사라지지 않는다",
-			"detail": "원래는 %s 동안 못 맞히면 모두 사라진다. 한번 쌓으면 그 스테이지가 끝날 때까지 남고, 다음 스테이지는 처음부터 쌓는다." % sec(COUNT_KEEP),
+			"detail": "원래는 %s 동안 못 맞히면 모두 사라진다. 스테이지가 바뀔 때도 사라진다. 이제 한번 쌓으면 계속 남아서, 다음 스테이지를 빠른 주먹으로 시작한다." % sec(COUNT_KEEP),
 		},
 		{
 			"id": &"third", "name": "세 번째 주먹", "group": "공", "build": "평타", "rarity": Rarity.RARE,

@@ -21,10 +21,10 @@ const Look := preload("res://src/jobs/batter_look.gd")
 
 # --- trait: 받아치기 ---
 const BACK_MULT := 2.0
-const BACK_T := 0.10              # s after the bat has landed in which it still meets a shot
+const BACK_T := 0.25              # s after the bat has landed in which it still meets a shot: all the way round and through
 const BACK_SPEED := 900.0
 const BACK_RANGE := 640.0
-const BACK_WIDE := 22.0           # deg: the swing is this much wider for a shot than for a body
+const BACK_WIDE := 60.0           # deg: the swing is this much wider for a shot than for a body
 const SHELL_H := 175.0            # a falling shell is in reach of the bat from this height down
 const SHELL_LATE := 0.105         # ... until this long before it lands: after that its blast comes anyway (Mortar._watch_shells)
 const SWAT_LEAD := 58.0           # he swings so that the bat meets the shot this far ahead of him
@@ -80,7 +80,9 @@ const TR_STUN := 0.4
 const TR_FAR := 0.4
 const TR_FAR_DMG := 0.25
 const TR_BACK := 4.0
+const TR_BACK_BALL := 0.4          # ... and the ball he has tossed up himself is hit that much harder
 const TR_GUARD := 0.9
+const TR_GUARD_UP := 0.25          # ... and what he held back goes into the home run
 const TR_TIP := 0.15
 const TR_TIP_FROM := 0.65         # x the reach, to the middle of the body
 const TR_CRASH := 1.5
@@ -664,6 +666,9 @@ func _ball_hit_tmpl(src: StringName, mult: float, sid: int = 0) -> Hit:
 	h.melee = false
 	h.swing_id = sid
 	Tally.made(h, &"trait:batter:far", h.mult / mult)
+	if has_trait(&"harder"):
+		h.mult *= 1.0 + TR_BACK_BALL
+		Tally.made(h, &"trait:batter:harder", 1.0 + TR_BACK_BALL)
 	if has_trait(&"stun"):
 		h.stun = TR_STUN
 	return h
@@ -737,6 +742,9 @@ func _hr_hit(p: Player) -> void:
 	_fx_hr(p, r * p.area())
 	var bat := Hit.make(&"skill", HR_MULT * _bat_mult(), &"heavy").with_tag(&"batter_hr")
 	Tally.made(bat, Tally.AWAKEN, _bat_mult())
+	if has_trait(&"guard"):
+		bat.mult *= 1.0 + TR_GUARD_UP
+		Tally.made(bat, &"trait:batter:guard", 1.0 + TR_GUARD_UP)
 	_homer(p, bat, r, FLY_MULT * (1.0 + (TR_CRASH if has_trait(&"crash") else 0.0)))
 	if awakened:
 		for a in FAN:
@@ -898,13 +906,13 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"harder", "name": "더 센 받아치기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "받아친 탄의 피해 %s가 %s로" % [pct(BACK_MULT), pct(TR_BACK)],
-			"detail": "평타와 홈런의 방망이 모두 된다. 가장 가까운 적이 공격력 %s 피해를 받는다. 곁에 적이 없으면 탄이 올 때 저절로 휘두른다." % pct(TR_BACK),
+			"desc": "받아친 탄 %s, 내가 친 공 피해 +%s" % [pct(TR_BACK), pct(TR_BACK_BALL)],
+			"detail": "평타와 홈런에 되날아간 탄은 공격력 %s 대신 %s 피해를 준다. 세 번째 평타로 친 공과, 각성한 홈런의 공도 %s 더 아프다." % [pct(BACK_MULT), pct(TR_BACK), pct(TR_BACK_BALL)],
 		},
 		{
 			"id": &"guard", "name": "참았다가 치기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "홈런을 준비할 때 받는 피해 -%s" % pct(TR_GUARD),
-			"detail": "홈런을 시작해서 방망이가 맞을 때까지 %s 동안이다. 원래 %s 줄어들던 피해가 %s 줄어든다." % [sec(HR_T * HR_DUR), pct(HR_GUARD), pct(TR_GUARD)],
+			"desc": "준비할 때 피해 -%s, 홈런 피해 +%s" % [pct(TR_GUARD), pct(TR_GUARD_UP)],
+			"detail": "홈런을 시작해서 방망이가 맞을 때까지 %s 동안이다. 원래 %s 줄어들던 받는 피해가 %s 줄어든다. 방망이에 맞은 적은 피해를 %s 더 받는다." % [sec(HR_T * HR_DUR), pct(HR_GUARD), pct(TR_GUARD), pct(TR_GUARD_UP)],
 		},
 		{
 			"id": &"tip", "name": "방망이 끝으로", "group": "공", "build": "평타", "rarity": Rarity.RARE,

@@ -175,11 +175,14 @@ func _t_slow() -> void:
 	await run(B.COUNT_KEEP + 5.0)
 	check("slow", "long after the last blow", 1.0 + B.COUNT_ASPD * float(B.COUNT_MAX), aspd())
 	p.job.call(&"_on_stage", 6)
-	check("slow", "the next stage begins without it", 1.0, aspd())
+	check("slow", "the next stage begins with it", 1.0 + B.COUNT_ASPD * float(B.COUNT_MAX), aspd())
 	fresh()
 	fill(10)
 	await run(B.COUNT_KEEP + 0.2)
 	check("slow", "without the card it is gone", 1.0, aspd())
+	fill(10)
+	p.job.call(&"_on_stage", 6)
+	check("slow", "... and the next stage begins without it", 1.0, aspd())
 
 
 func _t_third() -> void:
