@@ -26,12 +26,13 @@ extends Node
 
 ## THE BAND (--cm-band). The yardstick is 공격력 강화 of the same tier. Over the 36 rounds a card of the long lists an ordinary attack
 ## card has to add 60 .. 140 % of what the yardstick adds, a prism at least 150 %. The check plays 12 rounds a card, and anything that
-## changes in the fights changes those rounds: a card of 5.7 % has come out at 2.6 % in them. So its limits are twice as wide as the
-## band. It finds the card that does nothing any more and the one that runs away; the fine tuning is tools/cards_audit.py's.
-const BAND_STAT := [0.30, 2.00]
+## changes in the fights changes those rounds: a card of 5.7 % has come out at 2.6 % in them. So its limits are a little wider than the
+## band, and a card that falls out of them plays 24 rounds more before it is judged (_second_look). It finds the card that does
+## nothing any more and the one that runs away; the fine tuning is tools/cards_audit.py's.
+const BAND_STAT := [0.45, 1.50]
 const BAND_PRISM := [1.00, 5.00]
-const BAND_HELP := [0.15, 2.00]                         # a card that brings time or room as well (HELPERS): less damage will do
-const BAND_SAVE := [0.015, 0.24]                        # share of the blows' damage an ordinary guard card takes off (some 25 blows in all)
+const BAND_HELP := [0.30, 1.50]                         # a card that brings time or room as well (HELPERS): less damage will do
+const BAND_SAVE := [0.03, 0.20]                         # share of the blows' damage an ordinary guard card takes off (some 25 blows in all)
 const BAND_WALL := 0.30                                 # ... and a guarding prism at least
 const BAND_JOBS: Array[StringName] = [&"ninja", &"archer", &"axe", &"tamer"]
 const BAND_STAGES: Array[int] = [9, 19, 35]
@@ -64,6 +65,7 @@ var _sh := 0.0
 var _done := 0
 var _next := false
 var _band := ""
+var _looked := false                    # the cards out of the band had their second look
 var _part := {}                         # card -> [sum of its shares of the damage, rounds, health it took off blows, health they still took]
 
 
@@ -147,40 +149,61 @@ func _band_list() -> PackedStringArray:
 	return out
 
 
+## [what the card is worth, the least and the most it may be worth], or [] when nobody books it.
+func _worth(card: String) -> Array:
+	var id := StringName(card.get_slice(":", 1))
+	var sum: Array = _part[card]
+	if id in GUARDS or id in WALLS:
+		var v := float(sum[2]) / maxf(float(sum[2]) + float(sum[3]), 0.001)
+		return [v, BAND_WALL, 1.0] if id in WALLS else [v, BAND_SAVE[0], BAND_SAVE[1]]
+	if id in NOT_BOOKED or not id in HELPERS and String(G.dir.deck.debug_card(card, _p).group) != "공":
+		return []
+	var band: Array = BAND_PRISM if card.begins_with("prism:") else (BAND_HELP if id in HELPERS else BAND_STAT)
+	return [_adds(card) / _adds("stat:atk:1"), band[0], band[1]]
+
+
+func _adds(card: String) -> float:
+	var a := float(_part[card][0]) / float(_part[card][1])
+	return a / maxf(1.0 - a, 0.01)
+
+
+## Cards that fell out of the band in their 12 rounds play 24 more, on other seeds, beside the yardstick.
+func _second_look() -> void:
+	_looked = true
+	var out := PackedStringArray()
+	for card: String in _part:
+		var w := _worth(card)
+		if not w.is_empty() and (w[0] < w[1] or w[0] > w[2]):
+			print("CARDS_METER %s: %.3f after %d rounds, looked at again" % [card, w[0], int(_part[card][1])])
+			out.append(card)
+	for i in range(0, out.size(), 4):
+		var some := out.slice(i, i + 4)
+		some.append("stat:atk:1")
+		for job in BAND_JOBS:
+			for k in BAND_STAGES.size():
+				for more in [3, 6]:
+					_list.append("%s %s %d %d" % ["+".join(some), job, BAND_STAGES[k], k + more])
+
+
 func _judge() -> void:
-	var worth := func(card: String) -> float:
-		var a := float(_part[card][0]) / float(_part[card][1])
-		return a / maxf(1.0 - a, 0.01)
-	var yard: float = worth.call("stat:atk:1")
 	var good := 0
 	var bad := 0
 	var left := 0
 	for card: String in _part:
-		var id := StringName(card.get_slice(":", 1))
-		var from := 0.0
-		var to := 0.0
-		var v := 0.0
-		if id in GUARDS or id in WALLS:
-			v = float(_part[card][2]) / maxf(float(_part[card][2]) + float(_part[card][3]), 0.001)
-			from = BAND_WALL if id in WALLS else BAND_SAVE[0]
-			to = 1.0 if id in WALLS else BAND_SAVE[1]
-		elif id in NOT_BOOKED or not id in HELPERS and String(G.dir.deck.debug_card(card, _p).group) != "공":
+		var w := _worth(card)
+		if w.is_empty():
 			left += 1
-			continue
-		else:
-			v = worth.call(card) / yard
-			var band: Array = BAND_PRISM if card.begins_with("prism:") else (BAND_HELP if id in HELPERS else BAND_STAT)
-			from = band[0]
-			to = band[1]
-		if v >= from and v <= to:
+		elif w[0] >= w[1] and w[0] <= w[2]:
 			good += 1
 		else:
 			bad += 1
-			print("CHECK FAIL %s: %.2f, allowed %.2f .. %.2f" % [card, v, from, to])
-	print("CHECK_SUM band=%s yardstick=+%.1f%% judged=%d by_table=%d ok=%d fail=%d" % [_band, yard * 100.0, good + bad, left, good, bad])
+			print("CHECK FAIL %s: %.3f, allowed %.3f .. %.3f" % [card, w[0], w[1], w[2]])
+	print("CHECK_SUM band=%s yardstick=+%.1f%% judged=%d by_table=%d ok=%d fail=%d" % [_band, _adds("stat:atk:1") * 100.0, good + bad, left, good, bad])
 
 
 func _deal() -> void:
+	if _done >= _list.size() and _band != "" and not _looked:
+		_second_look()
 	if _done >= _list.size():
 		if _out != null:
 			_out.close()
