@@ -631,7 +631,7 @@ func _legs() -> void:
 	await finish()
 	await run(0.7)
 	check("legs", "rabbit: on all three", 3.0, float(count(&"magic_sub_rabbit")))
-	check("legs", "rabbit: for 260%", 2.6, dealt(&"magic_sub_rabbit"))
+	check("legs", "rabbit: x attack", Magic.LEG_SK_MULT, dealt(&"magic_sub_rabbit"))
 	check("legs", "rabbit: cooldown (s)", 12.0, p.cd_sub.left() + 1.5, 0.12)
 
 

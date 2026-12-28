@@ -115,7 +115,7 @@ const LEG_FAN_EVERY := 4             # 마력탄 세 발: every 4th swing ...
 const LEG_FAN_MULT := 0.3            # ... three bolts of this much, each to its own body
 const LEG_FAN_SPREAD := 0.62         # how far apart they leave (radians); they bend home from there
 const LEG_SK_CD := 12.0
-const LEG_SK_MULT := 2.8
+const LEG_SK_MULT := 4.4
 # ---- look ---------------------------------------------------------------------------------------------------
 const STAFF_DOWN := 36.0             # px of shaft below the hand
 const ORB_R := 5.0

@@ -342,7 +342,7 @@ func _l_rain() -> void:
 	var cd := p.cd_sub.left()
 	await finish()
 	check("l_rain", "blows", 7.0, float(count(&"boxer_sub_rain")))
-	check("l_rain", "all of it", 2.8, dealt(&"boxer_sub_rain", true) + dealt(&"boxer_sub_last", true))
+	check("l_rain", "all of it", B.LEG_RAIN_MULT * float(B.LEG_RAIN_N) + B.LEG_RAIN_LAST, dealt(&"boxer_sub_rain", true) + dealt(&"boxer_sub_last", true))
 	check("l_rain", "cooldown", 12.0, cd, 0.06)
 	for elite: bool in [false, true]:
 		fresh(["legacy:boxer:rain"], false, &"knight")

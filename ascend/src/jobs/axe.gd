@@ -87,7 +87,7 @@ const LEG_AHEAD := 72.0
 const LEG_R := 66.0
 const LEG_MULT := 0.9
 const LEG_CD := 12.0
-const LEG_SK_MULT := 2.8
+const LEG_SK_MULT := 3.8
 
 const GRIP := 16.0                # px between his two hands on the handle
 

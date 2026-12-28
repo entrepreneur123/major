@@ -453,8 +453,8 @@ func _leg_toss() -> void:
 	while p.acting():
 		await run(0.016)
 		top = maxf(top, a.z)
-	check("leg_toss", "up 150%", 1.5, dealt(&"cook_sub_up"))
-	check("leg_toss", "down 130%", 1.3, dealt(&"cook_sub_down"))
+	check("leg_toss", "up, x attack", K.LEG_TOSS_MULT1, dealt(&"cook_sub_up"))
+	check("leg_toss", "down, x attack", K.LEG_TOSS_MULT2, dealt(&"cook_sub_down"))
 	yes("leg_toss", "it flies (%d px) and stands again" % int(top), top > 80.0 and a.z <= 0.0)
 	fresh(["legacy:cook:toss", "legacy:cook:heat", "legacy:cook:smack"], false, StringName(host))
 	post(HOME + Vector2(66.0, 0.0))

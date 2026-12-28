@@ -83,7 +83,7 @@ const LEG_EVERY := 3
 const LEG_MULT := 0.55
 const LEG_RANGE := 460.0
 const LEG_SK_CD := 12.0
-const LEG_SK_MULT := 2.6
+const LEG_SK_MULT := 3.4
 const LEG_SK_LEN := 46.0
 const LEG_SK_T := 18.0
 

@@ -500,7 +500,7 @@ func _leg_car() -> void:
 	await cast(&"sub")
 	check("leg_car", "cooldown", 13.0, p.cd_sub.left() + 0.03, 0.02)
 	await finish()
-	check("leg_car", "x attack", 2.2, dealt(&"driver_sub_car"))
+	check("leg_car", "x attack", D.LEG_SK_MULT, dealt(&"driver_sub_car"))
 	check("leg_car", "bodies on the way, once each", 3.0, float(count(&"driver_sub_car")))
 	check("leg_car", "no gears without that card: damage, x", 1.0, p.stats.get_stat(&"dmg_mul"))
 	fresh(["legacy:driver:gear", "legacy:driver:car"], false, StringName(host))

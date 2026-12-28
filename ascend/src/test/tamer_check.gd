@@ -576,7 +576,7 @@ func _leg_pack() -> void:
 	check("leg_pack", "cooldown", 13.0, p.cd_sub.left() + 0.03, 0.02)
 	await finish()
 	await run(1.2)
-	check("leg_pack", "x attack", 2.2, dealt(&"tamer_sub_pack"))
+	check("leg_pack", "x attack", D.LEG_SK_MULT, dealt(&"tamer_sub_pack"))
 	check("leg_pack", "three bodies, once each", 3.0, float(count(&"tamer_sub_pack")))
 	check("leg_pack", "knocked down, seconds", 0.6, float(at(&"tamer_sub_pack")[0].stun))
 	fresh(["legacy:tamer:pack"], false, StringName(host))

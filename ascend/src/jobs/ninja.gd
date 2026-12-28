@@ -79,7 +79,7 @@ const SUB_POOL := 320.0
 const SUB_BLINKS: Array[float] = [0.08, 0.18, 0.28]
 const SUB_RETURN := 0.36
 const SUB_BOOM := 0.50
-const SUB_BOOM_PER_CUT := 0.5
+const SUB_BOOM_PER_CUT := 0.8
 
 # job-only augments (전용 증강)
 const TR_LEFT := 0.36             # 왼손 칼: the second cut of steps 1 and 2
@@ -1271,7 +1271,7 @@ func legacies() -> Array[Dictionary]:
 		{"id": &"ambush", "kind": "basic", "name": "기습", "desc": "%s마다 다음 평타가 치명타. +%s" % [sec(LEG_AMBUSH_CD), pct(LEG_AMBUSH_BONUS - 1.0)],
 			"detail": "쓰고 %s 뒤에 준비되고, 평타가 맞을 때까지 남는다. 그 평타에 맞은 적 모두에게 붙는다. 평타가 치명타면 %s 빨리 준비된다." % [sec(LEG_AMBUSH_CD), sec(LEG_AMBUSH_REFUND)], "apply": func(p: Player) -> void: _legacy_ambush(p)},
 		{"id": &"slash", "kind": "skill", "name": "그림자 베기", "desc": "세 번 베고 터뜨린다. 쿨타임 %s" % sec(SUB_CD),
-			"detail": "공격력 60%%씩 베고, 그 적을 벤 횟수마다 %s로 터뜨린다. %s 동안 맞지 않고, 끝나면 제자리로 돌아온다." % [pct(SUB_BOOM_PER_CUT), sec(SUB_DUR)], "apply": func(p: Player) -> void: _legacy_slash(p)},
+			"detail": "공격력 %s씩 베고, 그 적을 벤 횟수마다 %s로 터뜨린다. %s 동안 맞지 않고, 끝나면 제자리로 돌아온다." % [pct(SK_CUT), pct(SUB_BOOM_PER_CUT), sec(SUB_DUR)], "apply": func(p: Player) -> void: _legacy_slash(p)},
 	]
 	return out
 

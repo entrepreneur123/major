@@ -348,7 +348,7 @@ func _leg_slam() -> void:
 	post(HOME + Vector2(150.0, 0.0))
 	await cast(&"sub")
 	await run(0.7)
-	check("leg_slam", "280 %", 2.8, dealt(&"axe_sub_slam", true), 0.02)
+	check("leg_slam", "x attack", A.LEG_SK_MULT, dealt(&"axe_sub_slam", true), 0.02)
 	await finish()
 	check("leg_slam", "cooldown", 12.0, p.cd_sub.total, 0.02)
 	fresh(["legacy:axe:slam"], false, StringName(host))

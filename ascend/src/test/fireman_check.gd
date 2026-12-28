@@ -460,7 +460,7 @@ func _l_jet() -> void:
 	yes("l_jet", "a stone in it is gone", gone(a))
 	await finish()
 	check("l_jet", "five ticks", 5.0, float(count(&"fireman_jet")))
-	check("l_jet", "260 % in all", 2.6, dealt(&"fireman_jet", true))
+	check("l_jet", "all of it", F.LEG_MULT * float(F.LEG_TICKS), dealt(&"fireman_jet", true))
 	yes("l_jet", "as a sub skill, 12 s", _src(&"fireman_jet") == &"sub" and absf(p.cd_sub.left() - 10.7) < 0.4 and e != null)
 
 

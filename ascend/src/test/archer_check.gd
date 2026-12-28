@@ -525,7 +525,7 @@ func _leg_pierce() -> void:
 	_ck(ID, "cooldown", 12.0, _p.cd_sub.total)
 	await _wait(&"archer_sub", 3, 2.0)
 	for i in 3:
-		_ck(ID, "damage, body %d" % (i + 1), 2.8 * (1.0 + 0.2 * float(i)), _mult(&"archer_sub", i))
+		_ck(ID, "damage, body %d" % (i + 1), A.LEG_SUB_MULT * (1.0 + 0.2 * float(i)), _mult(&"archer_sub", i))
 	await _fresh(&"chain")
 	_take(ID)
 	await _press(&"sub")

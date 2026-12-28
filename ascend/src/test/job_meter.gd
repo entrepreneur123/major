@@ -49,7 +49,8 @@ func _main() -> void:
 	elif each == "legacies":
 		main = StringName(host)
 		for l: Dictionary in JobDB.create(job_id()).legacies():
-			vs.append([String(l.id), ["legacy:%s:%s" % [job_id(), l.id]]])
+			if some.is_empty() or some.has(String(l.id)):
+				vs.append([String(l.id), ["legacy:%s:%s" % [job_id(), l.id]]])
 	var plus: Array = String(G.args.get("jm-cards", "")).split(",", false)
 	var part := String(G.args.get("jm-only", ""))
 	for s: String in String(G.args.get("jm-stages", "5,12,20,35")).split(",", false):

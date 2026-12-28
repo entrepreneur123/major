@@ -101,7 +101,7 @@ const LEG_ASPD := 0.20
 const LEG_EVERY := 4
 const LEG_MULT := 0.7
 const LEG_SUB_CD := 12.0
-const LEG_SUB_MULT := 2.8
+const LEG_SUB_MULT := 4.2
 const LEG_RANGE := 460.0
 # ---- look ---------------------------------------------------------------------------------------------------------
 const LIMB := 31.0                   # px from the grip to a tip (strung, at rest)

@@ -93,7 +93,7 @@ const LEG_DUR := 1.16
 const LEG_ON := 0.20 / LEG_DUR
 const LEG_OFF := 0.90 / LEG_DUR
 const LEG_TICKS := 5
-const LEG_MULT := 0.52
+const LEG_MULT := 0.8
 const LEG_LEN := 330.0
 
 const GRIP := 13.0                # px between his two hands on the nozzle

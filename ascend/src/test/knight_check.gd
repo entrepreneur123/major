@@ -445,7 +445,7 @@ func _leg_cut() -> void:
 	await cast(&"sub")
 	check("legacy:cut", "its wait (s)", 12.0, p.cd_sub.total)
 	await finish()
-	check("legacy:cut", "damage", 2.8, dealt(&"knight_sub_cut"))
+	check("legacy:cut", "damage", K.LEG_CUT_MULT, dealt(&"knight_sub_cut"))
 
 
 # ---- the texts --------------------------------------------------------------------------------------------------------------

@@ -109,7 +109,7 @@ const SHELL_SEEK := 150.0            # a shell looks this far from its slot for 
 const SHELL_NUDGE := 70.0            # … and shifts at most this far toward it (decided when its marker appears)
 # ---- legacy skill: 화약통 투척 ---------------------------------------------------------------------------
 const LEG_YUPOK := 0.5             # legacies: a fallen body bursts; a body hit by five basics bursts
-const LEG_POWDER := 0.6
+const LEG_POWDER := 0.45
 const SUB_CD := 12.0
 const SUB_DUR := 0.30
 const SUB_T_RELEASE := 0.15
@@ -119,7 +119,7 @@ const SUB_FLY := 0.35
 const SUB_APEX := 80.0
 const SUB_FUSE := 0.40
 const SUB_R := 110.0
-const SUB_MULT := 3.0
+const SUB_MULT := 4.0
 const SUB_LAUNCH := 70.0
 const SUB_KNOCK := 180.0
 const SUB_STOP := 0.080

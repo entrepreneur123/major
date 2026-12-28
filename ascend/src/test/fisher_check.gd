@@ -507,7 +507,7 @@ func _leg_net() -> void:
 	await cast(&"sub")
 	check("leg_net", "cooldown", 12.0, p.cd_sub.left() + 0.03, 0.02)
 	await until_hit(&"fisher_sub_net")
-	check("leg_net", "x attack", 1.8, dealt(&"fisher_sub_net"))
+	check("leg_net", "x attack", F.LEG_NET_MULT, dealt(&"fisher_sub_net"))
 	check("leg_net", "all four", 4.0, float(count(&"fisher_sub_net")))
 	check("leg_net", "seconds held", 1.0, ring[0].stun_t, 0.04)
 	await run(0.45)

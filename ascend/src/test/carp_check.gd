@@ -117,7 +117,7 @@ func _gun() -> void:
 	var t1 := G.t
 	await run(4.0)
 	check("gun", "a nail every 0.5 s", 8.0, float(count(&"carp_nail")), 1.01)
-	check("gun", "35 % each", NAIL, dealt(&"carp_nail"), 0.01)
+	check("gun", "each", NAIL, dealt(&"carp_nail"), 0.01)
 	yes("gun", "as the skill's blows", not hits.is_empty() and hits[0].src == &"skill")
 	while _guns() > 0 and G.t < t0 + 20.0:
 		await run(0.03)
@@ -437,10 +437,10 @@ func _leg_gun() -> void:
 	check("leg_gun", "it stands", 1.0, float(j.guns()))
 	check("leg_gun", "the wait", 14.0, p.cd_sub.left() + (G.t - t), 0.1)
 	await run(1.5)
-	check("leg_gun", "35 % each", NAIL, dealt(&"carp_nail"), 0.01)
+	check("leg_gun", "each", NAIL, dealt(&"carp_nail"), 0.01)
 	while int(j.guns()) > 0 and G.t < t + 15.0:
 		await run(0.03)
-	check("leg_gun", "for 6 s", 6.0, G.t - t - 0.5, 0.15)
+	check("leg_gun", "for its time", C.LEG_GUN_T, G.t - t - 0.5, 0.15)
 	_other("gun")
 	await cast(&"sub")
 	await run(0.3)

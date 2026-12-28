@@ -507,7 +507,7 @@ func _leg_bottle() -> void:
 	await cast(&"sub")
 	check("leg_bottle", "cooldown", 12.0, p.cd_sub.left(), 0.02)
 	await run(1.0)
-	check("leg_bottle", "the burst", 1.6, got_on(e, &"medic_bottle"))
+	check("leg_bottle", "the burst", M.LEG_SK_MULT, got_on(e, &"medic_bottle"))
 	check("leg_bottle", "damage it takes", 1.15, e.vuln_mul())
 	check("leg_bottle", "speed", 0.70, e.speed_mul())
 	await run(3.9)

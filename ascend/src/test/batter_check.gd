@@ -365,7 +365,7 @@ func _l_homer() -> void:
 	post(p.position + Vector2(240.0, 6.0))
 	await cast(&"sub")
 	await run(1.3)
-	check("l_homer", "the swing", 2.8, dealt(&"batter_sub_homer", true))
+	check("l_homer", "the swing", B.LEG_HR_MULT, dealt(&"batter_sub_homer", true))
 	check("l_homer", "a flying body", B.FLY_MULT, dealt(&"batter_crash", true))
 	yes("l_homer", "cooldown of about 12 s", p.cd_sub.left() > 9.5 and p.cd_sub.left() < 11.5)
 

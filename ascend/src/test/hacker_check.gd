@@ -365,7 +365,7 @@ func _legs() -> void:
 		if h.tag == &"hacker_sub_quit":
 			still = h.stunned
 	check("legs", "quit: the five nearest", 5.0, float(count(&"hacker_sub_quit")))
-	check("legs", "quit: for 180%", 1.8, dealt(&"hacker_sub_quit"))
+	check("legs", "quit: x attack", H.LEG_SK_MULT, dealt(&"hacker_sub_quit"))
 	check("legs", "quit: they stand still for (s)", 1.0, still, 0.02)
 	check("legs", "quit: cooldown (s)", 12.0, p.cd_sub.left(), 0.12)
 	fresh(["legacy:hacker:quit"], false, &"chain")
