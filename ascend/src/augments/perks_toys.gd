@@ -15,6 +15,7 @@ const IDS: Array[StringName] = [&"slip", &"splash", &"snow", &"coins", &"rps", &
 const OWNER := &"perk"
 # the tags of their hits (Hit.tag): "toy_" and the card
 const T_SPLASH := &"toy_splash"
+const T_SLIP := &"toy_slip"
 const T_SNOW := &"toy_snow"
 const T_PLANE := &"toy_plane"
 # 바나나 껍질
@@ -24,6 +25,7 @@ const SLIP_DOWN := 1.0
 const SLIP_MORE := 2                # so many beside him he takes down with him
 const SLIP_BIG := 0.3               # elites, big ones and bosses only stumble
 const SLIP_SLIDE := 46.0
+const SLIP_MULT := 6.0              # what the fall costs him (printed on the card)
 const SLIP_GAP := 1.6               # nobody slips again sooner than this
 const BANANA := Color("ffe95c")    # a banana is yellow whoever eats it (lemon, well away from the gold of a reward)
 const M_SLIP := &"toy_slip"         # enemy meta: it does not slip again before this world time
@@ -51,7 +53,7 @@ const COIN_MAX := 6
 const COIN_TAKE := 34.0
 const COIN_PULL := 105.0
 const COIN_TOSS := 95.0             # it is tossed so far towards him, at most
-const COIN_MORE := 1.0              # the blow they buy: a sure crit, and + this (printed on the card)
+const COIN_MORE := 2.0              # the blow they buy: a sure crit, and + this (printed on the card)
 # 가위바위보
 const RPS_SHOW := 1.75              # seconds the hand is up
 const RPS_OPEN := 0.72              # ... and when it opens
@@ -63,7 +65,7 @@ const SCARE_HEAD := Vector2(0.0, -1.09)     # its head and its hands, in radii
 const SCARE_HAND := Vector2(0.66, -0.74)
 # 종이비행기
 const PLANE_FLY := 0.95
-const PLANE_MULT := 2.0             # (printed on the card)
+const PLANE_MULT := 7.5             # (printed on the card)
 const PLANE_BEND := 105.0
 # 아슬아슬
 const CLOSE_WORD := "휴!"
@@ -307,7 +309,8 @@ static func _may_slip(e: Enemy) -> bool:
 
 
 ## He goes down over what lies at `at`, and takes `more` of his friends with him. more = 0: he was run into.
-static func _fall(p: Player, e: Enemy, at: Vector2, more: int = SLIP_MORE) -> void:
+## `hurt` = false: a fall that is not the peel's (PerksToysMore: the flick) costs him nothing.
+static func _fall(p: Player, e: Enemy, at: Vector2, more: int = SLIP_MORE, hurt: bool = true) -> void:
 	var big := _big(e)
 	var sec := SLIP_BIG if big else SLIP_DOWN
 	e.set_meta(M_SLIP, G.t + sec + SLIP_GAP)
@@ -318,6 +321,10 @@ static func _fall(p: Player, e: Enemy, at: Vector2, more: int = SLIP_MORE) -> vo
 	e.stun(sec)
 	if not big:
 		e.knockback(d, SLIP_SLIDE)
+	if hurt:
+		p.world.hit_one(e, _hit(T_SLIP, SLIP_MULT, 0.0))
+	if e.dead:
+		return
 	var f := Fall.new()
 	f.who = e.get_instance_id()
 	f.big = big

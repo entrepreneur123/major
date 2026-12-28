@@ -1,4 +1,4 @@
-"""Card pictures, part C: when he hits harder (rest .. revenge) and when he is hit less (shell .. hold). Every one is a small
+"""Card pictures, part C: when he hits harder (rest .. revenge) and when he is hit less (shell, cover). Every one is a small
 scene; all points are given on the page itself, (0, 0) = its middle, y downward."""
 from cardbase import *
 from toys_cards import union
@@ -186,28 +186,6 @@ def long(f, v):
     return _fit(p)
 
 
-def combo(f, v):
-    """A slime with the print of a fist in its face; the big button comes down on its head."""
-    p = _sheet(26)
-    o = [(-72, 98), (-72, 66), (-58, 22), (-34, -8), (0, -14), (34, -10), (56, 16), (70, 58), (74, 97), (30, 104), (-30, 103)]
-    p.shape(sm(at(p, o), 10, (0, 8)), WHT, LW)
-    # the print: a dent, flat, dark along its upper edge only
-    for dx, dy, c in ((-4.5, -5, INK), (0, 0, COL)):
-        union(p, [([(-34 + dx, 66 + dy), (0 + dx, 66 + dy)], 38, _FLAT)] + [([(x + dx, 58 + dy), (x + dx, y + dy)], 18, _FLAT) for x, y in ((-44, 42), (-25, 38), (-6, 38), (11, 43))], c, 0)
-    for x in (-35, -15.5, 3.5):
-        p.stroke(at(p, [(x, 32), (x, 46), (x + 1, 58)]), 5, WHT, .1, .4, n=20)
-    p.stroke(at(p, [(-54, 70), (-30, 62), (-6, 64), (-2, 74)]), 5, WHT, .2, .4, n=30)
-    for x, y in ((28, 32), (50, 36)):
-        p.blot(at(p, [(x, y)])[0], 11.5, INK, .08)
-        p.blot(at(p, [(x, y)])[0], 7.2, WHT, .08)
-        p.blot(at(p, [(x - 1, y - 3)])[0], 3.4, INK, .08)
-    p.stroke(at(p, [(22, 66), (30, 60), (38, 67), (47, 61), (55, 67)]), 6, INK, .2, .3, n=40)
-    button(p, 6, -20, 1.06, .1, deg=13)
-    for q in ([(-84, -8), (-70, -14), (-60, -22)], [(88, 6), (78, 2), (70, 4)], [(-78, -44), (-68, -42), (-60, -40)]):
-        p.stroke(at(p, q[::-1]), 7, INK, .3, .6, n=20)
-    return _fit(p)
-
-
 def follow(f, v):
     """The big button is pressed and the hat jumps up out of it on a spring."""
     p = _sheet(27)
@@ -221,23 +199,6 @@ def follow(f, v):
 
 def _shard(p, x, y, k, deg, o, sharp, fill=WHT, lw=LW):
     p.shape(sm(at(p, o, x, y, deg, k), 8, sharp), fill, lw)
-
-
-def fresh(f, v):
-    """A slime just out of its egg; the hat already drops on it."""
-    p = _sheet(28)
-    foe(p, -8, 78, 1.42, eyes="none", lw=LW, kx=.92)
-    for x, y in ((-2, 26), (22, 26)):
-        p.blot(at(p, [(x, y)])[0], 12.5, INK, .08)
-        p.blot(at(p, [(x, y)])[0], 8, WHT, .08)
-        p.blot(at(p, [(x + 1, y - 3.4)])[0], 3.6, INK, .08)
-    o = [(-70, 48), (-52, 62), (-38, 42), (-20, 60), (-4, 44), (12, 62), (28, 44), (42, 60), (58, 42), (54, 76), (32, 99), (-6, 104), (-44, 98), (-66, 76)]
-    p.shape(sm(at(p, o), 8, tuple(range(9))), WHT, LW)
-    for x, y, r in ((-36, 80, 8), (-8, 88, 5), (24, 78, 7)):
-        p.blot(at(p, [(x, y)])[0], r, COL, .14, .8)
-    _shard(p, 84, 88, 1, 12, [(-20, 12), (-22, -6), (-8, -18), (10, -16), (20, -2), (12, 6), (6, -2), (-4, 10), (-10, 2)], tuple(range(4, 9)) + (0,), lw=6.5)
-    hat(p, 4, -44, 1.06, -16)
-    return _fit(p)
 
 
 def dodge(f, v):
@@ -327,42 +288,6 @@ def _arrow(p, x, y, ang, ln):
     return _fit(p)
 
 
-def shots(f, v):
-    """Behind the lid of a pot: four arrows stick in it."""
-    p = _sheet(33)
-    _man(p, 1.38, None, 8, head=(-42, -54), neck=(-52, -20), hip=(-58, 38), el1=(-34, 14), ha1=(-4, 10), el2=(-84, 12), ha2=(-60, 32),
-         kn1=(-28, 64), ft1=(-26, 101), kn2=(-78, 70), ft2=(-94, 101))
-    _dots(p, (-36, -64), (-22, -63), r=4.6)
-    for x, y, a, l in ((10, -34, -.86, 76), (28, -20, -.4, 72), (28, 50, .36, 66), (8, 66, .74, 58)):
-        _arrow(p, x, y, a, l)
-    # the lid from the side: a rim, a belly, a knob
-    p.stroke(at(p, [(40, 16), (56, 16)]), 13, INK, .05, .05, n=16)
-    p.shape(sm(at(p, [(56, 0), (70, -4), (81, 6), (80, 24), (68, 34), (55, 30), (52, 15)]), 8), WHT, 7)
-    p.shape(sm(at(p, [(-14, -56), (14, -44), (38, -16), (44, 16), (34, 50), (12, 74), (-8, 84)]), 9, (0, 6)), WHT, 8)
-    p.shape(sm(at(p, [(-22, -62), (-8, -64), (-3, -16), (-1, 36), (0, 88), (-14, 91), (-18, 36), (-20, -16)]), 9, (0, 1, 4, 5)), WHT, 7)
-    p.stroke(at(p, [(13, -26), (25, -4), (28, 18)]), 6, INK, .4, .5, n=30)
-    return _fit(p)
-
-
-def heavy(f, v):
-    """A fat pillow over his head, an anvil sinks into it."""
-    p = _sheet(34)
-    _man(p, 1.22, None, 8, head=(-2, 32), neck=(-2, 62), hip=(-4, 82), el1=(50, 52), ha1=(58, 4), el2=(-56, 52), ha2=(-62, 4),
-         kn1=(34, 80), ft1=(28, 103), kn2=(-42, 82), ft2=(-38, 103))
-    _shut(p, (-10, 31), (8, 31), w=6, d=4)
-    back = [(-110, -64), (-80, -66), (-30, -52), (10, -50), (50, -58), (84, -70), (110, -62), (102, -32), (106, 0), (78, 0), (40, 5), (-10, 8), (-60, 6), (-84, 2), (-109, 5), (-104, -30)]
-    p.shape(sm(at(p, back), 9, (0, 6, 8, 14)), WHT, LW)
-    a = [(-66, -34), (-34, -40), (44, -40), (46, -18), (20, -10), (16, 6), (34, 16), (36, 34), (-28, 34), (-26, 16), (-8, 6), (-12, -8), (-38, -16)]
-    p.shape(sm(at(p, a, 6, -62, 6, .98), 7, (0, 2, 3, 7, 8)), COL, LW)
-    p.stroke(at(p, [(-26, -31), (6, -31), (32, -31)], 6, -62, 6, .98), 7, WHT, .3, .5, n=30)
-    front = [(-100, -56), (-66, -56), (-42, -36), (-4, -28), (34, -34), (60, -56), (100, -54), (97, -32), (98, -6), (78, -6), (40, -1), (-10, 2), (-60, 0), (-84, -4), (-100, -2), (-98, -30)]
-    p.poly(sm(at(p, front), 9), WHT)
-    p.stroke(at(p, [(-68, -52), (-52, -44), (-36, -32), (-4, -26), (32, -32), (50, -44), (64, -54)]), 7, INK, .3, .3, n=70)
-    for q in ([(-98, -52), (-82, -36)], [(98, -50), (82, -36)], [(-97, -6), (-82, -18)], [(95, -10), (80, -20)]):
-        p.stroke(at(p, q), 5.5, INK, .1, .6, n=16)
-    return _fit(p)
-
-
 def cover(f, v):
     """The dome of the big button is his turtle shell."""
     p = _sheet(35)
@@ -380,27 +305,6 @@ def cover(f, v):
     return _fit(p)
 
 
-def hold(f, v):
-    """He hugs the big button and keeps the slime off it with his foot."""
-    p = _sheet(36)
-    o = [(36, 100), (36, 78), (54, 66), (50, 44), (62, 24), (80, 20), (96, 34), (106, 66), (110, 99), (76, 105), (50, 104)]
-    p.shape(sm(at(p, o), 9, (0, 8)), WHT, LW)
-    p.stroke(at(p, [(94, 72), (90, 52), (81, 38)]), 5.5, INK, .4, .5, n=30)
-    for q in ([(56, 72), (66, 78), (56, 85)], [(90, 70), (80, 77), (90, 84)]):
-        p.stroke(at(p, q), 5.5, INK, .1, .1, n=24)
-    _man(p, 1.36, None, 8, head=(-14, -64), neck=(-16, -34), hip=(-10, 38), el1=(-16, -30), ha1=(-16, -26), el2=(-16, -30), ha2=(-16, -26),
-         kn1=(22, 58), ft1=(50, 56), kn2=(-30, 70), ft2=(-28, 102))
-    _shut(p, (-24, -64), (-3, -66), w=6.5)
-    button(p, -26, 34, 1.16, 0, deg=-7)
-    # both arms come round from behind and close on the front of it
-    for a, b in (((-69, 6), (-36, 6)), ((17, -5), (-13, -7))):
-        p.stroke(at(p, [a, b]), 17, WHT, press=[(0, 1), (1, 1)], n=30)
-        p.blot(at(p, [b])[0], 8.4, WHT, .04)
-    _limb(p, [(-70, -30), (-102, -10), (-88, 7), (-37, 6)], 9)
-    _limb(p, [(18, -36), (50, -24), (40, -4), (-12, -7)], 9)
-    return _fit(p)
-
-
 BOOK = {n: (g, 1, 1, False) for n, g in (
-    ("rest", rest), ("fifth", fifth), ("streak", streak), ("after", after), ("long", long), ("combo", combo), ("follow", follow), ("fresh", fresh),
-    ("dodge", dodge), ("halt", halt), ("revenge", revenge), ("shell", shell), ("shots", shots), ("heavy", heavy), ("cover", cover), ("hold", hold))}
+    ("rest", rest), ("fifth", fifth), ("streak", streak), ("after", after), ("long", long), ("follow", follow),
+    ("dodge", dodge), ("halt", halt), ("revenge", revenge), ("shell", shell), ("cover", cover))}

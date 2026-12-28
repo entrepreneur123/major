@@ -27,7 +27,7 @@ class_name CardArt
 enum { NO = -1, INK, WHT, PAL, MID, ACC, ACP, GLD }
 
 const PER := 6                       # samples per control segment
-const SCENE_PRISMS: Array[StringName] = [&"finisher", &"frenzy", &"flash", &"charge"]      # (all other scenes are stat cards)
+const SCENE_PRISMS: Array[StringName] = [&"finisher", &"frenzy", &"flash", &"charge", &"ram", &"possum"]      # (all other scenes are stat cards)
 const SCENE_R := 44.5                # a scene's radius in the picture's box (its page is 1.15 radii wide each way)
 const ACCENTS: Dictionary = {&"chain": Pal.CHAIN, &"ninja": Pal.NINJA, &"pirate": Pal.PIRATE, &"mage": Pal.MAGE,
 	&"knight": Pal.KNIGHT, &"archer": Pal.ARCHER, &"axe": Pal.AXE, &"medic": Pal.MEDIC, &"hacker": Pal.HACKER,
@@ -585,7 +585,7 @@ static func _build_prisms() -> void:
 	_begin(&"prism:burst")
 	_b(&"prisms", &"a_pop", 1, 0, -1, 3, 35)
 
-	# 보호막 — a soap bubble
+	# 비눗방울
 	_begin(&"prism:barrier")
 	_man(0, 1, 0.80)
 	_b(&"prisms", &"a_bubble", 0, 0, 0, 0, 31)

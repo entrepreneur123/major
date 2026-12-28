@@ -1,19 +1,27 @@
 class_name Perks
 ## RULE CARDS: ordinary augments that say WHEN they help, next to the plain stats of Deck.STAT_CARDS.
-## Weak on purpose (only a prism may change a run by itself): each is worth about one plain stat card of
-## the same tier IF the player plays to it, less if not. (Measured shares: --tool=cards_meter.)
+## Weak on purpose (only a prism may change a run by itself), but never for nothing.
+##
+## THE BAND. The yardstick is the plain card that asks for no thought: 공격력 강화 of the same tier (희귀, over 36 real rounds with
+## four jobs: +7 % damage). An attack card adds 60 .. 140 % of that, its condition as often as it really comes true; a guard card
+## takes 6 .. 15 % off what the blows cost (방어 강화 희귀: 10 %; the ones that do something else as well may take less); a life-steal card gives 3 .. 8 % of the maximum health back in a
+## round. A new card is measured before it is dealt (test/cards_meter.gd, tools/cards_audit.py), and `--cm-band=stat` finds
+## the one that fell far out of it. Cards for a job that fights differently can be worth more to one job than to another: only one that is
+## worth nothing to a job is kept from it ("needs", "within").
 ##
 ## A card of CARDS has the shape of a STAT_CARDS entry (id, name, group, build, weight, glyph, mods, lines)
 ## plus:
 ##   "mods"   [[&"fx_<name>", 일반, 희귀, 영웅], ...]. An "fx_" key is a free number of the stat sheet
 ##            (Stats: FX KEYS): it starts at 0 and adds up with every copy of the card, up to CAPS. A normal
-##            stat may stand here too (흡혈).
+##            stat may stand here too (흡혈; the cards that bring the skill back sooner carry some 스킬 피해: a skill that comes
+##            more often keeps him from as many basic attacks, and by itself it made no fight shorter).
 ##   "units"  one per mod: "" = a percentage (default), "n" = a plain number (seconds, hits, blades),
 ##            "every" = the key is a RATE and the card says its turn-over ("6초마다" is 1/6): two copies add up right
 ##   "perk"   the id of the rule in start() that reads those keys ("" / missing = the stat sheet does it all)
 ##   "needs"  "skill" = only dealt while the hero has a skill button
 ##            "proc"  = only dealt while his trait / prisms really do damage (Growth's meter)
-##            "far"   = only dealt once the land has enemies that attack from a distance (land 2 has none for long)
+##   "within" px: only dealt to a job that starts its basic attack from no further away than this. The card asks for enemies
+##            next to him, and a shooter hardly ever has any (measured: 바짝 붙기 +0.2 % for the archer, +9 % for the ninja)
 ##
 ## HOW A RULE IS WRITTEN. start(id, p) runs once per run, when the first copy is taken. It registers hooks
 ## with owner &"perk" and reads its strength from the sheet EVERY time (p.stats.get_stat(&"fx_…")): then a
@@ -30,21 +38,22 @@ class_name Perks
 
 ## The most a rule can add up to, however many copies are taken (about three 영웅 copies).
 const CAPS := {
-	&"fx_opener": 0.80, &"fx_stand": 0.30, &"fx_revenge": 0.60,
-	&"fx_near": 0.40, &"fx_far": 0.40, &"fx_rest": 3.50, &"fx_run": 0.35, &"fx_still": 0.50, &"fx_bunch": 0.60, &"fx_last": 1.20,
-	&"fx_streak": 0.45, &"fx_fifth": 2.10, &"fx_after": 0.90, &"fx_long": 0.12, &"fx_weak": 0.60, &"fx_extra": 0.90, &"fx_windup": 1.40,
+	&"fx_opener": 1.60, &"fx_stand": 0.50, &"fx_revenge": 1.40,
+	&"fx_near": 0.80, &"fx_far": 0.85, &"fx_rest": 6.40, &"fx_run": 0.60, &"fx_still": 1.10, &"fx_bunch": 1.30, &"fx_last": 2.00,
+	&"fx_streak": 0.70, &"fx_fifth": 3.60, &"fx_after": 1.40, &"fx_long": 0.16, &"fx_weak": 1.00, &"fx_extra": 1.60, &"fx_windup": 2.80,
 	&"fx_mark": 1.00,
-	&"fx_shell": 0.24, &"fx_shots": 0.60, &"fx_heavy": 0.40, &"fx_push": 2.00, &"fx_cover": 0.45,
-	&"fx_recast": 1.00, &"fx_killrun": 0.40, &"fx_slow": 0.50, &"fx_steady": 0.90,
-	&"fx_leech_skill": 0.09, &"fx_leech_low": 0.054, &"fx_leech_big": 0.135,
-	&"fx_crowd": 0.45, &"fx_brace": 0.50, &"fx_rare": 0.50, &"fx_hold": 0.40, &"fx_escape": 0.90,
-	&"fx_dodge": 0.35, &"fx_halt": 0.50, &"fx_combo": 3.20, &"fx_prompt": 5.00, &"fx_follow": 1.30, &"fx_fresh": 1.50,
-	&"fx_lone": 0.40, &"fx_ranged": 1.40, &"fx_wall": 0.60,
+	&"fx_shell": 0.24, &"fx_cover": 0.45,
+	&"fx_recast": 1.80, &"fx_killrun": 0.60, &"fx_killrun_dmg": 0.50, &"fx_slow": 0.60, &"fx_slow_dmg": 0.42,
+	&"fx_leech_skill": 0.051, &"fx_leech_low": 0.10,
+	&"fx_crowd": 0.60,
+	&"fx_dodge": 0.50, &"fx_halt": 0.80, &"fx_prompt": 6.00, &"fx_follow": 1.60,
+	&"fx_mercy": 0.90, &"fx_timeout": 3.50, &"fx_hush": 0.80,
+	&"fx_lone": 0.90, &"fx_wall": 1.30,
 	# the playthings (PerksToys)
-	&"fx_slip": 0.50, &"fx_splash": 3.80, &"fx_snow": 4.00, &"fx_coins": 0.50, &"fx_rps": 0.50, &"fx_scare": 4.00,
-	&"fx_plane": 0.60, &"fx_close": 3.50, &"fx_balloon": 0.90,
-	&"fx_spring": 0.70, &"fx_star": 0.60, &"fx_flick": 5.00, &"fx_pebble": 3.00, &"fx_flick_dmg": 12.00, &"fx_giftbox": 0.80, &"fx_ouch": 3.00,
-	&"fx_three": 2.50,
+	&"fx_slip": 0.80, &"fx_splash": 6.50, &"fx_snow": 5.50, &"fx_coins": 0.50, &"fx_rps": 0.50, &"fx_scare": 4.00,
+	&"fx_plane": 0.60, &"fx_close": 4.00, &"fx_balloon": 0.90,
+	&"fx_spring": 0.70, &"fx_spring_dmg": 11.00, &"fx_star": 0.60, &"fx_flick": 3.00, &"fx_pebble": 4.20, &"fx_flick_dmg": 18.00, &"fx_giftbox": 1.10, &"fx_ouch": 4.00,
+	&"fx_three": 7.90,
 }
 
 ## The second line of every life-steal card: their shared budget (Player.LS_ROUND; cards_check compares the two).
@@ -53,134 +62,118 @@ const LEECH_LINE := "한 스테이지에 체력의 24%까지"
 const CARDS: Array[Dictionary] = [
 	# --- 흡혈: the only ordinary cards that give health back (Player.leech holds their shared budget) ---
 	{"id": &"leech", "name": "흡혈", "group": "방", "build": "생존", "weight": 8.0, "glyph": "흡",
-		"mods": [[&"lifesteal", 0.005, 0.007, 0.010]], "lines": ["준 피해의 {0}%만큼 체력 회복", LEECH_LINE]},
+		"mods": [[&"lifesteal", 0.003, 0.004, 0.006]], "lines": ["준 피해의 {0}%만큼 체력 회복", LEECH_LINE]},
 	{"id": &"leech_skill", "name": "스킬 흡혈", "group": "방", "build": "스킬", "weight": 7.0, "glyph": "술", "needs": "skill",
-		"mods": [[&"fx_leech_skill", 0.014, 0.020, 0.030]], "lines": ["스킬로 준 피해의 {0}%만큼 체력 회복", LEECH_LINE], "perk": &"leech_skill"},
+		"mods": [[&"fx_leech_skill", 0.009, 0.012, 0.017]], "lines": ["스킬로 준 피해의 {0}%만큼 체력 회복", LEECH_LINE], "perk": &"leech_skill"},
 	{"id": &"leech_low", "name": "위급할 때 흡혈", "group": "방", "build": "생존", "weight": 7.0, "glyph": "위",
-		"mods": [[&"fx_leech_low", 0.008, 0.012, 0.018]], "lines": ["체력이 절반 아래면 준 피해의 {0}%만큼 회복", LEECH_LINE], "perk": &"leech_low"},
-	{"id": &"leech_big", "name": "보스 흡혈", "group": "방", "build": "강적", "weight": 7.0, "glyph": "큰",
-		"mods": [[&"fx_leech_big", 0.020, 0.030, 0.045]], "lines": ["정예·보스에게 준 피해의 {0}%만큼 체력 회복", LEECH_LINE], "perk": &"leech_big"},
+		"mods": [[&"fx_leech_low", 0.016, 0.023, 0.034]], "lines": ["체력이 절반 아래면 준 피해의 {0}%만큼 회복", LEECH_LINE], "perk": &"leech_low"},
 	# --- where the hero stands ---
-	{"id": &"near", "name": "바짝 붙기", "group": "공", "build": "", "weight": 8.0, "glyph": "붙",
-		"mods": [[&"fx_near", 0.08, 0.12, 0.17]], "lines": ["바로 앞의 적에게 피해 +{0}%"], "perk": &"near"},
+	{"id": &"near", "name": "바짝 붙기", "group": "공", "build": "", "weight": 8.0, "glyph": "붙", "within": 150.0,
+		"mods": [[&"fx_near", 0.15, 0.22, 0.32]], "lines": ["바로 앞의 적에게 피해 +{0}%"], "perk": &"near"},
 	{"id": &"far", "name": "거리 두기", "group": "공", "build": "", "weight": 8.0, "glyph": "멀",
-		"mods": [[&"fx_far", 0.08, 0.12, 0.17]], "lines": ["멀리 떨어진 적에게 피해 +{0}%"], "perk": &"far"},
+		"mods": [[&"fx_far", 0.16, 0.24, 0.34]], "lines": ["멀리 떨어진 적에게 피해 +{0}%"], "perk": &"far"},
 	{"id": &"run", "name": "달리며 치기", "group": "공", "build": "기동", "weight": 8.0, "glyph": "달",
-		"mods": [[&"fx_run", 0.07, 0.10, 0.14]], "lines": ["움직이는 동안 주는 피해 +{0}%"], "perk": &"run"},
+		"mods": [[&"fx_run", 0.12, 0.17, 0.25]], "lines": ["움직이는 동안 주는 피해 +{0}%"], "perk": &"run"},
 	{"id": &"still", "name": "제자리 공격", "group": "공", "build": "평타", "weight": 8.0, "glyph": "섬",
-		"mods": [[&"fx_still", 0.11, 0.16, 0.23]], "lines": ["멈춰 서 있는 동안 공격 속도 +{0}%"], "perk": &"still"},
+		"mods": [[&"fx_still", 0.22, 0.32, 0.46]], "lines": ["멈춰 서 있는 동안 공격 속도 +{0}%"], "perk": &"still"},
 	{"id": &"stand", "name": "버티기", "group": "방", "build": "생존", "weight": 8.0, "glyph": "버",
-		"mods": [[&"fx_stand", 0.08, 0.12, 0.17]], "lines": ["멈춰 서 있는 동안 받는 피해 -{0}%"], "perk": &"stand"},
+		"mods": [[&"fx_stand", 0.12, 0.18, 0.26]], "lines": ["멈춰 서 있는 동안 받는 피해 -{0}%, 밀리지도 않는다"], "perk": &"stand"},
 	# --- whom he hits ---
 	{"id": &"opener", "name": "첫 타격", "group": "공", "build": "", "weight": 8.0, "glyph": "첫",
-		"mods": [[&"fx_opener", 0.14, 0.20, 0.30]], "lines": ["체력이 가득 찬 적에게 피해 +{0}%"], "perk": &"opener"},
+		"mods": [[&"fx_opener", 0.26, 0.38, 0.55]], "lines": ["체력이 가득 찬 적에게 피해 +{0}%"], "perk": &"opener"},
 	{"id": &"weak", "name": "약해진 적", "group": "공", "build": "치명", "weight": 8.0, "glyph": "약",
-		"mods": [[&"fx_weak", 0.17, 0.25, 0.35]], "lines": ["체력이 절반 아래인 적에게 치명타 확률 +{0}%"], "perk": &"weak"},
+		"mods": [[&"fx_weak", 0.35, 0.50, 0.70]], "lines": ["체력이 절반 아래인 적에게 치명타 확률 +{0}%"], "perk": &"weak"},
 	{"id": &"bunch", "name": "몰아 잡기", "group": "공", "build": "", "weight": 8.0, "glyph": "몰",
-		"mods": [[&"fx_bunch", 0.12, 0.18, 0.26]], "lines": ["셋 이상 모여 있는 적에게 피해 +{0}%"], "perk": &"bunch"},
+		"mods": [[&"fx_bunch", 0.25, 0.36, 0.52]], "lines": ["셋 이상 모여 있는 적에게 피해 +{0}%"], "perk": &"bunch"},
 	{"id": &"last", "name": "남은 적 잡기", "group": "공", "build": "강적", "weight": 8.0, "glyph": "끝",
-		"mods": [[&"fx_last", 0.24, 0.35, 0.50]], "lines": ["적이 셋 이하로 남으면 피해 +{0}%"], "perk": &"last"},
+		"mods": [[&"fx_last", 0.38, 0.55, 0.80]], "lines": ["적이 셋 이하로 남으면 피해 +{0}%"], "perk": &"last"},
 	{"id": &"windup", "name": "먼저 때리기", "group": "공", "build": "", "weight": 8.0, "glyph": "먼",
-		"mods": [[&"fx_windup", 0.28, 0.40, 0.60]], "lines": ["공격하려는 적에게 피해 +{0}%"], "perk": &"windup"},
+		"mods": [[&"fx_windup", 0.55, 0.80, 1.15]], "lines": ["공격하려는 적에게 피해 +{0}%"], "perk": &"windup"},
 	{"id": &"lone", "name": "외톨이 잡기", "group": "공", "build": "강적", "weight": 5.0, "glyph": "혼",
-		"mods": [[&"fx_lone", 0.09, 0.13, 0.18]], "lines": ["옆에 다른 적이 없는 적에게 피해 +{0}%"], "perk": &"lone"},
-	{"id": &"ranged", "name": "원거리 적 잡기", "group": "공", "build": "", "weight": 4.0, "glyph": "원", "needs": "far",
-		"mods": [[&"fx_ranged", 0.28, 0.40, 0.56]], "lines": ["멀리서 공격하는 적에게 피해 +{0}%"], "perk": &"ranged"},
+		"mods": [[&"fx_lone", 0.18, 0.26, 0.37]], "lines": ["옆에 다른 적이 없는 적에게 피해 +{0}%"], "perk": &"lone"},
 	{"id": &"wall", "name": "벽에 몰아 치기", "group": "공", "build": "", "weight": 8.0, "glyph": "벽",
-		"mods": [[&"fx_wall", 0.13, 0.19, 0.27]], "lines": ["벽 가까이 있는 적에게 피해 +{0}%"], "perk": &"wall"},
+		"mods": [[&"fx_wall", 0.25, 0.36, 0.52]], "lines": ["벽 가까이 있는 적에게 피해 +{0}%"], "perk": &"wall"},
 	{"id": &"mark", "name": "특성 이어 치기", "group": "공", "build": "특성", "weight": 8.0, "glyph": "이", "needs": "proc",
 		"mods": [[&"fx_mark", 0.20, 0.30, 0.42]], "lines": ["특성에 맞은 적에게 3초 동안 피해 +{0}%"], "perk": &"mark"},
 	# --- when he hits ---
 	{"id": &"rest", "name": "쉬었다 치기", "group": "공", "build": "평타", "weight": 8.0, "glyph": "숨",
-		"mods": [[&"fx_rest", 0.70, 1.00, 1.50]], "lines": ["1초 쉰 뒤 첫 평타 피해 +{0}%"], "perk": &"rest"},
+		"mods": [[&"fx_rest", 1.2, 1.75, 2.5]], "lines": ["1초 쉰 뒤 첫 평타 피해 +{0}%"], "perk": &"rest"},
 	{"id": &"fifth", "name": "다섯 번째 평타", "group": "공", "build": "평타", "weight": 8.0, "glyph": "오",
-		"mods": [[&"fx_fifth", 0.40, 0.60, 0.90]], "lines": ["평타 5번째마다 피해 +{0}%"], "perk": &"fifth"},
+		"mods": [[&"fx_fifth", 0.70, 1.0, 1.5]], "lines": ["평타 5번째마다 피해 +{0}%"], "perk": &"fifth"},
 	{"id": &"streak", "name": "안 맞고 때리기", "group": "공", "build": "평타", "weight": 8.0, "glyph": "연",
-		"mods": [[&"fx_streak", 0.08, 0.12, 0.18]], "lines": ["안 맞고 30번 때리면 맞을 때까지 피해 +{0}%"], "perk": &"streak"},
+		"mods": [[&"fx_streak", 0.14, 0.20, 0.28]], "lines": ["안 맞고 30번 때리면 맞을 때까지 피해 +{0}%"], "perk": &"streak"},
 	{"id": &"after", "name": "스킬 뒤 평타", "group": "공", "build": "스킬", "weight": 8.0, "glyph": "뒤", "needs": "skill",
-		"mods": [[&"fx_after", 0.19, 0.28, 0.40]], "lines": ["스킬이 끝난 뒤 3초 동안 평타 피해 +{0}%"], "perk": &"after"},
+		"mods": [[&"fx_after", 0.28, 0.40, 0.58]], "lines": ["스킬이 끝난 뒤 3초 동안 평타 피해 +{0}%"], "perk": &"after"},
 	{"id": &"long", "name": "오래 싸우기", "group": "공", "build": "강적", "weight": 8.0, "glyph": "긴",
-		"mods": [[&"fx_long", 0.02, 0.03, 0.045]], "lines": ["싸움 5초마다 피해 +{0}%, 5번까지"], "perk": &"long"},
+		"mods": [[&"fx_long", 0.03, 0.045, 0.065]], "lines": ["싸움 5초마다 피해 +{0}%, 5번까지"], "perk": &"long"},
 	{"id": &"extra", "name": "치명타 덤", "group": "공", "build": "치명", "weight": 8.0, "glyph": "덤",
-		"mods": [[&"fx_extra", 0.20, 0.28, 0.40]], "lines": ["치명타가 나면 그 피해의 {0}%를 한 번 더 준다"], "perk": &"extra"},
-	{"id": &"combo", "name": "평타 뒤 스킬", "group": "공", "build": "스킬", "weight": 8.0, "glyph": "콤", "needs": "skill",
-		"mods": [[&"fx_combo", 0.55, 0.80, 1.15]], "lines": ["3초 안에 평타로 때린 적에게 스킬 피해 +{0}%"], "perk": &"combo"},
+		"mods": [[&"fx_extra", 0.35, 0.50, 0.72]], "lines": ["치명타가 나면 그 피해의 {0}%를 한 번 더 준다"], "perk": &"extra"},
 	{"id": &"follow", "name": "스킬 뒤 특성", "group": "공", "build": "특성", "weight": 8.0, "glyph": "따", "needs": "proc",
-		"mods": [[&"fx_follow", 0.21, 0.31, 0.44]], "lines": ["스킬을 쓰면 5초 동안 특성·프리즘 피해 +{0}%"], "perk": &"follow"},
-	{"id": &"fresh", "name": "새 적에게 특성", "group": "공", "build": "특성", "weight": 8.0, "glyph": "맏", "needs": "proc",
-		"mods": [[&"fx_fresh", 0.25, 0.36, 0.54]], "lines": ["적마다 처음 맞는 특성·프리즘 피해 +{0}%"], "perk": &"fresh"},
+		"mods": [[&"fx_follow", 0.30, 0.42, 0.60]], "lines": ["스킬을 쓰면 5초 동안 특성·프리즘 피해 +{0}%"], "perk": &"follow"},
 	{"id": &"dodge", "name": "피하고 때리기", "group": "공", "build": "기동", "weight": 8.0, "glyph": "피",
-		"mods": [[&"fx_dodge", 0.07, 0.10, 0.14]], "lines": ["빨간 자리에서 빠져나오면 3초 동안 피해 +{0}%"], "perk": &"dodge"},
+		"mods": [[&"fx_dodge", 0.11, 0.16, 0.23]], "lines": ["빨간 자리에서 빠져나오면 3초 동안 피해와 이동 속도 +{0}%"], "perk": &"dodge"},
 	{"id": &"halt", "name": "달리다 멈추기", "group": "공", "build": "기동", "weight": 8.0, "glyph": "멈",
-		"mods": [[&"fx_halt", 0.10, 0.15, 0.21]], "lines": ["1초 달리다 멈추면 2초 동안 피해 +{0}%"], "perk": &"halt"},
+		"mods": [[&"fx_halt", 0.17, 0.24, 0.35]], "lines": ["1초 달리다 멈추면 2초 동안 피해 +{0}%"], "perk": &"halt"},
 	{"id": &"revenge", "name": "되갚기", "group": "공", "build": "생존", "weight": 8.0, "glyph": "갚",
-		"mods": [[&"fx_revenge", 0.12, 0.18, 0.26]], "lines": ["맞은 뒤 4초 동안 피해 +{0}%"], "perk": &"revenge"},
+		"mods": [[&"fx_revenge", 0.28, 0.40, 0.58]], "lines": ["맞은 뒤 6초 동안 피해 +{0}%"], "perk": &"revenge"},
 	# --- what hits him ---
 	{"id": &"shell", "name": "시작 보호막", "group": "방", "build": "생존", "weight": 8.0, "glyph": "막",
 		"mods": [[&"fx_shell", 0.04, 0.06, 0.09]], "lines": ["스테이지 시작 때 체력의 {0}%만큼 보호막"], "perk": &"shell"},
-	{"id": &"shots", "name": "원거리 방어", "group": "방", "build": "생존", "weight": 7.0, "glyph": "화", "needs": "far",
-		"mods": [[&"fx_shots", 0.20, 0.30, 0.42]], "lines": ["멀리서 온 공격에 받는 피해 -{0}%"], "perk": &"shots"},
-	{"id": &"heavy", "name": "큰 공격 방어", "group": "방", "build": "생존", "weight": 8.0, "glyph": "대",
-		"mods": [[&"fx_heavy", 0.08, 0.12, 0.17]], "lines": ["체력을 10% 넘게 깎는 공격의 피해 -{0}%"], "perk": &"heavy"},
 	{"id": &"cover", "name": "스킬 방어", "group": "방", "build": "스킬", "weight": 8.0, "glyph": "덮", "needs": "skill",
 		"mods": [[&"fx_cover", 0.10, 0.15, 0.21]], "lines": ["스킬을 쓰면 3초 동안 받는 피해 -{0}%"], "perk": &"cover"},
-	{"id": &"hold", "name": "스킬 아껴 두기", "group": "방", "build": "스킬", "weight": 5.0, "glyph": "아", "needs": "skill",
-		"mods": [[&"fx_hold", 0.09, 0.14, 0.19]], "lines": ["스킬이 준비되어 있으면 받는 피해 -{0}%"], "perk": &"hold"},
 	{"id": &"crowd", "name": "둘러싸여 버티기", "group": "방", "build": "생존", "weight": 8.0, "glyph": "둘",
-		"mods": [[&"fx_crowd", 0.10, 0.15, 0.21]], "lines": ["가까운 적이 셋 이상이면 받는 피해 -{0}%"], "perk": &"crowd"},
-	{"id": &"brace", "name": "맞은 뒤 막기", "group": "방", "build": "생존", "weight": 5.0, "glyph": "또",
-		"mods": [[&"fx_brace", 0.11, 0.16, 0.23]], "lines": ["맞은 뒤 3초 동안 받는 피해 -{0}%"], "perk": &"brace"},
-	{"id": &"rare", "name": "한 대 덜 아프게", "group": "방", "build": "생존", "weight": 8.0, "glyph": "한",
-		"mods": [[&"fx_rare", 0.08, 0.12, 0.17]], "lines": ["10초 동안 안 맞으면 다음에 맞는 피해 -{0}%"], "perk": &"rare"},
-	{"id": &"push", "name": "밀어내기", "group": "방", "build": "평타", "weight": 7.0, "glyph": "밀",
-		"mods": [[&"fx_push", 0.40, 0.60, 0.90]], "lines": ["평타가 적을 {0}% 더 멀리 밀어낸다"], "perk": &"push"},
+		"mods": [[&"fx_crowd", 0.16, 0.23, 0.33]], "lines": ["가까운 적이 셋 이상이면 받는 피해 -{0}%"], "perk": &"crowd"},
+	# --- a moment in which nothing hurts him (Untouchable: what it looks like) ---
+	{"id": &"mercy", "name": "한 대면 됐지", "group": "방", "build": "생존", "weight": 8.0, "glyph": "됐",
+		"mods": [[&"fx_mercy", 0.30, 0.45, 0.70]], "units": ["n"], "lines": ["맞고 나서 무적인 시간이 {0}초 길어진다"], "perk": &"mercy"},
+	{"id": &"timeout", "name": "타임!", "group": "방", "build": "생존", "weight": 8.0, "glyph": "타",
+		"mods": [[&"fx_timeout", 1.0, 1.5, 2.2]], "units": ["n"], "lines": ["체력 30% 아래에서 맞으면 {0}초 무적, 스테이지마다 한 번"], "perk": &"timeout"},
+	{"id": &"hush", "name": "방해 금지", "group": "방", "build": "스킬", "weight": 8.0, "glyph": "금", "needs": "skill",
+		"mods": [[&"fx_hush", 0.30, 0.40, 0.60]], "units": ["n"], "lines": ["스킬을 쓰면 {0}초 동안 무적, 4초에 한 번"], "perk": &"hush"},
 	# --- moving and casting ---
 	{"id": &"recast", "name": "적중 충전", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "충", "needs": "skill",
-		"mods": [[&"fx_recast", 0.20, 0.30, 0.45]], "units": ["n"], "lines": ["스킬에 맞은 적마다 쿨타임 -{0}초, 5명까지"], "perk": &"recast"},
+		"mods": [[&"fx_recast", 0.35, 0.50, 0.75], [&"skill_dmg", 0.10, 0.15, 0.22]], "units": ["n", ""], "lines": ["스킬에 맞은 적마다 쿨타임 -{0}초, 5명까지", "스킬 피해 +{1}%"], "perk": &"recast"},
 	{"id": &"killrun", "name": "잡고 달리기", "group": "유", "build": "기동", "weight": 8.0, "glyph": "잡",
-		"mods": [[&"fx_killrun", 0.09, 0.13, 0.18]], "lines": ["처치하면 2초 동안 이동 속도 +{0}%"], "perk": &"killrun"},
+		"mods": [[&"fx_killrun", 0.15, 0.22, 0.32], [&"fx_killrun_dmg", 0.08, 0.12, 0.17]], "lines": ["처치하면 2초 동안 이동 속도 +{0}%", "그동안 피해 +{1}%"], "perk": &"killrun"},
 	{"id": &"slow", "name": "발목 잡기", "group": "유", "build": "기동", "weight": 8.0, "glyph": "발",
-		"mods": [[&"fx_slow", 0.14, 0.20, 0.28]], "lines": ["때린 적이 2초 동안 {0}% 느려진다"], "perk": &"slow"},
-	{"id": &"escape", "name": "급히 피하기", "group": "유", "build": "기동", "weight": 8.0, "glyph": "급",
-		"mods": [[&"fx_escape", 0.15, 0.22, 0.32]], "lines": ["빨간 자리 안에서는 이동 속도 +{0}%"], "perk": &"escape"},
+		"mods": [[&"fx_slow", 0.20, 0.30, 0.42], [&"fx_slow_dmg", 0.07, 0.10, 0.14]], "lines": ["때린 적이 2초 동안 {0}% 느려진다", "느려진 적에게 피해 +{1}%"], "perk": &"slow"},
 	{"id": &"prompt", "name": "스킬 바로 쓰기", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "바", "needs": "skill",
-		"mods": [[&"fx_prompt", 1.3, 1.8, 2.3]], "units": ["n"], "lines": ["스킬이 준비되고 1초 안에 쓰면 쿨타임 -{0}초"], "perk": &"prompt"},
-	{"id": &"steady", "name": "덜 밀리기", "group": "유", "build": "생존", "weight": 7.0, "glyph": "덜",
-		"mods": [[&"fx_steady", 0.40, 0.60, 0.80]], "lines": ["맞았을 때 밀리고 멈추는 정도 -{0}%"], "perk": &"steady"},
+		"mods": [[&"fx_prompt", 2.0, 3.0, 4.0], [&"skill_dmg", 0.14, 0.20, 0.30]], "units": ["n", ""], "lines": ["스킬이 준비되고 1초 안에 쓰면 쿨타임 -{0}초", "스킬 피해 +{1}%"], "perk": &"prompt"},
 	# --- playthings: one sees them on the floor (PerksToys) ---
 	{"id": &"slip", "name": "바나나 껍질", "group": "유", "build": "기동", "weight": 12.0, "glyph": "바",
-		"mods": [[&"fx_slip", 0.16667, 0.20, 0.25]], "units": ["every"], "lines": ["달리면 {0}초마다 껍질을 흘린다. 밟은 적은 옆 적까지 넘어뜨린다"], "perk": &"slip"},
+		"mods": [[&"fx_slip", 0.333333, 0.416667, 0.555556]], "units": ["every"], "lines": ["달리면 {0}초마다 껍질을 흘린다. 밟은 적은 넘어져 피해 600%, 옆 적도 넘어진다"], "perk": &"slip"},
 	{"id": &"splash", "name": "물풍선", "group": "공", "build": "스킬", "weight": 12.0, "glyph": "물", "needs": "skill",
-		"mods": [[&"fx_splash", 0.90, 1.30, 1.90]], "lines": ["스킬을 쓰면 물풍선도 던진다. 피해 {0}%, 젖은 적은 2초 느려진다"], "perk": &"splash"},
+		"mods": [[&"fx_splash", 1.3, 1.9, 2.8]], "lines": ["스킬을 쓰면 물풍선도 던진다. 피해 {0}%, 젖은 적은 2초 느려진다"], "perk": &"splash"},
 	{"id": &"snow", "name": "눈덩이", "group": "공", "build": "기동", "weight": 12.0, "glyph": "눈",
-		"mods": [[&"fx_snow", 0.60, 0.80, 1.15]], "lines": ["달리면 눈덩이가 커지고, 멈추면 굴러가 피해 {0}%"], "perk": &"snow"},
+		"mods": [[&"fx_snow", 1.1, 1.5, 2.2]], "lines": ["달리면 눈덩이가 커지고, 멈추면 굴러가 피해 {0}%"], "perk": &"snow"},
 	{"id": &"coins", "name": "동전 줍기", "group": "공", "build": "치명", "weight": 12.0, "glyph": "동",
-		"mods": [[&"fx_coins", 0.10, 0.125, 0.166667]], "units": ["every"], "lines": ["쓰러진 적의 동전을 {0}개 주우면 다음 평타는 피해 2배 치명타"], "perk": &"coins"},
+		"mods": [[&"fx_coins", 0.166667, 0.20, 0.25]], "units": ["every"], "lines": ["쓰러진 적의 동전을 {0}개 주우면 다음 평타는 피해 3배 치명타"], "perk": &"coins"},
 	{"id": &"rps", "name": "가위바위보", "group": "유", "build": "", "weight": 9.0, "glyph": "가",
 		"mods": [[&"fx_rps", 0.09, 0.13, 0.19]], "lines": ["스테이지마다 가위는 공격 속도, 바위는 방어, 보는 스킬 충전 +{0}%"], "perk": &"rps"},
 	{"id": &"scare", "name": "허수아비", "group": "방", "build": "스킬", "weight": 12.0, "glyph": "허", "needs": "skill",
 		"mods": [[&"fx_scare", 1.6, 2.0, 2.5]], "units": ["n"], "lines": ["스킬을 쓴 자리에 {0}초 동안 허수아비가 서서 적을 속인다"], "perk": &"scare"},
 	{"id": &"plane", "name": "종이비행기", "group": "공", "build": "특성", "weight": 12.0, "glyph": "종",
-		"mods": [[&"fx_plane", 0.142857, 0.166667, 0.20]], "units": ["every"], "lines": ["{0}초마다 종이비행기가 가장 먼 적에게 피해 200%"], "perk": &"plane"},
+		"mods": [[&"fx_plane", 0.142857, 0.166667, 0.20]], "units": ["every"], "lines": ["{0}초마다 종이비행기가 가장 먼 적에게 피해 750%"], "perk": &"plane"},
 	{"id": &"close", "name": "아슬아슬", "group": "유", "build": "스킬", "weight": 12.0, "glyph": "아", "needs": "skill",
-		"mods": [[&"fx_close", 0.70, 1.00, 1.40]], "units": ["n"], "lines": ["공격을 아슬아슬하게 피하면 스킬 쿨타임 -{0}초"], "perk": &"close"},
+		"mods": [[&"fx_close", 1.0, 1.5, 2.2], [&"skill_dmg", 0.14, 0.20, 0.30]], "units": ["n", ""], "lines": ["아슬아슬하게 피하면 스킬 쿨타임 -{0}초", "스킬 피해 +{1}%"], "perk": &"close"},
 	{"id": &"balloon", "name": "풍선", "group": "방", "build": "생존", "weight": 12.0, "glyph": "풍",
-		"mods": [[&"fx_balloon", 0.25, 0.35, 0.50]], "lines": ["스테이지마다 처음 맞을 때 풍선이 대신 터져 피해 -{0}%, 가까운 적은 밀려난다"], "perk": &"balloon"},
+		"mods": [[&"fx_balloon", 0.18, 0.25, 0.36]], "lines": ["스테이지마다 처음 맞을 때 풍선이 대신 터져 피해 -{0}%, 가까운 적은 밀려난다"], "perk": &"balloon"},
 	{"id": &"spring", "name": "용수철 신발", "group": "유", "build": "기동", "weight": 12.0, "glyph": "용",
-		"mods": [[&"fx_spring", 0.22, 0.32, 0.45]], "lines": ["벽으로 달려가면 튕겨 난다. 내려선 뒤 1초까지 이동 속도 +{0}%, 받는 피해도 그만큼 감소"], "perk": &"spring"},
+		"mods": [[&"fx_spring", 0.26, 0.36, 0.50], [&"fx_spring_dmg", 2.5, 3.5, 5.0]],
+		"lines": ["벽에 튕기면 1초 동안 이동 속도·방어 +{0}%", "내려서며 밟은 적에게 피해 {1}%"], "perk": &"spring"},
 	{"id": &"star", "name": "별 줍기", "group": "공", "build": "", "weight": 12.0, "glyph": "별",
-		"mods": [[&"fx_star", 0.07, 0.10, 0.15]], "lines": ["스테이지마다 별이 하나 떨어진다. 8초 안에 주우면 스테이지 끝까지 피해 +{0}%"], "perk": &"star"},
+		"mods": [[&"fx_star", 0.09, 0.13, 0.18]], "lines": ["스테이지마다 별이 하나 떨어진다. 8초 안에 주우면 스테이지 끝까지 피해 +{0}%"], "perk": &"star"},
 	{"id": &"flick", "name": "딱밤", "group": "방", "build": "생존", "weight": 12.0, "glyph": "딱",
-		"mods": [[&"fx_flick", 2.0, 2.5, 3.0], [&"fx_flick_dmg", 2.5, 3.5, 5.0]], "units": ["n", ""],
-		"lines": ["스테이지가 시작되면 가장 가까운 적에게 딱밤! {0}초 동안 어질어질, 피해 {1}%"], "perk": &"flick"},
+		"mods": [[&"fx_flick", 1.2, 1.5, 2.0], [&"fx_flick_dmg", 4.0, 5.5, 8.0]], "units": ["n", ""],
+		"lines": ["8초마다 가장 가까운 적에게 딱밤! {0}초 동안 어질어질, 피해 {1}%"], "perk": &"flick"},
 	{"id": &"pebble", "name": "돌멩이 줍기", "group": "공", "build": "평타", "weight": 12.0, "glyph": "돌",
-		"mods": [[&"fx_pebble", 0.40, 0.55, 0.80]], "lines": ["평타와 함께 돌멩이를 던져 두 번 맞힌다. 피해 {0}%씩. 주우면 바로 또 던진다"], "perk": &"pebble"},
+		"mods": [[&"fx_pebble", 0.85, 1.2, 1.7]], "lines": ["평타와 함께 돌멩이를 던져 두 번 맞힌다. 피해 {0}%씩. 주우면 바로 또 던진다"], "perk": &"pebble"},
 	{"id": &"giftbox", "name": "깜짝 상자", "group": "유", "build": "", "weight": 12.0, "glyph": "깜",
-		"mods": [[&"fx_giftbox", 0.16, 0.24, 0.34]], "lines": ["스테이지마다 깜짝 상자! 10초 동안 이동 속도, 공격 속도, 피해, 방어 중 하나 +{0}%"], "perk": &"giftbox"},
+		"mods": [[&"fx_giftbox", 0.24, 0.34, 0.48]], "lines": ["스테이지마다 깜짝 상자! 10초 동안 이동 속도, 공격 속도, 피해, 방어 중 하나 +{0}%"], "perk": &"giftbox"},
 	{"id": &"ouch", "name": "엄살", "group": "방", "build": "생존", "weight": 12.0, "glyph": "엄",
-		"mods": [[&"fx_ouch", 1.0, 1.4, 1.8]], "units": ["n"], "lines": ["맞으면 엄살을 부린다. 가까운 적이 {0}초 동안 멍하니 쳐다본다 (5초마다)"], "perk": &"ouch"},
+		"mods": [[&"fx_ouch", 1.6, 2.2, 3.0]], "units": ["n"], "lines": ["맞으면 엄살을 부린다. 가까운 적이 {0}초 동안 멍하니 쳐다본다 (5초마다)"], "perk": &"ouch"},
 	{"id": &"three", "name": "하나 둘 셋", "group": "공", "build": "스킬", "weight": 6.0, "glyph": "셋", "needs": "skill",
-		"mods": [[&"fx_three", 0.42, 0.60, 0.90]], "lines": ["세 번째 스킬마다 피해 +{0}%"], "perk": &"three"},
+		"mods": [[&"fx_three", 1.6, 2.3, 3.3]], "lines": ["세 번째 스킬마다 피해 +{0}%"], "perk": &"three"},
 ]
 
 const OWNER := &"perk"
@@ -198,44 +191,51 @@ const FIFTH := 5
 const STREAK_HITS := 30
 const AFTER_TIME := 3.0
 const COVER_TIME := 3.0
-const REVENGE_TIME := 4.0
+const REVENGE_TIME := 6.0
 const MARK_TIME := 3.0
 const LONG_STEP := 5.0              # seconds of the round per step
 const LONG_MAX := 5
 const EXTRA_DELAY := 0.07
-const HEAVY_FROM := 0.10            # share of max health (after armour) that makes it a big attack
 const RECAST_MAX := 5               # enemies per cast that count
 const KILLRUN_TIME := 2.0
 const SLOW_TIME := 2.0
 const LONE_R := 130.0               # nobody else within this many px of it (bodies' centres)
 const WALL_R := 90.0                # px from an edge of the floor to the enemy's edge
-const TAP_TIME := 3.0
 const FOLLOW_TIME := 5.0
 const DODGE_TIME := 3.0
 const HALT_RUN := 1.0               # seconds of running before the stop
 const HALT_TIME := 2.0
 const CROWD_N := 3                  # enemies ...
 const CROWD_R := 120.0              # ... this close: px from the hero to their edge (as 주먹세례)
-const BRACE_TIME := 3.0
-const RARE_TIME := 10.0
 const PROMPT_TIME := 1.0
-const PROC_SHARE := 0.04            # share of his damage that must come from procs for a "proc" card
+const PROC_SHARE := 0.10            # share of his damage that must come from procs for a "proc" card: +36 % of less is not felt
+const TIMEOUT_AT := 0.30             # share of his health: a blow that leaves him less than this
+const HUSH_GAP := 4.0               # s from one to the next, however fast his skills come back
 const CUE_GAP := 0.6                # seconds between two cues, whichever rules they belong to
 const M_MARK := &"perk_mark"        # enemy meta: marked by the trait until this world time
-const M_TAP := &"perk_tap"          # ... struck by a basic attack: a skill hits it harder until this world time
-const M_FRESH := &"perk_fresh"      # ... the trait has struck it once
 
 
-## May this card be dealt to this hero now?
+## Cards that are gone, and the one that does their work now: a run that was saved with one goes on with the other.
+const RENAMED := {
+	&"leech_big": &"leech", &"brace": &"mercy", &"rare": &"def", &"heavy": &"def", &"shots": &"def", &"hold": &"cover", &"steady": &"stand",
+	&"escape": &"dodge", &"push": &"wall", &"ranged": &"windup", &"combo": &"skill", &"fresh": &"opener",
+}
+
+
+static func current(id: StringName) -> StringName:
+	return RENAMED.get(id, id)
+
+
+## May this card be dealt to this hero now? (`c`: an ordinary card or a prism)
 static func allowed(c: Dictionary, p: Player) -> bool:
+	if p.job != null and p.job.engage() > float(c.get("within", INF)):
+		return false
 	match String(c.get("needs", "")):
 		"skill":
 			return p.job != null and p.job.skill_label != ""
 		"proc":
 			var st := Growth.attach(p)
 			return st.total <= 0.0 or st.proc >= st.total * PROC_SHARE
-		"far":
-			return G.dir == null or G.dir.stage >= Formations.first_far(Land.cur)
 	return true
 
 
@@ -250,7 +250,6 @@ static func start(id: StringName, p: Player) -> void:
 	match id:
 		&"leech_skill": _leech_skill(p)
 		&"leech_low": _leech_low(p)
-		&"leech_big": _leech_big(p)
 		&"near": _near(p)
 		&"far": _far(p)
 		&"run": _run(p)
@@ -270,27 +269,19 @@ static func start(id: StringName, p: Player) -> void:
 		&"extra": _extra(p)
 		&"revenge": _revenge(p)
 		&"shell": _shell(p)
-		&"shots": _shots(p)
-		&"heavy": _heavy(p)
 		&"cover": _cover(p)
-		&"push": _push(p)
 		&"recast": _recast(p)
 		&"killrun": _killrun(p)
 		&"slow": _slow(p)
-		&"steady": _steady(p)
 		&"lone": _lone(p)
-		&"ranged": _ranged(p)
 		&"wall": _wall(p)
-		&"combo": _combo(p)
 		&"follow": _follow(p)
-		&"fresh": _fresh(p)
 		&"dodge": _dodge(p)
 		&"halt": _halt(p)
-		&"hold": _hold(p)
 		&"crowd": _crowd(p)
-		&"brace": _brace(p)
-		&"rare": _rare(p)
-		&"escape": _escape(p)
+		&"mercy": _mercy(p)
+		&"timeout": _timeout(p)
+		&"hush": _hush(p)
 		&"prompt": _prompt(p)
 		_:
 			push_error("Perks: no rule '%s'" % id)
@@ -380,12 +371,6 @@ static func _leech_low(p: Player) -> void:
 			p.leech(h.amount * p.stats.get_stat(&"fx_leech_low")), OWNER)
 
 
-static func _leech_big(p: Player) -> void:
-	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
-		if h.is_direct() and e.big():
-			p.leech(h.amount * p.stats.get_stat(&"fx_leech_big")), OWNER)
-
-
 # --- where the hero stands -------------------------------------------------------------------------------
 
 static func _near(p: Player) -> void:
@@ -424,6 +409,9 @@ static func _stand(p: Player) -> void:
 	p.on(&"pre_hurt", func(h: Hit) -> void:
 		if p.vel.length_squared() < STAND_SPEED * STAND_SPEED:
 			h.amount *= 1.0 - p.stats.get_stat(&"fx_stand"), OWNER)
+	p.on(&"hurt", func(_h: Hit) -> void:
+		if p.vel.length_squared() < STAND_SPEED * STAND_SPEED:
+			p.push = Vector2.ZERO, OWNER)
 
 
 # --- whom he hits ----------------------------------------------------------------------------------------
@@ -486,13 +474,6 @@ static func alone(p: Player, e: Enemy) -> bool:
 		if o != e and not o.dead and o.position.distance_squared_to(e.position) <= LONE_R * LONE_R:
 			return false
 	return true
-
-
-## Whoever attacks from a distance ("ranged" in his row of EnemyDB), near or far.
-static func _ranged(p: Player) -> void:
-	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
-		if EnemyDB.DATA[e.kind].get("ranged", false):
-			_boost(h, p.stats.get_stat(&"fx_ranged"), &"stat:ranged"), OWNER)
 
 
 static func _wall(p: Player) -> void:
@@ -573,15 +554,6 @@ static func _after(p: Player) -> void:
 			_boost(h, p.stats.get_stat(&"fx_after"), &"stat:after"), OWNER)
 
 
-static func _combo(p: Player) -> void:
-	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
-		if h.src == &"basic" and not e.dead:
-			e.set_meta(M_TAP, G.t + TAP_TIME), OWNER)
-	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
-		if (h.src == &"skill" or h.src == &"sub") and G.t < float(e.get_meta(M_TAP, -1.0)):
-			_boost(h, p.stats.get_stat(&"fx_combo"), &"stat:combo"), OWNER)
-
-
 ## What 특성 강화 raises as well: everything that is not his own blow, and 달리며 베기. (치명타 덤 is a share of such a blow.)
 static func _from_trait(h: Hit) -> bool:
 	return (not h.is_direct() or h.src == &"dash") and h.tag != TAG and (h.mult != 0.0 or h.flat != 0.0)
@@ -604,13 +576,6 @@ static func _follow(p: Player) -> void:
 			_boost_trait(h, p.stats.get_stat(&"fx_follow"), &"stat:follow"), OWNER)
 
 
-static func _fresh(p: Player) -> void:
-	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
-		if _from_trait(h) and not e.has_meta(M_FRESH):
-			e.set_meta(M_FRESH, true)
-			_boost_trait(h, p.stats.get_stat(&"fx_fresh"), &"stat:fresh"), OWNER)
-
-
 ## Out of a warning while it is still filling, on his own feet: one that went off over him, or whose enemy fell,
 ## does not count.
 static func _dodge(p: Player) -> void:
@@ -625,6 +590,7 @@ static func _dodge(p: Player) -> void:
 				if G.t >= float(until[0]):
 					_cue(p)
 				until[0] = G.t + DODGE_TIME
+				p.stats.add(&"perk_dodge", &"move", p.stats.get_stat(&"fx_dodge"), "buff", float(until[0]))
 		was.assign(now), OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if G.t < float(until[0]):
@@ -689,8 +655,8 @@ static func _revenge(p: Player) -> void:
 
 # --- what hits him ---------------------------------------------------------------------------------------
 
-## What is left of last round's shield is replaced, not added to. One step late on purpose: a prism that
-## raises its own shield at the round start does it first, and this one goes on top.
+## What is left of last round's shield is replaced, not added to. One step late on purpose: a shield another card
+## brings at the start of the round comes first, and this one goes on top.
 static func _shell(p: Player) -> void:
 	var mine := [0.0]
 	p.keep_vars(&"perk_shell", mine, [0])
@@ -699,35 +665,9 @@ static func _shell(p: Player) -> void:
 			if p.dead:
 				return
 			var n := p.max_hp * p.stats.get_stat(&"fx_shell")
-			# (the prism only filled up to its own mark, last round's rest of this card included: that rest goes, the mark stays)
-			p.shield = maxf(p.shield - float(mine[0]), Prisms.barrier_up(p)) + n
+			p.shield = maxf(p.shield - float(mine[0]), 0.0) + n
 			mine[0] = n), OWNER)
 	p.on(&"hurt", func(_h: Hit) -> void: mine[0] = minf(float(mine[0]), p.shield), OWNER)
-
-
-static func _shots(p: Player) -> void:
-	p.on(&"pre_hurt", func(h: Hit) -> void:
-		if from_afar(p, h):
-			h.amount *= 1.0 - p.stats.get_stat(&"fx_shots"), OWNER)
-
-
-## Did this blow come from one of the enemies that attack from a distance ("ranged" in their row of EnemyDB)?
-## What was thrown brings its own direction (Projectile.tick). The others are warnings going off at this very step.
-static func from_afar(p: Player, h: Hit) -> bool:
-	if h.dir != Vector2.ZERO:
-		return true
-	for t: Telegraph in p.world.telegraphs:
-		if not t.fired or t.after_t > 0.0 or not t.contains(p.position, Cfg.PLAYER_RADIUS):
-			continue
-		if t.by != &"" and EnemyDB.DATA[t.by].get("ranged", false):
-			return true
-	return false
-
-
-static func _heavy(p: Player) -> void:
-	p.on(&"pre_hurt", func(h: Hit) -> void:
-		if h.amount > p.max_hp * HEAVY_FROM:
-			h.amount *= 1.0 - p.stats.get_stat(&"fx_heavy"), OWNER)
 
 
 static func _cover(p: Player) -> void:
@@ -739,10 +679,38 @@ static func _cover(p: Player) -> void:
 			h.amount *= 1.0 - p.stats.get_stat(&"fx_cover"), OWNER)
 
 
-static func _hold(p: Player) -> void:
-	p.on(&"pre_hurt", func(h: Hit) -> void:
-		if p.cd_skill.ready():
-			h.amount *= 1.0 - p.stats.get_stat(&"fx_hold"), OWNER)
+# --- a moment in which nothing hurts him --------------------------------------------------------------------
+
+## Everybody is left alone for Cfg.MERCY_TIME after a blow: he for longer. (A puddle that only stings gives none of it.)
+static func _mercy(p: Player) -> void:
+	Untouchable.wear(p)
+	p.on(&"hurt", func(h: Hit) -> void:
+		if h.tag != Player.STING and p.hp > 0.0:
+			Untouchable.give(p, Cfg.MERCY_TIME + p.stats.get_stat(&"fx_mercy")), OWNER)
+
+
+static func _timeout(p: Player) -> void:
+	var spent := [false]
+	p.keep_vars(&"perk_timeout", spent, [0])
+	Untouchable.wear(p)
+	p.on(&"stage_start", func(_stage: int) -> void: spent[0] = false, OWNER)
+	p.on(&"hurt", func(_h: Hit) -> void:
+		if spent[0] or p.hp <= 0.0 or p.hp >= p.max_hp * TIMEOUT_AT:
+			return
+		spent[0] = true
+		Untouchable.give(p, p.stats.get_stat(&"fx_timeout"))
+		G.fx.text(p.position + Vector2(0.0, -138.0), "타임!", Pal.DARK, 30, 0.7), OWNER)
+
+
+static func _hush(p: Player) -> void:
+	var next := [0.0]
+	p.keep_vars(&"perk_hush", next, [], [0])
+	Untouchable.wear(p)
+	p.on(&"skill", func(_kind: StringName) -> void:
+		if G.t < float(next[0]):
+			return
+		next[0] = G.t + HUSH_GAP
+		Untouchable.give(p, p.stats.get_stat(&"fx_hush")), OWNER)
 
 
 static func _crowd(p: Player) -> void:
@@ -753,53 +721,6 @@ static func _crowd(p: Player) -> void:
 				n += 1
 		if n >= CROWD_N:
 			h.amount *= 1.0 - p.stats.get_stat(&"fx_crowd"), OWNER)
-
-
-static func _brace(p: Player) -> void:
-	var until := [-1.0]
-	p.keep_vars(&"perk_brace", until, [], [0])
-	p.on(&"hurt", func(_h: Hit) -> void: until[0] = G.t + BRACE_TIME, OWNER)
-	p.on(&"pre_hurt", func(h: Hit) -> void:
-		if G.t < float(until[0]):
-			h.amount *= 1.0 - p.stats.get_stat(&"fx_brace"), OWNER)
-
-
-## Ready when the card is taken. The ring shows once that the next blow is the soft one.
-static func _rare(p: Player) -> void:
-	var st := [-RARE_TIME, true]                   # last blow at, ring shown
-	p.keep_vars(&"perk_rare", st, [1], [0])
-	p.on(&"hurt", func(_h: Hit) -> void:
-		st[0] = G.t
-		st[1] = false, OWNER)
-	p.on(&"pre_hurt", func(h: Hit) -> void:
-		if G.t - float(st[0]) >= RARE_TIME:
-			h.amount *= 1.0 - p.stats.get_stat(&"fx_rare"), OWNER)
-	p.on(&"update", func(_dt: float) -> void:
-		if not st[1] and G.t - float(st[0]) >= RARE_TIME and p.world.alive_count() > 0:
-			st[1] = true
-			_cue(p), OWNER)
-
-
-static func _push(p: Player) -> void:
-	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
-		if h.src == &"basic":
-			var k := h.knock
-			if k < 0.0:
-				# the blow left it to the table: a job whose hand pushes LESS keeps that share (Enemy.apply_hit
-				# only lengthens a distance that is written down, so it has to be in it already)
-				k = float(Feel.row(h.feel).knock)
-				var touch := Touch.of(h)
-				if not touch.is_empty():
-					k *= minf(1.0, float(touch.knock))
-			h.knock = k * (1.0 + p.stats.get_stat(&"fx_push")), OWNER)
-
-
-## Both halves of a blow: the stun and the slide (its length goes with the square of the push).
-static func _steady(p: Player) -> void:
-	p.on(&"hurt", func(_h: Hit) -> void:
-		var keep := 1.0 - p.stats.get_stat(&"fx_steady")
-		p.stun_t *= keep
-		p.push *= sqrt(keep), OWNER)
 
 
 # --- moving and casting ----------------------------------------------------------------------------------
@@ -824,30 +745,24 @@ static func _recast(p: Player) -> void:
 ## &"takedown" is Growth's: a kill, or a boss losing another step of its health.
 static func _killrun(p: Player) -> void:
 	Growth.attach(p)
+	var until := [-1.0]
+	p.keep_vars(&"perk_killrun", until, [], [0])
 	p.on(&"takedown", func(_e: Enemy) -> void:
-		p.stats.add(&"perk_killrun", &"move", p.stats.get_stat(&"fx_killrun"), "buff", G.t + KILLRUN_TIME), OWNER)
+		until[0] = G.t + KILLRUN_TIME
+		p.stats.add(&"perk_killrun", &"move", p.stats.get_stat(&"fx_killrun"), "buff", until[0]), OWNER)
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if h.is_direct() and G.t < float(until[0]):
+			_boost(h, p.stats.get_stat(&"fx_killrun_dmg"), &"stat:killrun"), OWNER)
 
 
+## Whoever made him slow: 바나나 껍질, 물풍선 and ice count as well.
 static func _slow(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if h.is_direct() and G.t < e.slow_until:
+			_boost(h, p.stats.get_stat(&"fx_slow_dmg"), &"stat:slow"), OWNER)
 	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
 		if h.is_direct() and not e.dead:
 			e.add_slow(1.0 - p.stats.get_stat(&"fx_slow"), SLOW_TIME), OWNER)
-
-
-## A buff on the stat sheet, touched only when he steps in, steps out, or takes another copy.
-static func _escape(p: Player) -> void:
-	var cur := [0.0]
-	var reds: Array[Telegraph] = []
-	p.on(&"update", func(_dt: float) -> void:
-		_reds(p, reds)
-		var want := 0.0 if reds.is_empty() else p.stats.get_stat(&"fx_escape")
-		if want == cur[0]:
-			return
-		cur[0] = want
-		if want > 0.0:
-			p.stats.add(&"perk_escape", &"move", want, "buff")
-		else:
-			p.stats.remove(&"perk_escape"), OWNER)
 
 
 ## Each button by itself. A press that was waiting for the very step it came back is the quickest there is.

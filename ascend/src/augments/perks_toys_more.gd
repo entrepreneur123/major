@@ -6,6 +6,7 @@ class_name PerksToysMore
 const OWNER := &"perk"
 const T_FLICK := &"toy_flick"
 const T_PEBBLE := &"toy_pebble"
+const T_SPRING := &"toy_spring"
 # 풍선
 const AIR_TALL := 23.0              # px of its page's radius
 const AIR_ROPE := 88.0              # px of string from his belt to the knot
@@ -22,6 +23,8 @@ const SPRING_FAR := 205.0
 const SPRING_HIGH := 74.0
 const SPRING_GAP := 2.5             # s on his feet before the next one: he cannot stay quick and tough by leaning on a wall
 const SPRING_TIME := 1.0            # quicker and tougher so long after he landed (and in the air)
+const SPRING_R := 120.0             # px round the spot where he comes down (x area): they are trodden on ...
+const SPRING_KNOCK := 70.0          # ... and thrown back
 const SPRING_WORD := "띠용!"
 const FEET: Array[int] = [Rig.J_FT_B, Rig.J_FT_F]
 # 별 줍기
@@ -33,6 +36,7 @@ const STAR_FAR := Vector2(200.0, 340.0)     # px from him, at least and at most
 # 딱밤
 const FLICK_BIG := 48.0             # px of the hand's page radius
 const FLICK_WAIT := 0.5             # s of the round before it comes
+const FLICK_EVERY := 8.0            # s from one to the next
 const FLICK_WORD := "딱!"
 const FLICK_TAKES := 2              # so many who stand behind him he bowls over
 const FLICK_ELITE := 0.5            # × the time (a boss shakes it off quicker still, see Enemy.stun)
@@ -335,6 +339,7 @@ static func _spring_fly(p: Player, s: Dictionary) -> void:
 		p.pop_squash(1.3, 0.7)
 		G.fx.dust(p.position, 4, 120.0)
 		PerksToys._sfx(&"jump_land", 0.35, 1.3)
+		Prisms._nova(p, SPRING_R, p.stats.get_stat(&"fx_spring_dmg"), 0.0, SPRING_KNOCK, T_SPRING)
 
 
 # --- 별 줍기: one falls every round -----------------------------------------------------------------------------------------
@@ -515,7 +520,7 @@ class Finger extends PerksToys.Toy:
 			for o: Enemy in p.world.enemies:
 				if o != e and PerksToys._may_slip(o) and not PerksToys._big(o) and o.position.distance_to(e.position) <= e.radius + o.radius + 10.0:
 					_bowl -= 1
-					PerksToys._fall(p, o, o.position, 0)
+					PerksToys._fall(p, o, o.position, 0, false)
 					break
 		dead = age >= IN + HOLD + OUT
 
@@ -592,10 +597,12 @@ static func _flick(p: Player) -> void:
 		s.u = 0.0, OWNER)
 	p.on(&"stage_clear", func(_stage: int) -> void: s.due = false, OWNER)
 	p.on(&"update", func(dt: float) -> void:
-		if not s.due or not PerksToys._playing(p):
+		if not PerksToys._playing(p):
 			return
 		s.u = float(s.u) + dt
-		if float(s.u) < FLICK_WAIT or not PerksToys._out(p, Finger).is_empty():
+		if not s.due and float(s.u) >= FLICK_EVERY:
+			s.due = true
+		if not s.due or float(s.u) < FLICK_WAIT or not PerksToys._out(p, Finger).is_empty():
 			return
 		var e := p.world.nearest_enemy(p.position)
 		if e == null or not p.world.on_screen(e.position, -20.0):
@@ -609,7 +616,9 @@ static func _flick(p: Player) -> void:
 		t.way = Vector2(-x, 0.0)
 		t.sec = p.stats.get_stat(&"fx_flick")
 		t.mult = p.stats.get_stat(&"fx_flick_dmg")
-		t.struck = func() -> void: s.due = false
+		t.struck = func() -> void:
+			s.due = false
+			s.u = 0.0
 		if not e.leads():
 			e.stare(Finger.IN + Finger.HOLD)            # he wonders what that is
 		PerksToys._put(p, t, e.position)

@@ -1,5 +1,5 @@
 class_name Prisms
-## The prism augments: forty-six rule-changing cards, each at most once per run. Each entry of LIST:
+## The prism augments: forty-eight rule-changing cards, each at most once per run. Each entry of LIST:
 ##   { "id": StringName, "name": String, "group": "공" | "방", "glyph": String (one Hangul syllable),
 ##     "build": String (the build it feeds, same words as the stat cards; "" = any),
 ##     "chip": String (when it triggers, e.g. "평타"),
@@ -11,7 +11,8 @@ class_name Prisms
 ## rules of the next fourteen, prisms_look.gd the drawings of those thirty; prisms_play.gd the rules of six
 ## more (폭탄 돌리기, 부메랑, 주사위, 돼지 저금통, 그대로 멈춰라, 박치기), prisms_play_look.gd their drawings;
 ## prisms_toys.gd the rules of the ones that put a toy on the field (동그라미 그리기, 따라쟁이, 거인, 오리 가족,
-## 우산, 징검다리, 팽이, 피아노, 불꽃놀이, 한 줄로 묶기), prisms_toys_look.gd their drawings.
+## 우산, 징검다리, 팽이, 피아노, 불꽃놀이, 한 줄로 묶기), prisms_toys_look.gd their drawings; prisms_safe.gd the ones during
+## which nothing can hurt him (비눗방울, 지금은 무적, 죽은 척), untouchable.gd how that is seen.
 ##
 ## Names say what happens, in words a child uses (두 번 치기, 볼링, 고기 한 점). No coined hanja, no drama.
 ##
@@ -30,24 +31,20 @@ class_name Prisms
 ##     exactly that, and it starts at the top of a round.
 ##   - No prism takes anything away from the hero.
 ##
-## One band: an offensive prism is worth about a third more damage in the fight it is built for and little
-## in the others; none is the answer to everything. Measured with test/prisms_bench.gd (bots of three jobs, a
-## crowd and one big enemy, two seeds, one prism on top of four stat cards): +12 .. +24 % over all of it (회전
-## 칼날 +7 %), +20 .. +43 % in the job and fight that suit it best. A defensive
-## one takes a third to all of the damage out of a round
-## that is played well, about 40-60 % of one that is played badly.
-## The toys, measured the same way (stage 9, six jobs, two seeds, 60 s): 따라쟁이 +16 %, 거인 +12 %, 오리 가족 +17 %
-## (four jobs). 동그라미 그리기 is worth what one draws with it: +6 % to a player who never thinks of it (who steps on
-## the line is pricked), +26 % to one who runs rings round them (three jobs; against the same rings without it).
-## 우산 takes 45 % off what he loses (a third in a crowd, half against one big enemy; six jobs, four seeds) and adds +2 %.
-## (stage 9, six jobs, two or three seeds, 70 s, a player who does nothing special:) 징검다리 +15 %, 팽이 +21 %, 피아노 +16 %,
-## 불꽃놀이 +21 %, 한 줄로 묶기 +14 %. Who runs to the stones gets +32 % out of them and who chases the top +33 %
-## (against the same running about without them).
+## THE BAND. The yardstick is the plain card 공격력 강화 희귀: +7 % damage over 36 real rounds (ninja, archer, axe, tamer at stages
+## 8-10, 18-20 and 34-36, test/cards_meter.gd). A prism that deals damage adds at least half as much again as that, over ALL of these
+## rounds together: +10 .. +22 %, and +15 .. +30 % in the job and fight that suit it best. One that guards takes half or more off
+## what the blows cost, or gives a sixth of his health back in a round. None is the answer to everything. `--cm-band=prism` finds
+## the one that fell far out of it. The ones nobody can book are measured by what they do: 스킬 충전 brings 53 % of the cooldowns back (21 % come
+## back without it), 그대로 멈춰라 and 박치기 hold everybody as well as hurting them, 지금은 무적 keeps him safe for 6 s of a 25 s round.
+## What a player does with it counts for more than in the plain cards: the bot of these rounds never draws a ring for 동그라미 그리기
+## (+5 %) and never runs to a stone of 징검다리 or after the 팽이. Who does gets +25 %, +30 % and +23 % out of them
+## (test/prisms_bench.gd, the thumbs `ring` and `toy`).
 ## The ones that ADD damage (칼바람, 벼락,
 ## 회전 칼날, 터지는 치명타, 달리며 베기, 튕기는 평타, 작은 새, 볼링, 큰 망치, 주먹세례, 폭탄 돌리기, 부메랑, 박치기,
-## 동그라미 그리기, 오리 가족, 징검다리, 팽이, 피아노, 불꽃놀이) fall
+## 동그라미 그리기, 오리 가족, 징검다리, 팽이, 피아노, 불꽃놀이, 지금은 무적) fall
 ## behind as the hero's own hits grow, unless the build feeds them; the ones that MULTIPLY (두 번 치기, 결정타,
-## 집중 공격, 마무리, 스킬 달인, 몰아치기, 스킬 한 번 더, 뿌리내리기, 시작이 반, 도움닫기, 주사위, 돼지 저금통, 따라쟁이,
+## 집중 공격, 마무리, 스킬 달인, 몰아치기, 스킬 한 번 더, 뿌리내리기, 시작이 반, 도움닫기, 별 다섯 개, 주사위, 돼지 저금통, 따라쟁이,
 ## 한 줄로 묶기) keep their share.
 ## A crowd feeds 튕기는 평타, 볼링, 주먹세례, 터지는 치명타, 폭탄 돌리기, 박치기, 한 줄로 묶기; one big enemy 집중 공격, 큰 망치,
 ## 부메랑, 돼지 저금통; keeping still 뿌리내리기 and 부메랑, running 도움닫기 and 달리며 베기.
@@ -70,7 +67,9 @@ class_name Prisms
 ##     prism_swordwave  stacks = swings counted toward the next wave (0 .. 2)
 ##     prism_finisher   stacks = hits counted (0 .. 3); 3 = the next basic is the big one
 ##     prism_undying    stacks 1 = ready, 0 = spent until the next boss stage is cleared
-##     prism_barrier    stacks 1 = shield up; stacks 0 with dur 7 = recharging (timer = time left)
+##     prism_barrier    stacks 1 = the bubble is up; stacks 0 with dur 7 = until the next one
+##     prism_ram        dur 9 = until the next time (it has just begun when it is set)
+##     prism_possum     dur 8 = until he can play dead again
 ##     prism_laststand  stacks = current damage bonus in percent (0 .. 50)
 ##     prism_retaliate  dur 1.5 = internal cooldown running
 ##     prism_frenzy     stacks = 몰아치기 stacks (1 .. 5), dur = time left
@@ -78,7 +77,7 @@ class_name Prisms
 ##     prism_headstart  stacks 1: waiting (HOLD) or running (10)  prism_runup     stacks = bonus in percent
 ##     prism_stars      stacks = stars (0 .. 5)                   prism_guards    stacks = shields left (0 .. 3)
 ##     prism_tab        dur 5 = something is still owed           prism_bomb      stacks = hands (1 .. 5), there while it burns
-##     prism_boomerang  stacks = catches in a row (0 .. 5)        prism_dice      stacks = basics counted (0 .. 4)
+##     prism_boomerang  stacks = catches in a row (0 .. 5)        prism_dice      stacks = basics counted (0 .. 3)
 ##     prism_piggy      stacks = how full it is in percent        prism_bonk      dur 6 = until the next one
 ##     prism_statues    dur 4 = until the next one                prism_giant     dur 4 = how long he stays big
 ##     prism_ducks      stacks = ducklings in the line (0 .. 6)
@@ -100,8 +99,8 @@ const OVERLOAD_CD := -0.40
 const OVERLOAD_DMG := 0.60
 # 칼바람
 const WAVE_EVERY := 3
-const WAVE_MULT := 1.3
-const WAVE_SIDE_MULT := 0.5         # the extra waves a wide 범위 adds
+const WAVE_MULT := 2.4
+const WAVE_SIDE_MULT := 0.8         # the extra waves a wide 범위 adds
 const WAVE_FAN := 0.26              # radians between the waves of a fan
 const WAVE_AREA_2 := 1.25           # 범위 at which a second / third wave appears
 const WAVE_AREA_3 := 1.55
@@ -109,24 +108,24 @@ const WAVE_RANGE := 520.0
 const WAVE_SPEED := 720.0           # (slow enough to be seen as what it is)
 const WAVE_RADIUS := 30.0           # × area
 # 벼락
-const BOLT_MULT := 2.6
+const BOLT_MULT := 3.6
 const BOLT_STUN := 0.5              # Enemy.stun() gives bosses 30 % of it
 const BOLT_PER_CAST := 3
 const BOLT_GAP := 0.07
 const FORK_COUNT := 3
 const FORK_MAX := 6                 # + one fork per 특성 강화 card
 const FORK_RANGE := 180.0
-const FORK_MULT := 0.6
+const FORK_MULT := 0.9
 # 결정타
 const FIN_HITS := 3
 const FIN_MULT := 2.5
 const FIN_STOP := 0.09
 # 집중 공격
 const FOCUS_CRIT := 0.15
-const FOCUS_VULN := 0.35
+const FOCUS_VULN := 0.45
 const FOCUS_HOLD := 2.0             # seconds without a blow of the hero's before a crit may mark somebody else
 # 달리며 베기
-const FLASH_MULT := 2.2
+const FLASH_MULT := 4.4
 const FLASH_RADIUS := 34.0          # × area
 const FLASH_DELAY := 0.15
 const FLASH_RUN := 120.0            # px of running that make one cut; the cut is that long behind him ...
@@ -134,7 +133,7 @@ const FLASH_CD := 1.5               # seconds between two cuts
 const FLASH_AHEAD := 90.0            # ... and this long in front: whom he runs up to is cut as well
 const FLASH_STOP := 0.05
 # 마무리
-const EXEC_AT := 0.25
+const EXEC_AT := 0.30
 const EXEC_BIG_AT := 0.50
 const EXEC_BIG_VULN := 0.50
 # 회전 칼날
@@ -143,7 +142,7 @@ const ORBIT_MAX := 5                # + one blade per 특성 강화 card
 const ORBIT_R := 80.0               # × area
 const ORBIT_PERIOD := 1.0           # ÷ sqrt(aspd), at most 1.5× faster
 const ORBIT_TOUCH := 26.0
-const ORBIT_MULT := 0.4
+const ORBIT_MULT := 0.65
 const ORBIT_ICD := 0.5
 # 다칠수록 세게
 const STAND_PER_PCT := 0.8
@@ -155,19 +154,11 @@ const BURST_SHARE := 0.6
 const BURST_R := 70.0               # × area
 const BURST_PER_FRAME := 3
 # 몰아치기
-const FRENZY_PER := 0.10
+const FRENZY_PER := 0.14
 const FRENZY_MAX := 5
 const FRENZY_TIME := 4.0
 # 스킬 충전
-const CHARGE_REFUND := 1.0
-# 보호막
-const BARRIER_WAIT := 7.0
-const BARRIER_FRAC := 0.08
-const BARRIER_R := 150.0            # × area
-const BARRIER_MULT := 2.0
-const BARRIER_STUN := 0.5
-const BARRIER_ARMOR := 0.3
-const BARRIER_KNOCK := 60.0
+const CHARGE_REFUND := 1.5
 # 오뚝이
 const UNDYING_HP := 0.30
 const UNDYING_INVULN := 2.0
@@ -176,9 +167,9 @@ const UNDYING_MULT := 3.0
 const UNDYING_KNOCK := 200.0
 const UNDYING_SLOW := 0.4
 # 반격
-const RETAL_TAKEN := -0.20
+const RETAL_TAKEN := -0.30
 const RETAL_R := 130.0              # × area
-const RETAL_MULT := 3.0
+const RETAL_MULT := 8.0
 const RETAL_STUN := 0.6
 const RETAL_ICD := 1.5
 const RETAL_KNOCK := 40.0
@@ -187,30 +178,30 @@ const LIST: Array[Dictionary] = [
 	{"id": &"twin", "name": "두 번 치기", "group": "공", "glyph": "쌍", "build": "평타", "chip": "평타",
 		"text": "평타 5번 중 3번은 두 번 친다",
 		"detail": "5번 중 어느 3번인지는 섞여 나온다. 맞은 적 모두가 0.12초 뒤 같은 피해를 한 번 더 받고, 치명타 여부도 같다. 그사이 쓰러진 적이 있으면 화면 폭의 1/4 안의 다른 적이 대신 맞는다."},
-	{"id": &"overload", "name": "스킬 달인", "group": "공", "glyph": "달", "build": "스킬", "chip": "항상",
+	{"id": &"overload", "name": "스킬 달인", "group": "공", "glyph": "달", "build": "스킬", "chip": "항상", "needs": "skill",
 		"text": "스킬 쿨타임 -40%\n스킬 피해 +60%",
 		"detail": "유산 스킬의 쿨타임과 피해에도 똑같이 적용된다."},
 	{"id": &"swordwave", "name": "칼바람", "group": "공", "glyph": "바", "build": "평타", "chip": "평타 3번째",
 		"text": "평타 3번마다 칼바람이 날아간다\n범위가 넓으면 여러 갈래로 난다",
-		"detail": "빗나간 평타도 센다. 거의 화면 폭만큼 날아가며 닿는 적을 모두 뚫고 공격력 130% 피해를 준다. 공격 범위 ×1.25부터 2갈래, ×1.55부터 3갈래가 되고, 더해진 갈래는 공격력 50%다."},
-	{"id": &"thunder", "name": "벼락", "group": "공", "glyph": "뇌", "build": "스킬", "chip": "스킬 적중",
+		"detail": "빗나간 평타도 센다. 거의 화면 폭만큼 날아가며 닿는 적을 모두 뚫고 공격력 240% 피해를 준다. 공격 범위 ×1.25부터 2갈래, ×1.55부터 3갈래가 되고, 더해진 갈래는 공격력 80%다."},
+	{"id": &"thunder", "name": "벼락", "group": "공", "glyph": "뇌", "build": "스킬", "chip": "스킬 적중", "needs": "skill",
 		"text": "스킬에 맞은 적에게 벼락이 친다\n주변 적 3명에게 튄다",
-		"detail": "유산 스킬에도 친다. 공격력 260% 피해와 0.5초 기절을 주고, 화면 폭의 3/10 안의 다른 적에게 기절 없이 공격력 60% 피해로 튄다. 특성 강화 카드 1장마다 튀는 수가 1 늘어난다."},
+		"detail": "유산 스킬에도 친다. 공격력 360% 피해와 0.5초 기절을 주고, 화면 폭의 3/10 안의 다른 적에게 기절 없이 공격력 90% 피해로 튄다. 특성 강화 카드 1장마다 튀는 수가 1 늘어난다."},
 	{"id": &"finisher", "name": "결정타", "group": "공", "glyph": "필", "build": "치명", "chip": "평타 4번째",
 		"text": "평타 4번째는 2.5배 치명타",
 		"detail": "3번 맞히면 다음에 맞는 평타가 결정타가 되고, 빗나가면 맞을 때까지 남아 있다. 그 평타에 맞은 적 모두에게 붙고 반드시 치명타다. 치명타 피해는 2.5배 위에 따로 곱해진다."},
 	{"id": &"focus", "name": "집중 공격", "group": "공", "glyph": "집", "build": "치명", "chip": "치명타",
-		"text": "치명타로 찍은 적 하나에게 피해 +35%\n치명타 확률 +15%",
+		"text": "치명타로 찍은 적 하나에게 피해 +45%\n치명타 확률 +15%",
 		"detail": "찍힌 적은 내가 주는 모든 피해를 더 받는다. 평타나 스킬로 계속 때리는 동안에는 다른 적으로 옮겨 가지 않는다. 적이 더 받는 피해에는 마무리, 그대로 멈춰라도 함께 들어간다."},
 	{"id": &"flash", "name": "달리며 베기", "group": "공", "glyph": "베", "build": "기동", "chip": "달리기",
 		"text": "달리면 가는 길의 적을 벤다",
-		"detail": "화면 폭의 1/5을 달리면 베기가 준비되고, 멈춰도 거리는 남는다. 길에 적이 있으면 지나온 1/5과 앞쪽 1/7쯤의 적을 모두 베어 공격력 220% 피해를 준다. 특성 강화가 이 피해도 올린다."},
-	{"id": &"execute", "name": "마무리", "group": "공", "glyph": "마", "build": "", "chip": "체력 25% 이하",
-		"text": "체력 25% 이하의 적은 바로 쓰러진다\n정예·보스는 50% 이하에서 피해 +50%",
-		"detail": "어떤 피해든 맞고 나서 체력이 25% 이하면 바로 쓰러지고, 내가 쓰러뜨린 것으로 친다. 적이 더 받는 피해에는 집중 공격, 그대로 멈춰라도 함께 들어간다."},
-	{"id": &"orbit", "name": "회전 칼날", "group": "공", "glyph": "칼", "build": "특성", "chip": "항상",
+		"detail": "화면 폭의 1/5을 달리면 베기가 준비되고, 멈춰도 거리는 남는다. 길에 적이 있으면 지나온 1/5과 앞쪽 1/7쯤의 적을 모두 베어 공격력 440% 피해를 준다. 특성 강화가 이 피해도 올린다."},
+	{"id": &"execute", "name": "마무리", "group": "공", "glyph": "마", "build": "", "chip": "체력 30% 이하",
+		"text": "체력 30% 이하의 적은 바로 쓰러진다\n정예·보스는 50% 이하에서 피해 +50%",
+		"detail": "어떤 피해든 맞고 나서 체력이 30% 이하면 바로 쓰러지고, 내가 쓰러뜨린 것으로 친다. 적이 더 받는 피해에는 집중 공격, 그대로 멈춰라도 함께 들어간다."},
+	{"id": &"orbit", "name": "회전 칼날", "group": "공", "glyph": "칼", "build": "특성", "chip": "항상", "within": 240.0,
 		"text": "칼날 2개가 주위를 돌며 벤다\n특성 강화 카드마다 칼날 +1",
-		"detail": "화면 폭의 1/7쯤 떨어져 1초에 한 바퀴 돌고, 닿은 적은 공격력 40% 피해를 받는다. 공격 속도가 빠르면 더 빨리, 공격 범위가 넓으면 더 멀리서 돈다."},
+		"detail": "화면 폭의 1/7쯤 떨어져 1초에 한 바퀴 돌고, 닿은 적은 공격력 65% 피해를 받는다. 공격 속도가 빠르면 더 빨리, 공격 범위가 넓으면 더 멀리서 돈다."},
 	{"id": &"laststand", "name": "다칠수록 세게", "group": "공", "glyph": "다", "build": "", "chip": "체력 감소",
 		"text": "잃은 체력만큼 피해가 오른다\n최대 +50%",
 		"detail": "잃은 체력 1%마다 주는 모든 피해가 0.8%씩 오른다."},
@@ -218,12 +209,12 @@ const LIST: Array[Dictionary] = [
 		"text": "치명타가 주변 적에게도 터진다\n치명타 확률 +15%",
 		"detail": "맞은 적에게서 화면 폭의 1/9쯤 안의 다른 적에게 그 치명타 피해의 60%를 준다. 공격 범위가 넓으면 더 멀리 터진다. 해적의 화약도 함께 터뜨린다."},
 	{"id": &"frenzy", "name": "몰아치기", "group": "공", "glyph": "몰", "build": "평타", "chip": "처치",
-		"text": "처치할 때마다 공격 속도 +10%\n5번까지 쌓이고 4초 간다",
+		"text": "처치할 때마다 공격 속도 +14%\n5번까지 쌓이고 4초 간다",
 		"detail": "내가 쓰러뜨린 적은 무엇으로든 센다. 4초 안에 또 쓰러뜨리면 다시 4초가 된다. 보스는 체력 8%를 잃을 때마다 한 번으로 친다."},
-	{"id": &"charge", "name": "스킬 충전", "group": "공", "glyph": "충", "build": "스킬", "chip": "평타 적중",
-		"text": "평타가 맞으면 스킬 쿨타임 -1초",
+	{"id": &"charge", "name": "스킬 충전", "group": "공", "glyph": "충", "build": "스킬", "chip": "평타 적중", "needs": "skill",
+		"text": "평타가 맞으면 스킬 쿨타임 -1.5초",
 		"detail": "유산 스킬의 쿨타임도 함께 줄어든다."},
-	{"id": &"encore", "name": "스킬 한 번 더", "group": "공", "glyph": "번", "build": "스킬", "chip": "스킬 적중",
+	{"id": &"encore", "name": "스킬 한 번 더", "group": "공", "glyph": "번", "build": "스킬", "chip": "스킬 적중", "needs": "skill",
 		"text": "그림자가 스킬을 한 번 더 쓴다\n두 번째는 피해 150%",
 		"detail": "유산 스킬도 된다. 맞은 적이 0.7초 뒤 그 피해의 150%를 한 번 더 받고, 치명타 여부도 같다. 그 적이 이미 쓰러졌으면 화면 폭의 1/4 안의 다른 적이 대신 맞는다."},
 	{"id": &"bounce", "name": "튕기는 평타", "group": "공", "glyph": "튕", "build": "평타", "chip": "평타",
@@ -231,70 +222,76 @@ const LIST: Array[Dictionary] = [
 		"detail": "처음 맞은 적에게서 화면 폭의 2/5쯤 안의 가장 가까운 적에게, 거기서 또 다른 적에게 이어서 튄다. 치명타 여부는 평타와 같다. 공격 범위가 넓으면 더 멀리 튄다."},
 	{"id": &"bird", "name": "작은 새", "group": "공", "glyph": "새", "build": "특성", "chip": "항상",
 		"text": "작은 새가 따라다니며 적을 쫀다",
-		"detail": "화면 폭의 절반쯤 안에서 나와 가장 가까운 적에게 공격력 100% 피해를 준다. 특성 강화 카드가 이 피해도 올린다."},
+		"detail": "화면 폭의 절반쯤 안에서 나와 가장 가까운 적에게 공격력 180% 피해를 준다. 특성 강화 카드가 이 피해도 올린다."},
 	{"id": &"roots", "name": "뿌리내리기", "group": "공", "glyph": "뿌", "build": "", "chip": "멈춤",
-		"text": "멈춰 서 있으면 피해가 오른다\n2.5초면 +50%",
-		"detail": "멈춰 선 0.5초마다 주는 모든 피해가 10%씩 오른다. 평타나 스킬로 나아가는 것, 맞아서 밀리는 것은 괜찮다."},
+		"text": "멈춰 서 있으면 피해가 오른다\n2.5초면 +70%",
+		"detail": "멈춰 선 0.5초마다 주는 모든 피해가 14%씩 오른다. 걸으면 화면 폭의 1/9마다 뿌리가 하나씩 빠진다. 평타나 스킬로 나아가는 것, 맞아서 밀리는 것은 괜찮다."},
 	{"id": &"bowling", "name": "볼링", "group": "공", "glyph": "볼", "build": "특성", "chip": "처치",
 		"text": "쓰러뜨린 적이 공이 되어 굴러간다\n부딪힌 적은 다치고 밀려난다",
 		"detail": "가까운 적 쪽으로 화면 폭의 7/10쯤 굴러가며, 부딪힌 적마다 공격력 200% 피해와 0.4초 기절을 준다. 공격 범위가 넓으면 공도 커진다."},
-	{"id": &"hammer", "name": "큰 망치", "group": "공", "glyph": "망", "build": "강적", "chip": "5초마다",
-		"text": "5초마다 평타에 맞은 적을 큰 망치가 친다",
-		"detail": "맞은 적이 서 있던 자리에 0.24초 뒤 떨어져, 화면 폭의 1/7쯤 안의 모든 적에게 공격력 700% 피해와 0.6초 기절을 주고 밀어낸다. 공격 범위가 넓으면 더 넓게 친다."},
+	{"id": &"hammer", "name": "큰 망치", "group": "공", "glyph": "망", "build": "강적", "chip": "4초마다",
+		"text": "4초마다 평타에 맞은 적을 큰 망치가 친다",
+		"detail": "맞은 적이 서 있던 자리에 0.24초 뒤 떨어져, 화면 폭의 1/7쯤 안의 모든 적에게 공격력 900% 피해와 0.6초 기절을 주고 밀어낸다. 공격 범위가 넓으면 더 넓게 친다."},
 	{"id": &"headstart", "name": "시작이 반", "group": "공", "glyph": "반", "build": "", "chip": "스테이지 시작",
 		"text": "스테이지 첫 10초 동안 피해 +60%",
 		"detail": "스테이지에서 첫 피해를 준 순간부터 10초를 센다. 그 첫 타격과 그 뒤 10초 동안 주는 모든 피해에 붙고, 스테이지마다 새로 시작한다."},
-	{"id": &"fists", "name": "주먹세례", "group": "공", "glyph": "먹", "build": "특성", "chip": "적 3명",
+	{"id": &"fists", "name": "주먹세례", "group": "공", "glyph": "먹", "build": "특성", "chip": "적 3명", "within": 240.0,
 		"text": "적 셋에 둘러싸이면 사방을 친다",
-		"detail": "화면 폭의 1/5 안에 적이 3명 이상 있으면(적의 몸까지 잰다) 1/4 안의 모든 적에게 공격력 150% 피해를 주고 밀어낸다. 공격 범위가 넓으면 더 멀리 친다."},
+		"detail": "화면 폭의 1/5 안에 적이 3명 이상 있으면(적의 몸까지 잰다) 1/4 안의 모든 적에게 공격력 190% 피해를 주고 밀어낸다. 공격 범위가 넓으면 더 멀리 친다."},
 	{"id": &"runup", "name": "도움닫기", "group": "공", "glyph": "도", "build": "기동", "chip": "달리기",
 		"text": "달린 거리만큼 다음 평타가 세진다\n최대 2.5배",
 		"detail": "화면 폭의 2/5를 달리면 가득 차고, 덜 달리면 그만큼만 오른다. 멈춰 서거나 평타가 빗나가거나 스테이지가 바뀌어도 남아 있다. 그 평타에 맞은 적 모두에게 붙는다."},
-	{"id": &"stars", "name": "별 다섯 개", "group": "공", "glyph": "별", "build": "치명", "chip": "치명타 5번",
-		"text": "치명타 5번이면 스킬이 돌아온다\n치명타 확률 +15%",
+	{"id": &"stars", "name": "별 다섯 개", "group": "공", "glyph": "별", "build": "치명", "chip": "치명타 5번", "needs": "skill",
+		"text": "치명타 5번이면 스킬이 돌아온다\n그 스킬은 피해 +80%, 치명타 확률 +15%",
 		"detail": "유산 스킬도 함께 돌아온다. 돌아올 스킬이 없으면 별 5개가 기다리고, 둘 중 하나만 돌아올 수 있어도 별을 모두 쓴다. 모은 별은 다음 스테이지에도 남는다."},
 	{"id": &"bomb", "name": "폭탄 돌리기", "group": "공", "glyph": "폭", "build": "특성", "chip": "평타",
 		"text": "평타에 맞은 적에게 폭탄이 붙는다\n그 적이 쓰러지면 옆으로 옮겨 간다",
-		"detail": "3초 뒤 화면 폭의 1/5쯤 안에서 터져 공격력 400% 피해를 준다. 달고 있던 적이 쓰러져 옮겨 갈 때마다 공격력 200%만큼 세진다. 해적의 화약도 함께 터뜨린다."},
+		"detail": "3초 뒤 화면 폭의 1/5쯤 안에서 터져 공격력 900% 피해를 준다. 달고 있던 적이 쓰러져 옮겨 갈 때마다 공격력 450%만큼 세진다. 해적의 화약도 함께 터뜨린다."},
 	{"id": &"boomerang", "name": "부메랑", "group": "공", "glyph": "부", "build": "특성", "chip": "항상",
 		"text": "부메랑이 던진 자리로 돌아온다\n그 자리에서 받으면 점점 세진다",
-		"detail": "저절로 던져 1.1초 동안 갔다 오며 공격력 100% 피해를 준다. 던진 자리에서 화면 폭의 1/7쯤 안이면 받아서 바로 다시 던지고, 피해가 15% 늘어난다. 늘어난 피해는 새 스테이지에도 남는다."},
-	{"id": &"dice", "name": "주사위", "group": "공", "glyph": "주", "build": "평타", "chip": "평타 5번째",
-		"text": "평타 5번마다 주사위를 굴린다\n나온 수만큼 더 때린다",
-		"detail": "맞힌 평타만 세고, 스테이지가 바뀌어도 이어서 센다. 한 대마다 그 평타 피해의 60%이고 치명타 여부도 같다. 그 적이 쓰러지면 남은 것은 다른 적이 맞는다. 6이면 스킬과 유산 스킬도 준비된다."},
-	{"id": &"piggy", "name": "돼지 저금통", "group": "공", "glyph": "돼", "build": "스킬", "chip": "스킬 사용",
-		"text": "준 피해의 25%를 돼지가 모은다\n스킬을 쓰면 깨져서 적에게 쏟아진다",
+		"detail": "저절로 던져 1.1초 동안 갔다 오며 공격력 135% 피해를 준다. 던진 자리에서 화면 폭의 1/7쯤 안이면 받아서 바로 다시 던지고, 피해가 15% 늘어난다. 늘어난 피해는 새 스테이지에도 남는다."},
+	{"id": &"dice", "name": "주사위", "group": "공", "glyph": "주", "build": "평타", "chip": "평타 4번째",
+		"text": "평타 4번마다 주사위를 굴린다\n나온 수만큼 더 때린다",
+		"detail": "맞힌 평타만 세고, 스테이지가 바뀌어도 이어서 센다. 한 대마다 그 평타 피해의 100%이고 치명타 여부도 같다. 그 적이 쓰러지면 남은 것은 다른 적이 맞는다. 6이면 스킬과 유산 스킬도 준비된다."},
+	{"id": &"piggy", "name": "돼지 저금통", "group": "공", "glyph": "돼", "build": "스킬", "chip": "스킬 사용", "needs": "skill",
+		"text": "준 피해의 30%를 돼지가 모은다\n스킬을 쓰면 깨져서 적에게 쏟아진다",
 		"detail": "평타, 스킬, 유산 스킬, 달리며 베기로 준 피해를 모은다. 유산 스킬로도 깨지고, 가득 찼을 때 깨면 2배다. 가까운 적부터 나눠 주고 적이 적으면 몰아준다. 모은 것은 다음 스테이지로 이어진다."},
 	{"id": &"loop", "name": "동그라미 그리기", "group": "공", "glyph": "동", "build": "기동", "chip": "달리기",
 		"text": "달린 자리에 밟으면 따가운 선이 남는다\n동그라미로 적을 가두면 확 조여진다",
-		"detail": "선은 달리면 5초, 서 있으면 11초쯤 남고, 밟은 적은 공격력 25% 피해를 받는다. 지나온 선에 화면 폭의 1/8까지 다가가면 조여져 갇힌 적이 공격력 550% 피해를 받고 가운데로 끌려간다."},
+		"detail": "선은 달리면 5초, 서 있으면 11초쯤 남고, 밟은 적은 공격력 60% 피해를 받는다. 지나온 선에 화면 폭의 1/8까지 다가가면 조여져 갇힌 적이 공격력 900% 피해를 받고 가운데로 끌려간다."},
 	{"id": &"copycat", "name": "따라쟁이", "group": "공", "glyph": "따", "build": "평타", "chip": "평타",
 		"text": "나를 따라 하는 녀석이 1초 뒤에서 달린다\n평타도 그대로 따라 친다",
-		"detail": "내가 1초 전에 있던 자리에서 그때 맞힌 적을 친다. 피해는 그 평타의 35%이고 치명타 여부도 같다. 그 적이 쓰러졌거나 멀어졌으면 닿는 곳의 다른 적을 친다. 먼 적에게는 종이 뭉치를 던진다."},
-	{"id": &"giant", "name": "거인", "group": "공", "glyph": "거", "build": "스킬", "chip": "스킬 사용",
+		"detail": "내가 1초 전에 있던 자리에서 그때 맞힌 적을 친다. 피해는 그 평타의 55%이고 치명타 여부도 같다. 그 적이 쓰러졌거나 멀어졌으면 닿는 곳의 다른 적을 친다. 먼 적에게는 종이 뭉치를 던진다."},
+	{"id": &"giant", "name": "거인", "group": "공", "glyph": "거", "build": "스킬", "chip": "스킬 사용", "needs": "skill",
 		"text": "스킬을 쓰면 4초 동안 두 배로 커진다\n밟힌 적은 아파하며 밀려난다",
-		"detail": "유산 스킬도 된다. 공격 범위 +40%, 평타 피해 +25%가 붙는다. 다 커지면 쿵 하고 화면 폭의 1/5 안에 공격력 150%, 걸음마다 발밑에 80% 피해를 준다. 내가 맞는 자리는 그대로다."},
+		"detail": "유산 스킬도 된다. 공격 범위 +40%, 평타 피해 +40%가 붙는다. 다 커지면 쿵 하고 화면 폭의 1/5 안에 공격력 300%, 걸음마다 발밑에 120% 피해를 준다. 내가 맞는 자리는 그대로다."},
 	{"id": &"ducks", "name": "오리 가족", "group": "공", "glyph": "리", "build": "처치", "chip": "적 4명 처치",
 		"text": "새끼 오리가 졸졸 따라오며 적을 쫀다\n적 4명이 쓰러지면 한 마리 더 태어난다",
-		"detail": "한 마리로 시작한다. 오리마다 줄에서 화면 폭의 1/4 안에 있는 적에게 달려가 공격력 50% 피해를 준다. 방패나 우산이 막으면 도망가지 않는다. 오리와 센 수는 다음 스테이지로 이어진다."},
+		"detail": "한 마리로 시작한다. 오리마다 줄에서 화면 폭의 1/4 안에 있는 적에게 달려가 공격력 110% 피해를 준다. 방패나 우산이 막으면 도망가지 않는다. 오리와 센 수는 다음 스테이지로 이어진다."},
 	{"id": &"stones", "name": "징검다리", "group": "공", "glyph": "징", "build": "기동", "chip": "달리기",
 		"text": "바닥에 돌 네 개가 솟는다\n모두 밟으면 적 머리 위로 떨어진다",
-		"detail": "순서는 상관없다. 돌은 가까운 적 머리 위로 하나씩 떨어져 공격력 220% 피해와 0.5초 기절을 주고, 적이 적으면 몰아서 떨어진다. 밟지 않고 멀어진 돌은 내가 달려가는 길 앞에 다시 솟는다."},
-	{"id": &"top", "name": "팽이", "group": "공", "glyph": "팽", "build": "스킬", "chip": "스킬 사용",
+		"detail": "순서는 상관없다. 돌은 가까운 적 머리 위로 하나씩 떨어져 공격력 700% 피해와 0.5초 기절을 주고, 적이 적으면 몰아서 떨어진다. 밟지 않고 멀어진 돌은 내가 달려가는 길 앞에 다시 솟는다."},
+	{"id": &"top", "name": "팽이", "group": "공", "glyph": "팽", "build": "스킬", "chip": "스킬 사용", "needs": "skill",
 		"text": "스킬을 쓰면 팽이가 돌며 들이받는다\n쫓아가 채찍질하면 점점 세진다",
 		"detail": "유산 스킬도 된다. 7초 동안 적과 벽에 튕기며 부딪칠 때마다 공격력 60% 피해를 준다. 내가 팽이에 닿거나 스킬을 또 쓰면 채찍질해서 다시 7초를 돌고, 피해가 20%씩 늘어난다."},
-	{"id": &"piano", "name": "피아노", "group": "공", "glyph": "피", "build": "스킬", "chip": "스킬 3번째",
+	{"id": &"piano", "name": "피아노", "group": "공", "glyph": "피", "build": "스킬", "chip": "스킬 3번째", "needs": "skill",
 		"text": "스킬을 세 번 쓸 때마다\n적 머리 위로 피아노가 떨어진다",
 		"detail": "유산 스킬도 세고, 처음에는 스킬 한 번에 떨어진다. 1초 뒤 적이 가장 많은 곳에 떨어져 화면 폭의 1/4 안에 공격력 1500% 피해와 0.8초 기절을 준다. 튄 건반은 공격력 300% 피해다."},
 	{"id": &"rocket", "name": "불꽃놀이", "group": "공", "glyph": "꽃", "build": "처치", "chip": "적 6명 처치",
 		"text": "적이 여섯 쓰러질 때마다\n로켓이 날아올라 적들 위에서 터진다",
 		"detail": "처음 하나는 바로 꽂힌다. 정예와 보스는 체력 8%를 잃을 때마다 하나로 센다. 적이 많은 곳에서 터져 불꽃마다 공격력 170% 피해를 주고, 적이 적으면 몰아준다. 센 수는 새 스테이지에도 남는다."},
-	{"id": &"rope", "name": "한 줄로 묶기", "group": "공", "glyph": "줄", "build": "스킬", "chip": "스킬 사용",
+	{"id": &"rope", "name": "한 줄로 묶기", "group": "공", "glyph": "줄", "build": "스킬", "chip": "스킬 사용", "needs": "skill",
 		"text": "스킬을 쓰면 적 넷을 밧줄로 묶는다\n하나를 때리면 나머지도 아프다",
-		"detail": "유산 스킬도 된다. 평타, 스킬, 유산 스킬, 달리며 베기에 맞으면 나머지도 그 피해의 50%를 받는다. 서로 멀어지지 못하고, 끝나면 끌려가 부딪혀 공격력 500% 피해와 0.6초 기절을 받는다."},
-	{"id": &"barrier", "name": "보호막", "group": "방", "glyph": "막", "build": "생존", "chip": "7초간 안 맞음",
-		"text": "7초간 안 맞으면 보호막이 생긴다\n깨질 때 주변을 친다",
-		"detail": "스테이지가 시작될 때도 생긴다. 깨지면 화면 폭의 1/4 안의 적을 밀어내고 공격력 200% 피해와 0.5초 기절을 준다."},
+		"detail": "유산 스킬도 된다. 평타, 스킬, 유산 스킬, 달리며 베기에 맞으면 나머지도 그 피해의 60%를 받는다. 서로 멀어지지 못하고, 끝나면 끌려가 부딪혀 공격력 500% 피해와 0.6초 기절을 받는다."},
+	{"id": &"barrier", "name": "비눗방울", "group": "방", "glyph": "방", "build": "생존", "chip": "7초간 안 맞음",
+		"text": "비눗방울이 공격 한 번을 막고 터진다\n터진 뒤 1초 동안 무적이다",
+		"detail": "스테이지가 시작될 때 생기고, 터진 뒤에는 7초간 안 맞으면 다시 생긴다. 한 번에 하나뿐이다. 터질 때 화면 폭의 1/4 안의 적을 밀어내고 공격력 200% 피해와 0.5초 기절을 준다."},
+	{"id": &"ram", "name": "지금은 무적", "group": "방", "glyph": "무", "build": "기동", "chip": "9초마다",
+		"text": "9초마다 2초 동안 무적이 된다\n그동안 부딪힌 적은 튕겨 나간다",
+		"detail": "적이 화면 폭의 1/3 안에 있을 때 시작한다. 그동안 이동 속도가 30% 빠르고, 부딪힌 적은 공격력 300% 피해를 받으며 날아간다. 같은 적은 0.5초에 한 번만 친다. 무적은 2초를 넘지 않는다."},
+	{"id": &"possum", "name": "죽은 척", "group": "방", "glyph": "척", "build": "생존", "chip": "피격",
+		"text": "맞으면 벌렁 누워 죽은 척한다\n벌떡 일어나며 주변을 놀래킨다",
+		"detail": "8초에 한 번. 그 공격은 절반만 아프고, 2.5초까지 누워 있는 동안 무적이다. 가까운 적은 멍하니 쳐다본다. 움직이면 일어나며 화면 폭의 1/4쯤 안에 공격력 900% 피해와 1초 기절을 준다. 스킬을 쓰는 중에 맞으면 눕지 않는다."},
 	{"id": &"umbrella", "name": "우산", "group": "방", "glyph": "우", "build": "생존", "chip": "등 뒤 공격",
 		"text": "안 보는 쪽에서 온 공격은 우산이 막는다\n날아온 것은 쏜 적에게 되돌아간다",
 		"detail": "옆과 뒤에서 온 공격은 땅에서 터지는 것까지 몇 번이든 막는다. 튕긴 탄은 공격력 150% 피해를 준다. 직접 때린 적은 공격력 50% 피해를 입고 튕겨 나가고, 나는 0.6초 동안 맞지 않는다."},
@@ -302,9 +299,9 @@ const LIST: Array[Dictionary] = [
 		"text": "쓰러질 피해를 한 번 버틴다\n보스를 넘으면 다시 준비된다",
 		"detail": "최대 체력 30%로 버틴다. 그 뒤 2초 동안 맞지 않고, 화면 폭의 1/4쯤 안의 적에게 공격력 300% 피해를 주며 밀어낸다."},
 	{"id": &"retaliate", "name": "반격", "group": "방", "glyph": "격", "build": "생존", "chip": "피격",
-		"text": "받는 피해 -20%\n맞으면 주변을 되받아친다",
-		"detail": "맞으면 화면 폭의 1/5쯤 안의 적을 밀어내고 공격력 300% 피해와 0.6초 기절을 준다. 보호막이 대신 맞거나 웅덩이를 밟아도 되받아친다."},
-	{"id": &"feast", "name": "고기 한 점", "group": "방", "glyph": "고", "build": "생존", "chip": "스킬 처치",
+		"text": "받는 피해 -30%\n맞으면 주변을 되받아친다",
+		"detail": "맞으면 화면 폭의 1/5쯤 안의 적을 밀어내고 공격력 800% 피해와 0.6초 기절을 준다. 보호막이 대신 맞거나 웅덩이를 밟아도 되받아친다."},
+	{"id": &"feast", "name": "고기 한 점", "group": "방", "glyph": "고", "build": "생존", "chip": "스킬 처치", "needs": "skill",
 		"text": "스킬로 쓰러뜨리면 고기가 나온다\n하나에 체력 3% 회복",
 		"detail": "유산 스킬도 된다. 3%는 최대 체력의 3%다. 보스는 스킬로 깎은 체력 8%마다 한 점이 나온다. 스테이지 한도는 없고, 흡혈의 한도와는 따로 센다."},
 	{"id": &"drain", "name": "빨대", "group": "방", "glyph": "빨", "build": "생존", "chip": "적중",
@@ -316,12 +313,12 @@ const LIST: Array[Dictionary] = [
 	{"id": &"guards", "name": "방패 세 개", "group": "방", "glyph": "패", "build": "생존", "chip": "피격",
 		"text": "방패 하나가 공격 한 번을 막는다\n스테이지마다 하나씩 다시 생긴다",
 		"detail": "방패 3개를 바로 받는다. 하나가 부서지며 그 피해를 모두 막고, 그 뒤 0.6초 동안 맞지 않는다. 남은 방패는 다음 스테이지로 이어진다."},
-	{"id": &"statues", "name": "그대로 멈춰라", "group": "방", "glyph": "춰", "build": "스킬", "chip": "스킬 사용",
-		"text": "스킬을 쓰면 모든 적이 멈춘다\n멈춘 적에게 주는 피해 +30%",
+	{"id": &"statues", "name": "그대로 멈춰라", "group": "방", "glyph": "춰", "build": "스킬", "chip": "스킬 사용", "needs": "skill",
+		"text": "스킬을 쓰면 모든 적이 멈춘다\n멈춘 적에게 주는 피해 +50%",
 		"detail": "유산 스킬도 된다. 1.5초 동안 멈추고, 하려던 공격도 끊긴다. 피해 증가는 멈춘 동안만 붙는다."},
 	{"id": &"bonk", "name": "박치기", "group": "방", "glyph": "박", "build": "특성", "chip": "6초마다",
 		"text": "6초마다 적들을 한데 끌어모은다\n서로 머리를 박고 기절한다",
-		"detail": "평타가 맞으면 화면 폭의 2/5 안의 적이 맞은 적에게로 끌려와, 모두 공격력 200% 피해를 받고 1초 기절한다. 곁에 적이 없으면 맞은 적 혼자 받는다."},
+		"detail": "평타가 맞으면 화면 폭의 2/5 안의 적이 맞은 적에게로 끌려와, 모두 공격력 300% 피해를 받고 1초 기절한다. 곁에 적이 없으면 맞은 적 혼자 받는다."},
 ]
 
 
@@ -361,7 +358,11 @@ static func apply(id: StringName, p: Player) -> void:
 		&"charge":
 			_charge(p)
 		&"barrier":
-			_barrier(p)
+			PrismsSafe.bubble(p)
+		&"ram":
+			PrismsSafe.ram(p)
+		&"possum":
+			PrismsSafe.possum(p)
 		&"undying":
 			_undying(p)
 		&"retaliate":
@@ -1174,82 +1175,22 @@ static func _charge(p: Player) -> void:
 	p.on(&"update", on_update, &"prism")
 
 
-# --- 보호막: a shield that returns after 7 quiet seconds and bursts when it breaks ---------------------------
+# --- 비눗방울 (its rule is in PrismsSafe) ------------------------------------------------------------------------------
 
-class BarrierState:
-	var last_hurt: float = -99.0
-	var mine: bool = false           # the shield now on the player was raised by this prism
-	var up_at: float = -9.0
-
-
-## Quiet seconds the 결정 방벽 has counted so far (FightSave: a broken shield must not come back because the
-## run was left and resumed).
+## Quiet seconds the bubble has counted so far (FightSave: one that burst must not be back because the run was left and
+## taken up again).
 static func barrier_calm(p: Player) -> float:
 	var st: Variant = p.vars.get(&"barrier_state")
-	return clampf(G.t - (st as BarrierState).last_hurt, 0.0, BARRIER_WAIT) if st is BarrierState else 0.0
-
-
-## What this prism's shield is worth while it stands (0 = he has none up): 시작 보호막 goes on top of it.
-static func barrier_up(p: Player) -> float:
-	var st: Variant = p.vars.get(&"barrier_state")
-	return p.max_hp * BARRIER_FRAC if st is BarrierState and (st as BarrierState).mine else 0.0
+	return clampf(G.t - (st as PrismsSafe.Bubble).last_hurt, 0.0, PrismsSafe.BUBBLE_WAIT) if st is PrismsSafe.Bubble else 0.0
 
 
 static func set_barrier_calm(p: Player, calm: float) -> void:
 	var st: Variant = p.vars.get(&"barrier_state")
-	if not (st is BarrierState):
+	if not (st is PrismsSafe.Bubble):
 		return
-	(st as BarrierState).last_hurt = G.t - calm
-	if p.shield <= 0.0:
-		(st as BarrierState).mine = false
-		p.set_buff(&"prism_barrier", glyph_of(&"barrier"), maxf(BARRIER_WAIT - calm, 0.0), 0)
-
-
-static func _barrier(p: Player) -> void:
-	var st := BarrierState.new()
-	p.vars[&"barrier_state"] = st
-	p.keep_vars(&"barrier", st, [&"mine"])
-	var g := glyph_of(&"barrier")
-	var raise_it := func() -> void:
-		if p.dead:
-			return
-		var had := p.shield
-		p.add_shield(p.max_hp * BARRIER_FRAC)
-		st.mine = true
-		p.set_buff(&"prism_barrier", g, HOLD, 1)
-		if p.shield > had + 0.5:
-			st.up_at = G.t
-			_sfx(p, &"shield_up", 0.8, 1.0, true)
-			PrismLook.fx_barrier_up(p)
-			_pulse(p, &"barrier")
-	var on_stage := func(_stage: int) -> void:
-		raise_it.call()
-	var on_update := func(_dt: float) -> void:
-		if G.t - st.last_hurt >= BARRIER_WAIT and p.shield < p.max_hp * BARRIER_FRAC - 0.5:
-			raise_it.call()
-	var on_hurt := func(_h: Hit) -> void:
-		st.last_hurt = G.t
-		if p.shield <= 0.0:
-			p.set_buff(&"prism_barrier", g, BARRIER_WAIT, 0)      # recharge timer
-	var on_break := func(_h: Hit) -> void:
-		if not st.mine:
-			return
-		st.mine = false
-		p.set_buff(&"prism_barrier", g, maxf(BARRIER_WAIT - (G.t - st.last_hurt), 0.0), 0)
-		p.armor_until = maxf(p.armor_until, G.t + BARRIER_ARMOR)  # super armor, the breaking hit included
-		G.haptic(2)
-		_sfx(p, &"shield_break", 0.9, 1.0, true)
-		PrismLook.fx_barrier_break(p)
-		_pulse(p, &"barrier")
-		_nova(p, BARRIER_R, BARRIER_MULT, BARRIER_STUN, BARRIER_KNOCK, &"prism_barrier")
-	var on_draw := func(ci: CanvasItem, _fig: Rig.Joints) -> void:       # behind him: his hands and his weapon stay in sight
-		if st.mine and p.shield > 0.0 and not p.cloaked and not p.dead:
-			PrismLook.draw_barrier(ci, p.shield / maxf(p.max_hp * BARRIER_FRAC, 1.0), G.t - st.up_at, p.draw_face())
-	p.on(&"stage_start", on_stage, &"prism")
-	p.on(&"update", on_update, &"prism")
-	p.on(&"hurt", on_hurt, &"prism")
-	p.on(&"shield_break", on_break, &"prism")
-	p.on(&"draw_back", on_draw, &"prism")
+	(st as PrismsSafe.Bubble).last_hurt = G.t - calm
+	if not (st as PrismsSafe.Bubble).up:
+		p.set_buff(&"prism_barrier", glyph_of(&"barrier"), maxf(PrismsSafe.BUBBLE_WAIT - calm, 0.0), 0)
 
 
 # --- 오뚝이: death is refused once; beating a boss readies it again -------------------------------------------------------------------
@@ -1260,6 +1201,7 @@ class OnceState:
 
 static func _undying(p: Player) -> void:
 	var st := OnceState.new()
+	Untouchable.wear(p)
 	p.vars[&"undying_once"] = st         # the Director stores whether it is spent (a resumed run must not get it back)
 	var g := glyph_of(&"undying")
 	p.set_buff(&"prism_undying", g, HOLD, 1)
@@ -1274,7 +1216,7 @@ static func _undying(p: Player) -> void:
 			return false
 		st.armed = false
 		p.hp = p.max_hp * UNDYING_HP
-		p.set_invuln(UNDYING_INVULN)
+		Untouchable.give(p, UNDYING_INVULN)
 		p.set_buff(&"prism_undying", g, HOLD, 0)
 		p.world.add_slowmo(0.25, UNDYING_SLOW)
 		G.haptic(3)
