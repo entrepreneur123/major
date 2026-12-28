@@ -1,7 +1,7 @@
 extends Node
 ## Dev tool (--tool=hand_pics, needs --gfx): deals EVERY card there is in hands of five on the real augment screen and
 ## looks at the finished picture: does each card have its drawing INSIDE its own tile, and do the held books of drawings
-## stay where they are (Brush holds eight; a page that needs more loads them again in every frame and shows torn pieces).
+## stay where they are, and are none of its words cut short (Brush holds eight; a page that needs more loads them again in every frame and shows torn pieces).
 ## Every hand is dealt over a hero who owns one card of every kind, the worst case for the books. Last comes the mage's
 ## choice of three forms, which brings the most books of its own.
 ##   tools/run.sh 170 --gfx -- --play --nosave --job=mage --stage=5 --tool=hand_pics
@@ -28,7 +28,7 @@ func _ready() -> void:
 		for e: Dictionary in j.legacies():
 			all.append({"card": _of_job("legacy", jid, e), "book": jid})
 	for c: Dictionary in Deck.cards():
-		all.append({"card": deck.debug_card("stat:%s:0" % c.id, p)})
+		all.append({"card": deck.debug_card("stat:%s:2" % c.id, p)})      # (the highest grade: the longest numbers)
 	for d: Dictionary in Prisms.LIST:
 		all.append({"card": deck.debug_card("prism:%s" % d.id, p)})
 	# he owns something of everything
@@ -110,6 +110,8 @@ func _look(hand: Array, n: int, tiles: bool) -> void:
 			x += 2.0
 		var share := float(hit) / float(maxi(all, 1))
 		_yes("hand %d: the picture of %s is not in its tile (%.3f)" % [n, c.get(&"data").id, share], share >= LEAST)
+		var said: PackedStringArray = c.get(&"body")
+		_yes("hand %d: the words of %s are cut: %s" % [n, c.get(&"data").id, " / ".join(said)], said.is_empty() or not said[-1].ends_with("…"))
 		if G.args.has("hand-all"):
 			print("HAND_PIC %.3f %s" % [share, c.get(&"data").id])
 
