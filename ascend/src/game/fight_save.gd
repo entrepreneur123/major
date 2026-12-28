@@ -194,20 +194,27 @@ static func unpack_any(a: Array) -> Variant:
 		"foe":
 			return foe(int(a[1]))
 		"warn":
-			return _teles[int(a[1])] if int(a[1]) < _teles.size() else null
-		"over":                             # (whoever still looks at it sees that it has gone off, or was taken away)
-			var t := Telegraph.new()
-			t.fired = bool(a[1])
-			t.cancelled = not t.fired
-			t.t = t.dur
-			return t
+			return _teles[int(a[1])] if int(a[1]) < _teles.size() else _over(false)
+		"over":
+			return _over(bool(a[1]))
 		"shot":
 			return _shots[int(a[1])] if int(a[1]) < _shots.size() else null
 	return a[1]
 
 
+## A warning that is not there any more: whoever still looks at it sees that it has gone off, or was taken away.
+static func _over(fired: bool) -> Telegraph:
+	var t := Telegraph.new()
+	t.fired = fired
+	t.cancelled = not fired
+	t.t = t.dur
+	return t
+
+
 ## What a warning or a shot calls: whose method, by name, with what is bound to it ([] = nothing). `whose` is a foe, or the file of a
 ## method that belongs to nobody (static). A lambda has no name and cannot be written down.
+const KINDS := "res://src/enemies/"     # (a save is a file like any other: nothing but the kinds' own scripts is ever loaded for it)
+
 static func pack_call(c: Callable) -> Array:
 	if not c.is_valid():
 		return []
@@ -216,7 +223,7 @@ static func pack_call(c: Callable) -> Array:
 	if o is Enemy:
 		whose = _num.get(o.get_instance_id())
 	elif o is Script:
-		whose = (o as Script).resource_path
+		whose = (o as Script).resource_path if (o as Script).resource_path.begins_with(KINDS) else null
 	if String(c.get_method()).begins_with("<") or (whose == null and not (o is Enemy)):
 		push_error("FightSave: an attack calls something that cannot be kept (%s)" % c)
 		return []
@@ -226,7 +233,11 @@ static func pack_call(c: Callable) -> Array:
 static func unpack_call(a: Array) -> Callable:
 	if a.size() < 3:
 		return Callable()
-	var o: Object = load(String(a[0])) if a[0] is String else foe(int(a[0]))
+	var o: Object = null
+	if not (a[0] is String):
+		o = foe(int(a[0]))
+	elif String(a[0]).begins_with(KINDS) and not String(a[0]).contains(".."):
+		o = load(String(a[0]))
 	if o == null or not o.has_method(String(a[1])):
 		return Callable()
 	var c := Callable(o, StringName(String(a[1])))
