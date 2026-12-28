@@ -1,0 +1,35 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "ascend-api",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-17",
+	"workers_dev": true,
+	"preview_urls": false,
+	// What the server writes about itself: its own console lines (an error and where it was). NOT the requests: they carry tokens.
+	"observability": {
+		"enabled": true,
+		"logs": { "enabled": true, "invocation_logs": false }
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "ascend",
+			// `wrangler d1 create ascend --location apac` says the real one (it is no secret). Local work needs none.
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Counted by Cloudflare in memory, per place of theirs; nothing of it lies in our database (see src/limits.ts).
+	"ratelimits": [
+		{ "name": "RL_IP", "namespace_id": "73101", "simple": { "limit": 240, "period": 60 } },
+		{ "name": "RL_HARD", "namespace_id": "73102", "simple": { "limit": 20, "period": 60 } },
+		{ "name": "RL_ACCT", "namespace_id": "73103", "simple": { "limit": 90, "period": 60 } }
+	],
+	// every day at 03:17 in Korea
+	"triggers": { "crons": ["17 18 * * *"] },
+	"vars": {
+		// The versions of the game whose scores are shown (src/rules.ts). Raise VERSION_MIN when a balance change makes old records unfair.
+		"VERSION_MIN": "0.13.0",
+		"VERSION_MAX": "0.99.99"
+	}
+}

@@ -66,6 +66,12 @@ func to_top() -> void:
 	_put(0.0)
 
 
+## So far down, at once.
+func go(to: float) -> void:
+	_v = 0.0
+	_put(clampf(to, 0.0, x_max))
+
+
 func to_end() -> void:
 	_v = 0.0
 	_put(x_max)

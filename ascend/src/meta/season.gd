@@ -120,13 +120,19 @@ static func _rest(s: Dictionary) -> int:
 	return n
 
 
-## A new season has begun: what was reached in the old one is given out, then the count starts anew.
+## A new season has begun: what was reached in the old one is given out, then the count starts anew. (The day comes from Quests.day(), which
+## writes it down: a clock that jumps ahead and back again must not bring the old season back, empty and without its bought pass.)
 static func roll() -> void:
-	var n := Cal.season_of(Cal.today(int(Acct.d.day.n)))
+	var n := Cal.season_of(int(Quests.day().n))
 	var s: Dictionary = Acct.d.season
 	if int(s.n) == n:
 		return
 	Acct.d.season = {"n": n, "xp": 0, "paid": false, "got": {}}
-	if int(s.n) > 0 and _rest(s) > 0:
-		Save.news.append("지난 시즌에 받지 않은 보상을 모두 넣어 두었습니다")
+	if int(s.n) > 0:
+		var me := Acct.dev
+		Acct.dev = "s%d" % int(s.n)       # (written down under the season's name: each of his phones closes it, and it is paid once)
+		var some := _rest(s) > 0
+		Acct.dev = me
+		if some:
+			Save.news.append("지난 시즌에 받지 않은 보상을 모두 넣어 두었습니다")
 	Save.soil()

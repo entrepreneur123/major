@@ -202,6 +202,7 @@ func start_run(from: int = 1) -> void:
 		_fast_forward(start_stage, start_job)
 	else:
 		_begin_stage(1)
+	Net.run_started(rid, Land.cur, from_stage, world.player.job.id if world.player.job != null else &"")
 
 
 # --- save / resume ---------------------------------------------------------------------------------------
@@ -1600,6 +1601,7 @@ func _leap_home() -> bool:
 func on_player_dead() -> void:
 	_offer = can_revive()
 	_fallen = Save.run.duplicate(true) if _offer else {}
+	Acct.end_run(rid)                 # (at once: whoever closes the app now must not get it back from his other phone. Net waits meanwhile)
 	Save.clear_run()                  # the run is over: nothing to come back to (unless he stands up again: _revive_paid)
 	_end_hold()
 	phase = Phase.DEAD
@@ -1634,6 +1636,7 @@ func revive_paid(on: bool) -> void:
 		var d := _fallen.duplicate(true)
 		d["hp"] = REVIVE_HP
 		d["revived"] = true
+		Acct.d.ended.erase(rid)
 		Save.store_run(d)
 	else:
 		Save.clear_run()

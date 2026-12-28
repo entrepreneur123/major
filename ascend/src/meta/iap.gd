@@ -101,15 +101,11 @@ static func grant(id: String, order: String) -> bool:
 			"noads":
 				Acct.d.noads = true
 			"season":
-				if Season.paid():
-					Acct.give(Acct.GEM, 1000)         # (bought twice, on two phones: he shall not lose it)
-				else:
-					Season.open_paid()
+				Acct.d.passes[order] = Season.number()
+				Acct.settle(Acct.d)                   # (bought twice, on two phones: the second one is gems)
 			"moon":
-				var m: Dictionary = Acct.d.moon
-				if int(m.until) < today:
-					m.last = maxi(int(m.last), today - 1)       # (it begins today)
-				m.until = maxi(int(m.until), today - 1) + MOON_DAYS
+				Acct.d.moon.buys[order] = today
+				Acct.settle(Acct.d)
 				Acct.give(Acct.GEM, MOON_NOW)
 			_:
 				Acct.give(Acct.GEM, int(row(id).gem))
@@ -127,7 +123,11 @@ static func moon_left() -> int:
 
 ## Days that are paid for and not yet taken: a day he did not come is not lost, it lies there with the next one.
 static func moon_due() -> int:
-	return maxi(0, mini(Cal.today(int(Acct.d.day.n)), int(Acct.d.moon.until)) - int(Acct.d.moon.last))
+	var today := Cal.today(int(Acct.d.day.n))
+	var n := 0
+	for span: Array in Acct.moon_days(Acct.d.moon.buys):
+		n += maxi(0, mini(int(span[1]), today) - maxi(int(span[0]), int(Acct.d.moon.last) + 1) + 1)
+	return n
 
 
 ## Take them. Returns the gems.
@@ -135,7 +135,7 @@ static func take_moon() -> int:
 	var days := moon_due()
 	if days <= 0:
 		return 0
-	Acct.d.moon.last = int(Acct.d.moon.last) + days
+	Acct.d.moon.last = maxi(int(Acct.d.moon.last), Cal.today(int(Acct.d.day.n)))
 	Acct.give(Acct.GEM, MOON_DAY * days)
 	Save.write()
 	return MOON_DAY * days
