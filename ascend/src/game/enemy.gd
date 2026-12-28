@@ -1280,12 +1280,10 @@ func tick_body_light(dt: float) -> void:
 #              with Kit calls Kit.begin(self) first, which takes the transform back to uniform and
 #              deforms the SHAPE instead, so its line keeps one weight.
 #   draw_at    where the feet are drawn this frame (hit jitter, height above the ground)
-# Above the head, only when there is something to say: stun, a thin HP bar on elites and armoured bodies,
+# Above the head, only when there is something to say: stun, a small HP bar on elites and armoured bodies (FoeBars),
 # the elite mark, status pips. No frames, no labels.
 
 const POP_FROM := 0.7            # share of SPAWN_TIME at which the body sprouts (the last 0.18 s)
-const BAR_W := 34.0
-const BAR_H := 4.0
 
 var draw_sq: Vector2 = Vector2.ONE
 var draw_at: Vector2 = Vector2.ZERO
@@ -1374,21 +1372,33 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying_t >= 0.0 or state == &"spawn":
 		return
-	var top := -(body_h * draw_scale) - z - 12.0
+	var top := head_y()
 	if stun_t > 0.0:
-		# a dry scrawl going round over the head, another drawing twelve times a second
-		Brush.put(self, A_DAZE, int(G.t * 12.0 + float(seed_id)) % 3, 0, Vector2(0.0, top - 1.0), Vector2.RIGHT, 17.0, Pal.ENEMY, Brush.FLAT)
-		top -= 10.0
-	if not is_boss and (G.t < hp_bar_until or is_elite) and hp < max_hp:
-		var w := BAR_W * (1.4 if is_elite else 1.0)
-		var x0 := -w * 0.5
-		Ink.seg(self, Vector2(x0, top), Vector2(x0 + w, top), BAR_H, Pal.TRACK)
-		Ink.seg(self, Vector2(x0, top), Vector2(x0 + w * clampf(hp / max_hp, 0.0, 1.0), top), BAR_H, Pal.ENEMY)
-		top -= 9.0
+		# a dry scrawl going round the head, another drawing twelve times a second (it stays under the bar)
+		Brush.put(self, A_DAZE, int(G.t * 12.0 + float(seed_id)) % 3, 0, Vector2(0.0, top + 5.0), Vector2.RIGHT, 17.0, Pal.ENEMY, Brush.FLAT)
+	if bar_y() < INF:
+		top -= BAR_ROOM                    # (the bar itself: FoeBars, over the whole crowd)
+	elif stun_t > 0.0:
+		top -= 8.0
 	if is_elite:
 		_elite_mark(Vector2(0.0, top - 4.0))
 		top -= 18.0
 	_draw_stacks(top)
+
+
+## Where the marks over his head begin, from his feet (a node's y: up is less).
+func head_y() -> float:
+	return -(body_h * draw_scale) - z - 12.0
+
+
+const BAR_ROOM := 14.0           # from the middle of the bar to the first mark over it: nothing touches the bar
+
+
+## The middle of his health bar from his feet; INF = he shows none (whole, a boss, an ordinary body, coming or falling).
+func bar_y() -> float:
+	if is_boss or hp >= max_hp or dying_t >= 0.0 or state == &"spawn" or not (is_elite or G.t < hp_bar_until) or not visible:
+		return INF
+	return head_y() - 2.0
 
 
 ## The one mark an elite carries: a small crown slapped down over its head, Pal.ELITE with an ink edge. It boils.

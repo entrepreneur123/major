@@ -25,6 +25,7 @@ const CAM_ROOM := Vector2(90.0, 130.0)   # what a frame that has moved in keeps 
 
 var player: Player
 var enemies: Array[Enemy] = []
+var bars: FoeBars
 var projectiles: Array[Projectile] = []
 var telegraphs: Array[Telegraph] = []
 var extras: Array[Node2D] = []
@@ -92,6 +93,9 @@ func _ready() -> void:
 	ents.y_sort_enabled = true
 	add_child(ents)
 	fx.attach_top(self)
+	bars = FoeBars.new()
+	bars.world = self
+	add_child(bars)
 	cam = Camera2D.new()
 	add_child(cam)
 	cam.make_current()
@@ -133,6 +137,7 @@ func _process(delta: float) -> void:
 		rdt = G.fixed_dt
 	for i in G.fast:
 		_step(rdt)
+	bars.tick()
 
 
 func _step(rdt: float) -> void:
@@ -1403,6 +1408,7 @@ func snap_camera() -> void:
 #   z  -1  Fx under     burst bodies (a blast never hides who it hit)
 #   z   0  ents         enemies, the hero's projectiles, add_extra() nodes — y-sorted
 #   z  60  Fx top       arcs, lines, fragments, dust, after-images
+#          FoeBars      the health bars of the enemies: over their marks, over each other and over Fx top
 #   z  61  the hero     (Player.HERO_Z; he hangs in ents)
 #   z  62  Fx text      damage numbers, floating labels; and every enemy shot, straight or lobbed (they hang in ents).
 #                       Nothing else is ever drawn over him
