@@ -31,6 +31,7 @@ var extras: Array[Node2D] = []
 var orbs: Array[Dictionary] = []      # {"pos": Vector2, "t": float, "fly": bool}
 var rings: Array[Dictionary] = []     # expanding shockwaves, see hazard_ring()
 var pools: Array[Dictionary] = []     # red puddles that stay for a while, see hazard_pool()
+var snags: Array[Snag] = []           # walls, webs and wet floors the enemies have put in his way (each is an extra too: _tick_extras)
 var fx: Fx
 var cam: Camera2D
 var ents: Node2D
@@ -171,6 +172,7 @@ func _step(rdt: float) -> void:
 		_tick_telegraphs(dt)
 		_tick_rings(dt)
 		_tick_pools()
+		_tick_thorns()
 		_tick_orbs(dt)
 		_tick_extras(dt)
 	elif not paused:
@@ -395,6 +397,21 @@ func posted_count(wake_on: StringName = &"") -> int:
 	return n
 
 
+## Something of an enemy's stands in his way from now on (Snag.put). Too many: the oldest goes.
+func add_snag(s: Snag) -> void:
+	var standing := 0
+	for o in snags:
+		standing += 1 if o.up() else 0
+	for o in snags:
+		if standing < Snag.MOST:
+			break
+		if o.up():
+			o.go(Vector2.ZERO)
+			standing -= 1
+	snags.append(s)
+	add_extra(s)
+
+
 func add_extra(n: Node2D) -> void:
 	if n is CanvasItem and (n as CanvasItem).material == null:
 		(n as CanvasItem).material = Ink.mat()
@@ -469,6 +486,8 @@ func _tick_extras(dt: float) -> void:
 			n.tick(dt)
 	for i in range(extras.size() - 1, -1, -1):
 		if extras[i].dead:
+			if extras[i] is Snag:
+				snags.erase(extras[i])
 			extras[i].queue_free()
 			extras.remove_at(i)
 
@@ -502,6 +521,7 @@ func clear_all(with_fx: bool = false) -> void:
 	for n in extras:
 		n.queue_free()
 	extras.clear()
+	snags.clear()
 	lure = null
 	telegraphs.clear()
 	rings.clear()
@@ -510,13 +530,16 @@ func clear_all(with_fx: bool = false) -> void:
 	_last_token_at = -99.0
 	_graze_at = -9.0                # (a new run starts the clock at 0 again)
 	_pool_next = 0.0
+	_thorn_next = 0.0
 	_bid_open = -1
 	_cand.owner = null
 
 
-## What the enemies have left on the floor goes: puddles, shockwaves on their way, warnings that have not gone off.
+## What the enemies have left on the floor goes: puddles, shockwaves on their way, warnings that have not gone off, what stands in his way.
 func clear_floor() -> void:
 	pools.clear()
+	for s in snags:
+		s.go(Vector2.ZERO)
 	rings.clear()
 	for t in telegraphs:
 		t.cancel()
@@ -637,18 +660,24 @@ func edge_point(rng: RandomNumberGenerator, min_dist: float = 320.0, inset_min: 
 func strike_circle(c: Vector2, r: float, tmpl: Hit) -> int:
 	if tmpl.origin == Vector2.ZERO:
 		tmpl.origin = c
+	if not snags.is_empty():
+		Snag.struck(self, c, func(q: Vector2) -> bool: return q.distance_to(c) <= r)
 	return strike_list(enemies_in_circle(c, r), tmpl)
 
 
 func strike_sector(c: Vector2, r: float, dir: Vector2, half: float, tmpl: Hit) -> int:
 	if tmpl.origin == Vector2.ZERO:
 		tmpl.origin = c
+	if not snags.is_empty():
+		Snag.struck(self, c, func(q: Vector2) -> bool: return Mx.in_sector(q, c, r, dir, half, Snag.BODY))
 	return strike_list(enemies_in_sector(c, r, dir, half), tmpl)
 
 
 func strike_capsule(a: Vector2, b: Vector2, r: float, tmpl: Hit) -> int:
 	if tmpl.origin == Vector2.ZERO:
 		tmpl.origin = a
+	if not snags.is_empty():
+		Snag.struck(self, a, func(q: Vector2) -> bool: return Mx.seg_dist(q, a, b) <= r)
 	return strike_list(enemies_in_capsule(a, b, r), tmpl)
 
 
@@ -853,6 +882,25 @@ func _tick_pools() -> void:
 				h.tag = Player.STING
 				if player.take_hit(h):
 					_pool_next = G.t + POOL_BITE
+
+
+## BODIES THAT HURT WHOEVER TOUCHES THEM (Enemy.thorn_r): once every THORN_GAP seconds, however many of them he stands in. It is a blow
+## like any other: it throws him off the body and leaves him his beat of mercy, so he is never held in it.
+const THORN_GAP := 0.7
+const THORN_KNOCK := 60.0
+
+var _thorn_next: float = 0.0
+
+
+func _tick_thorns() -> void:
+	if G.t < _thorn_next or player.dead:
+		return
+	for e in enemies:
+		if e.thorn_r > 0.0 and not e.dead and e.targetable and e.thorn_spot().distance_to(player.position) <= e.thorn_r + Cfg.PLAYER_RADIUS * 0.5:
+			if hurt_player(e.thorn_dmg if e.thorn_dmg > 0.0 else e.dmg, e.position, THORN_KNOCK):
+				_thorn_next = G.t + THORN_GAP
+				e.on_touched()
+			return
 
 
 ## A CLOSE SHAVE: he stood in a red area up to GRAZE_TIME before it went off and is out of it now, or a shot has

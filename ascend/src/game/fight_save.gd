@@ -26,7 +26,7 @@ class_name FightSave
 ##   {"wave", "age" (seconds since it arrived), "squad", "t" (stage_time), "combo", "frenzy", "mid",
 ##    "hero": {"x", "y", "face", "act" (the skill to cast again), "tgt" (at whom, by number), + pack_hero(): "shield", "cd": [left, total, floor], "cd2": […], "calm",
 ##             "leech", "self": take(), "mods": [[id, stat, value, left]], "chips": [[id, glyph, left, length, stacks]]},
-##    "pools": [take() + "x", "y"], "bite" (seconds until a puddle may bite again),
+##    "pools": [take() + "x", "y"], "bite" (seconds until a puddle may bite again), "snags": Snag.pack, "touch" (... until a touch may hurt again),
 ##    "foes": [{"kind", "x", "y", "hp" (0..1), "face", "o": {spawn opts that shape it}, "squad",
 ##              "px", "py" (its post), "free" (seconds since it left it)  |  "wait" (seconds until it leaves),
 ##              "how", "delay" (it has not arrived yet), "in" (how far its arrival is), "plate" (강철 plating left),
@@ -149,7 +149,7 @@ static func pack(dir: Director) -> Dictionary:
 	return {
 		"wave": dir.wave, "age": G.t - dir._wave_at, "squad": dir._squad, "t": dir.stage_time, "combo": dir._round_combo,
 		"frenzy": w.frenzy, "mid": dir._midline_armed, "foes": foes, "hero": hero,
-		"pools": pools, "bite": w._pool_next - now,
+		"pools": pools, "bite": w._pool_next - now, "snags": Snag.pack(w), "touch": w._thorn_next - now,
 	}
 
 
@@ -311,6 +311,8 @@ static func unpack(dir: Director, f: Dictionary) -> bool:
 	for d: Dictionary in f.foes:
 		_back.append(_unpack_foe(dir, d))
 	w._pool_next = G.t + float(f.get("bite", 0.0))
+	Snag.unpack(w, f.get("snags"))
+	w._thorn_next = G.t + float(f.get("touch", 0.0))
 	# what opens with a round (a prism's shield, a build's stacks) opens here too, also what comes a tick later; the shield, the
 	# cooldowns and the rest of what he really had are laid over it
 	p.emit1(&"stage_start", dir.stage)

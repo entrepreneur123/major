@@ -160,6 +160,14 @@ var lane_len: float = 0.0
 var lane_w: float = 0.0
 var lane_t0: float = 0.0             # world time it left lane_from
 
+# A BODY THAT HURTS BY TOUCH (World._tick_thorns): a circle of `thorn_r` px round `thorn_at` (from its feet; x forward), while thorn_r > 0.
+# Whoever sets it shows it in red, moves it so that it cuts off room, never faster than the hero walks, and says how it goes (thorn_v),
+# so that the law can see where it will be (Escape).
+var thorn_r: float = 0.0
+var thorn_at: Vector2 = Vector2.ZERO
+var thorn_v: Vector2 = Vector2.ZERO
+var thorn_dmg: float = 0.0           # one touch (0 = its dmg)
+
 var _stacks: Dictionary = {}         # id -> {"n": int, "until": float, "max": int}
 var _vuln: Dictionary = {}           # id -> {"add": float, "until": float}
 
@@ -204,6 +212,16 @@ func on_flinch() -> void:
 
 func on_death(_h: Hit) -> void:
 	pass
+
+
+## The hero has just touched what hurts on it.
+func on_touched() -> void:
+	pass
+
+
+## The middle of what hurts on it, on the court.
+func thorn_spot() -> Vector2:
+	return position + Vector2(thorn_at.x * float(facing), thorn_at.y) * draw_scale
 
 
 ## Animate the walk to the formation post (arrival &"walk"): called every tick it marches, with
