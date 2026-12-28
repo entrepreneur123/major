@@ -8,6 +8,8 @@ extends Node
 ##            than white, in the evening light of a boss stage neither; at least CLEAN of the floor is plain white
 ##   fight    the rim of the land that is played, another light when a big one comes, white floor with 번쩍임 줄이기; drawn once, not
 ##            every frame
+##   seen     (only with a window) the fight as it stands after --ac-sec=SEC (default 3), with the rim and without: nothing on the screen
+##            is more than DARK darker for it, and the middle is the same to the last px
 ##   layout   on every screen (phones, a tablet, with a notch and a gesture bar) and in every state: every button on the screen, none on
 ##            another, every one UiKit.TOUCH large to a finger, and what is read lies on nothing
 ##   home     what a tap, a swipe and the back key do; a land that is closed cannot be started; the hero wears the job that is chosen
@@ -51,7 +53,7 @@ func _main() -> void:
 	while G.world == null or G.world.director == null or G.world.director.phase != Director.Phase.FIGHT:
 		await get_tree().process_frame
 	var only := String(G.args.get("ac-only", "")).split(",", false)
-	for r: Array in [["art", _art], ["fight", _fight], ["layout", _layouts], ["home", _home], ["rest", _rest]]:
+	for r: Array in [["art", _art], ["fight", _fight], ["seen", _seen], ["layout", _layouts], ["home", _home], ["rest", _rest]]:
 		if only.is_empty() or String(r[0]) in only:
 			await (r[1] as Callable).call()
 	print("CHECK_SUM arena ok=%d fail=%d" % [_ok, _fail])
@@ -129,6 +131,53 @@ func _fight() -> void:
 	Save.reduce_fx = false
 	await _frames(60)
 	_yes("... and back again", g._pic.tex != null)
+
+
+func _shot() -> Image:
+	RenderingServer.render_loop_enabled = true
+	for i in 3:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	return get_viewport().get_texture().get_image()
+
+
+func _seen() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	while G.dir.phase != Director.Phase.FIGHT:
+		await get_tree().process_frame
+	var to := G.rt + float(G.args.get("ac-sec", "3"))
+	while G.rt < to and G.dir.phase == Director.Phase.FIGHT:
+		await get_tree().process_frame
+	var g := G.world.ground
+	G.world.paused = true
+	await _frames(2)
+	var on := await _shot()
+	g.visible = false
+	var off := await _shot()
+	g.visible = true
+	G.world.paused = false
+	var name := "fight_%d_%d" % [Land.cur, G.dir.stage]
+	if _dir != "":
+		on.save_png("%s/%s.png" % [_dir, name])
+		off.save_png("%s/%s_white.png" % [_dir, name])
+		RenderingServer.render_loop_enabled = false
+	var most := 0.0
+	var touched := 0
+	var inside := 0
+	var w := on.get_width()
+	var h := on.get_height()
+	for y in h:
+		for x in w:
+			var d := off.get_pixel(x, y).get_luminance() - on.get_pixel(x, y).get_luminance()
+			if absf(d) < 0.004:
+				continue
+			most = maxf(most, d)
+			touched += 1
+			# the middle: between the kerbs, under the far end and over the marks in the two lower corners
+			if x > w * 0.1 and x < w * 0.9 and y > h * 0.2 and y < h * 0.6:
+				inside += 1
+	_yes("%s: at most %.1f %% darker, on %.1f %% of the screen, nowhere in the middle (%d px)" % [name, most * 100.0, 100.0 * touched / float(w * h), inside], most <= DARK and most > 0.01 and inside == 0)
 
 
 # --- the home screen -----------------------------------------------------------------------------------------
