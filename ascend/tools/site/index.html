@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>ASCEND</title>
+<meta name="claude:search" content="ASCEND를 컴퓨터 브라우저에서 바로 하는 페이지. 세로형 증강 액션 게임으로, 졸라맨 영웅이 자동으로 공격하고 플레이어는 움직이면서 스킬을 쓴다. 검은 바탕 가운데 흰 세로 화면, 옆에 키보드 조작 안내. Portrait roguelite action game, playable with keyboard and mouse.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+:root { color-scheme: dark; --bg: #17171a; --ink: #f4f3ef; --dim: #a3a29c; --line: #3b3b40; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); overflow: hidden; font: 600 15px/1.5 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; }
+#stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; gap: 40px; background: var(--bg); }
+#frame { position: relative; flex: none; background: #fff; overflow: hidden; }
+#canvas { display: block; outline: none; touch-action: none; }
+#wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #fff; color: #17171a; text-align: center; padding: 24px; }
+#wait b { font-size: 36px; line-height: 1.05; font-weight: 800; }
+#wait p { margin: 0; overflow-wrap: anywhere; }
+#bar { width: min(220px, 70%); height: 6px; background: #e3e2dd; }
+#bar i { display: block; height: 100%; width: 0; background: #17171a; }
+#side { flex: none; width: 260px; }
+#side dl { margin: 0; display: grid; grid-template-columns: 76px 1fr; row-gap: 14px; }
+#side dt { color: var(--dim); }
+#side dd { margin: 0; }
+kbd { display: inline-block; min-width: 26px; padding: 1px 7px; margin: 0 2px 4px 0; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; font: inherit; font-size: 13px; text-align: center; }
+small { display: block; color: var(--dim); font-size: 13px; font-weight: 500; }
+button { font: inherit; min-height: 44px; padding: 0 18px; border: 0; border-radius: 6px; background: var(--ink); color: #17171a; cursor: pointer; }
+#wait button { background: #17171a; color: #fff; }
+button:focus-visible { outline: 3px solid #4f8cff; outline-offset: 2px; }
+#side button { margin: 26px 0 14px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="stage">
+	<div id="frame">
+		<canvas id="canvas" tabindex="0"></canvas>
+		<div id="wait" role="status">
+			<b>ASCEND</b>
+			<div id="bar"><i></i></div>
+			<p id="word">불러오는 중</p>
+			<button id="again" type="button" hidden>다시 시작</button>
+		</div>
+	</div>
+	<aside id="side">
+		<dl>
+			<dt>이동</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>방향키</kbd><small>마우스로 누른 채 끌어도 됨</small></dd>
+			<dt>공격</dt><dd>자동</dd>
+			<dt>스킬</dt><dd><kbd>K</kbd> <kbd>X</kbd></dd>
+			<dt>보조 스킬</dt><dd><kbd>L</kbd> <kbd>C</kbd></dd>
+			<dt>카드</dt><dd><kbd>1</kbd> – <kbd>5</kbd> 고르기<br><kbd>Space</kbd> 결정<br><kbd>R</kbd> 다시 뽑기</dd>
+			<dt>멈춤</dt><dd><kbd>P</kbd> <kbd>Esc</kbd></dd>
+		</dl>
+		<button id="full" type="button">전체 화면</button>
+		<small>__VERSION__ (__BUILD__)<br>기록은 이 브라우저에 저장됩니다</small>
+	</aside>
+</div>
+<script src="page.js"></script>
+<script>
+{
+	const FILES = __FILES__;             // the parts of the engine and of the game, written by tools/site.sh
+	const $ = (id) => document.getElementById(id);
+	const stage = $('stage'), canvas = $('canvas'), side = $('side'), wait = $('wait'), word = $('word'), bar = $('bar').firstElementChild;
+
+	// --- the portrait screen, as large as the window allows ----------------------------------------------
+	const TALLEST = 20 / 9, WIDEST = 9 / 16;           // (a phone's shapes: the game is laid out for these)
+	const SIDE = 260 + 40 + 32;                        // (the key list, its gap and a margin)
+	const fit = () => {
+		const W = stage.clientWidth, H = stage.clientHeight;
+		const w = Math.floor(Math.min(W, H * WIDEST)), h = Math.floor(Math.min(H, w * TALLEST));
+		side.hidden = W - w < SIDE;
+		canvas.style.width = w + 'px';
+		canvas.style.height = h + 'px';
+		const dpr = Math.min(window.devicePixelRatio || 1, 2);
+		const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+		if (cw > 0 && ch > 0 && (canvas.width !== cw || canvas.height !== ch)) {
+			canvas.width = cw;                          // (the engine sees the new size by itself: canvasResizePolicy 0)
+			canvas.height = ch;
+		}
+	};
+	addEventListener('resize', fit);
+	document.addEventListener('fullscreenchange', fit);
+	fit();
+
+	// --- keys always go to the game -------------------------------------------------------------------------
+	const focus = () => canvas.focus({ preventScroll: true });
+	addEventListener('pointerup', focus);
+	canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+	$('full').addEventListener('click', async () => {
+		try {
+			if (document.fullscreenElement) await document.exitFullscreen();
+			else await stage.requestFullscreen();
+		} catch (e) { $('full').hidden = true; }      // (this viewer does not allow it)
+		focus();
+	});
+
+	const stop = (text) => {
+		wait.hidden = false;
+		word.textContent = text;
+		bar.parentElement.hidden = true;
+		$('again').hidden = false;
+	};
+	$('again').addEventListener('click', () => location.reload());
+
+	// --- loading: all files under one bar, each checked against what this page was built with ----------------
+	const got = {};
+	const total = Object.values(FILES).flat().reduce((n, f) => n + f.size, 0);
+	const show = () => {
+		const part = Math.min(1, Object.values(got).reduce((a, b) => a + b, 0) / total);
+		bar.style.width = (part * 100).toFixed(1) + '%';
+		word.textContent = part < 1 ? `불러오는 중 ${Math.floor(part * 100)}%` : '게임을 여는 중';
+	};
+	const pull = async (f, cache) => {
+		got[f.name] = 0;
+		const res = await fetch(f.name, { cache });
+		if (!res.ok) throw new Error(`${f.name}: ${res.status}`);
+		const reader = res.body.getReader(), parts = [];
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			parts.push(value);
+			got[f.name] += value.length;
+			show();
+		}
+		return new Blob(parts);
+	};
+	const whole = async (f, blob) => {
+		if (blob.size !== f.size) return false;
+		if (!self.crypto?.subtle) return true;
+		const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+		return Array.from(sum, (b) => b.toString(16).padStart(2, '0')).join('') === f.sha256;
+	};
+	const bytes = (text) => {
+		if (Uint8Array.fromBase64) return Uint8Array.fromBase64(text);
+		const raw = atob(text), out = new Uint8Array(raw.length);
+		for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+		return out;
+	};
+	const load = async (f) => {
+		let blob = await pull(f, 'default');
+		if (!await whole(f, blob)) blob = await pull(f, 'reload');      // (the browser kept the file of an older version)
+		if (!await whole(f, blob)) throw new Error(`${f.name}: 파일이 온전하지 않습니다`);
+		return bytes(JSON.parse(await blob.text()).data);
+	};
+
+	const start = async () => {
+		const missing = Engine.getMissingFeatures({ threads: false });
+		if (missing.length) throw new Error('이 브라우저에서는 열 수 없습니다: ' + missing.join(', '));
+		const [packed, game] = await Promise.all([FILES.engine, FILES.game].map((parts) => Promise.all(parts.map(load))));
+		const engine = new Response(new Blob(packed).stream().pipeThrough(new DecompressionStream('gzip')), { headers: { 'content-type': 'application/wasm' } });
+		// the engine asks for its two files by name: it is handed what is here already
+		const ready = { 'index.wasm': engine, 'index.pck': new Response(new Blob(game)) };
+		const real = window.fetch;
+		window.fetch = (what, how) => {
+			const name = String(what?.url ?? what).split('/').pop();
+			const res = ready[name];
+			if (!res) return real.call(window, what, how);
+			delete ready[name];
+			return Promise.resolve(res);
+		};
+		await new Engine({
+			args: [], canvas, canvasResizePolicy: 0, executable: 'index', focusCanvas: true, fileSizes: {},
+			experimentalVK: false, gdextensionLibs: [], ensureCrossOriginIsolationHeaders: false,
+			onExit: () => stop('게임을 닫았습니다'),
+		}).startGame();
+		window.fetch = real;
+		wait.hidden = true;
+	};
+	start().catch((e) => { console.error(e); stop(e?.message || String(e)); });
+}
+</script>
+</body>
+</html>
