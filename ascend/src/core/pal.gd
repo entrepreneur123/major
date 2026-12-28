@@ -110,6 +110,19 @@ const BODY_GREEN := Color("0b8a45")
 const BODY_SKY := Color("0f8fd4")
 const BODY_VIOLET := Color("8a35e0")
 const BODY_RAINBOW: Array[Color] = [Color("00a3d4"), Color("2b6cf0"), Color("8a3df0"), Color("c42bd0"), Color("0f9d6e")]
+# Patterns on him (SkinBody). The dark ones stand on white by themselves; the others are fills inside a heavy ink outline.
+const BODY_JEANS := Color("2f6fd6")
+const BODY_JEANS_B := Color("a9ccf7")   # the turn-up at the ankle
+const BODY_MELON := Color("35b957")
+const BODY_MELON_B := Color("0b5b2c")   # the dark flashes of its rind
+const BODY_BAMBOO := Color("5fbf4a")
+const BODY_BAMBOO_B := Color("d3f0b4")
+const BODY_GOLD := Color("f2b61c")      # (metal between two ink lines; the reward's gold is never a line of the hero's)
+const BODY_GOLD_B := Color("fff0a8")
+const BODY_VOLT := Color("25e4ff")      # the light that runs through a black body
+const BODY_NIGHT := Color("20185c")     # the night sky, and his chest one shade nearer to morning
+const BODY_NIGHT_B := Color("3a1d86")
+const BODY_FLAME := Color("22b4ff")     # blue fire: an ink body burns in it
 # His shoes (SkinShoes): flat fills inside an ink contour, so they may be lighter than 3 : 1. Same hue rule.
 const SHOE_BLUE := Color("2563eb")      # the sneaker's flash
 const SHOE_RUBBER := Color("0fa08c")    # the rain boot, and its turned-down rim

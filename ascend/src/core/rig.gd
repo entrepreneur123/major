@@ -197,12 +197,19 @@ class Dress:
 	## back arm, back leg, torso, front leg, front arm, head: the parts in the order they are inked
 	var cols := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK])
 	var smear := Color(0, 0, 0, 0)        # what a fast limb smears in (alpha 0 = its own colour)
+	var skull := -1.0                     # his head's own line (-1 = as heavy as the rest: a heavy one would leave no room for a face)
 	var shod := false                     # shoe() draws the feet ...
 	var lift := 0.0                       # ... and the legs end this many px above his ankles, inside it (a skate is open below)
 
 	## One shoe. `o` = the point of the sole under his ankle, `fw` / `up` = toward the toe / off the ground (as long
 	## as the figure's scale), so a shoe is authored in px: x forward, y up, y 0 = the ground.
 	func shoe(_ci: CanvasItem, _o: Vector2, _fw: Vector2, _up: Vector2, _front: bool) -> void:
+		pass
+
+	var marked := false                   # mark() draws a pattern on every part, over its ink and under the next part
+
+	## The pattern of a part (0 back arm, 1 back leg, 2 torso, 3 front leg, 4 front arm): its curve lies in _cp / _cn.
+	func mark(_ci: CanvasItem, _part: int, _j: Joints) -> void:
 		pass
 
 
@@ -1574,17 +1581,26 @@ static func draw(ci: CanvasItem, j: Joints, col: Color, outline: Color = Pal.LIG
 				if dress != null:
 					sc = dress.smear if dress.smear.a > 0.0 else dress.cols[_PART_OF[k]]
 				_smear(ci, j, k, hw, sc)
+	var marked := dress != null and dress.marked
 	_ink(ci, 0, hw, c0)
 	_tip(ci, 1, s, g, c0)
+	if marked:
+		dress.mark(ci, 0, j)
 	_ink(ci, 1, hw, c1)
+	if marked:
+		dress.mark(ci, 1, j)
 	if shod:
 		_shoe(ci, 3, j, dress)
 	else:
 		_tip(ci, 3, s, g, c1)
 	_torso(ci, j, s, g, c2)
+	if marked:
+		dress.mark(ci, 2, j)
 	if c3 != c2:                         # in a colour of its own its square end at the hip would show: a round one
 		Ink.disc(ci, _cp[3 * _MAXP], hw, c3)
 	_ink(ci, 3, hw, c3)
+	if marked:
+		dress.mark(ci, 3, j)
 	if shod:
 		_shoe(ci, 2, j, dress)
 	else:
@@ -1593,9 +1609,14 @@ static func draw(ci: CanvasItem, j: Joints, col: Color, outline: Color = Pal.LIG
 		Ink.disc(ci, _cp[4 * _MAXP], hw, c4)
 	_ink(ci, 4, hw, c4)
 	_tip(ci, 0, s, g, c4)
+	if marked:
+		dress.mark(ci, 4, j)
 	if head == HEAD_NONE:
 		return
 	Ink.seg(ci, p[J_NECK], p[J_HEAD], lw, col)               # the neck stays joined when the head tilts
+	if dress != null and dress.skull > 0.0:
+		lw = dress.skull * s
+		hw = lw * 0.5
 	if head == HEAD_RING or (head == HEAD_AUTO and hollow.a > 0.0):
 		var rr := maxf(hr - hw, 1.0)
 		var hn := _head_pts(j, rr)

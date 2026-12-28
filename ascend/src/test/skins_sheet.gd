@@ -10,6 +10,8 @@ extends Node
 ##   --sk=shoetime               prints what each pair costs to draw (microseconds a foot, and the bare figure)
 ##   --sk=one                    the worn skins of --skins=… very large (six moments of a run, and standing; --sk-job=ID, --sk-awake; --sk-flash = the hit one in the red of the hit)
 ##   RES=1080x1920 tools/run.sh 60 --gfx -- --noui --nosave --fixed --tool=skins_sheet --sk=face --shots=DIR --shot-at=1.0
+##   --sk-per=N --sk-page=K      only that page of the list, N skins to a page (from 0; there are about twenty to a place) ...
+##   --sk-only=a,b               ... or only these
 ## (`--shot-at` is the moment: blinks, flapping, a trail behind him. Give several: --shot-at=0.4,1.0,1.6)
 
 var _paint: Painter
@@ -46,13 +48,23 @@ func _ready() -> void:
 	_paint.tool_node = self
 	_paint.material = Ink.mat()
 	layer.add_child(_paint)
-	for id in Skins.of(Skins.TRAIL):
-		if id != &"":
-			_trails.append(WalkTrail.new(id))
+	for id in _some(Skins.TRAIL):
+		_trails.append(WalkTrail.new(id))
 	if _what == "trailways":
 		for i in _trails.size() * WAYS.size():
 			_ways.append(WalkTrail.new(_trails[i % _trails.size()].id))
 	_stop_game.call_deferred()
+
+
+## The skins of a place this sheet shows (nothing on is not among them).
+func _some(slot: int) -> Array[StringName]:
+	var all := Skins.of(slot).slice(1)
+	var only := String(G.args.get("sk-only", ""))
+	if only != "":
+		return all.filter(func(id: StringName) -> bool: return String(id) in only.split(","))
+	var per := int(String(G.args.get("sk-per", "99")))
+	var from := per * int(String(G.args.get("sk-page", "0")))
+	return all.slice(from, from + per)
 
 
 func _stop_game() -> void:
@@ -133,11 +145,11 @@ func _paint_sheet(ci: CanvasItem) -> void:
 				UiKit.text(ci, c.x, c.y + 6.0, String(ids[i]), 16, Pal.DARK, false, UiKit.C)
 		"heads":
 			# every face: large in five moments (calm, a blink, a nod, hit, down), under it the fight's size in every body colour
-			var faces := Skins.of(Skins.FACE)
-			var bodies := Skins.of(Skins.BODY)
+			var faces := _some(Skins.FACE)
+			var bodies: Array[StringName] = [&"", &"body_violet", &"body_white", &"body_dots", &"body_gold", &"body_flame"]
 			var at_t: Array[float] = [_t, 2.45, 3.7, -1.0, -1.0]
-			for i in range(1, faces.size()):
-				var y := sz.y * float(i - 1) / float(faces.size() - 1)
+			for i in faces.size():
+				var y := sz.y * float(i) / float(faces.size())
 				for q in 5:
 					var mood := SkinLook.CALM if q < 3 else (SkinLook.HURT if q == 3 else SkinLook.FALLEN)
 					var at := Vector2(sz.x * (float(q) + 0.5) / 5.0, y + 52.0)
@@ -180,9 +192,9 @@ func _paint_sheet(ci: CanvasItem) -> void:
 			print("shoetime figure ", least)
 		"shoebox":
 			# the shoes alone: the wardrobe's drawing, then five moments of a run, then the silhouette of a hit
-			var ids := Skins.of(Skins.SHOES)
-			for i in range(1, ids.size()):
-				var y := sz.y * (float(i) - 0.5) / float(ids.size() - 1)
+			var ids := _some(Skins.SHOES)
+			for i in ids.size():
+				var y := sz.y * (float(i) + 0.5) / float(ids.size())
 				SkinShoes.icon(ci, ids[i], Rect2(6.0, y - 96.0, 250.0, 192.0), _t)
 				SkinShoes._fine = 1
 				SkinShoes._tile = false
@@ -195,9 +207,9 @@ func _paint_sheet(ci: CanvasItem) -> void:
 						Pal.SHIELD if k == 5 else SkinLook.NONE)
 		"trailicon":
 			# the wardrobe's pictures of the trails, large and as small as a tile gets
-			var ids := Skins.of(Skins.TRAIL)
-			for i in range(1, ids.size()):
-				var y := sz.y * float(i - 1) / float(ids.size() - 1) + 6.0
+			var ids := _some(Skins.TRAIL)
+			for i in ids.size():
+				var y := sz.y * float(i) / float(ids.size()) + 6.0
 				for k in 4:
 					var u: float = [196.0, 196.0, 120.0, 84.0][k]
 					var r := Rect2(Vector2([8.0, 214.0, 430.0, 580.0][k], y), Vector2(u, u))
@@ -223,7 +235,7 @@ func _paint_sheet(ci: CanvasItem) -> void:
 				UiKit.text(ci, 12.0, y - 24.0, Skins.name_of(_trails[i].id), 20, Pal.DARK, false)
 		_:
 			var slot := Skins.SLOT_ID.find(_what)
-			var list := Skins.of(slot)
+			var list := _some(slot)
 			for i in list.size():
 				var d := _dress(slot, list[i])
 				var y := sz.y * (float(i) + 0.88) / float(list.size())

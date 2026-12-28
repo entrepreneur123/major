@@ -4,7 +4,7 @@ class_name Tally
 ## (what goes beyond an enemy's last health point is not damage).
 ##
 ## A row is the key StatSheet gives the same thing ("trait:<job>:<id>", "legacy:<job>:<id>", "prism:<id>",
-## "stat:<sid>", "awaken", "account"), and four of its own: BASIC, SKILL, OWN (the job's trait), BOMBER.
+## "stat:<sid>", "awaken"), and four of its own: BASIC, SKILL, OWN (the job's trait), BOMBER.
 ##
 ## Two questions per hit:
 ##   whose blow is it?      _origin(): its src and tag say it. Where they cannot, `Hit.by` does; whoever makes the
@@ -37,7 +37,7 @@ const TAGS := {
 }
 ## The modifiers of the stats and the marks on an enemy that are not called after their card.
 const MODS := {
-	&"perk_star": &"stat:star", &"perk_gift": &"stat:giftbox", &"archer_steady": &"trait:archer:calm", &"account": &"account",
+	&"perk_star": &"stat:star", &"perk_gift": &"stat:giftbox", &"archer_steady": &"trait:archer:calm",
 	&"mage_ice": AWAKEN, &"fisher_hook": &"trait:fisher:sharp", &"fisher_net": &"trait:fisher:inside",
 }
 const MOST := 40                     # boosters on one hit
