@@ -7,6 +7,7 @@ extends Node
 ##   --sk=trail                  every trail behind a hero who runs (large at the top, at the size of the fight below)
 ##   --sk=trailways              every trail at the size of the fight, behind one who goes up, down and across the court
 ##   --sk=jobs                   every job of the game in the skins of --skins=… (standing and running)
+##   --sk=page                   the wardrobe (without --noui; --sk-tab=0..3, --sk-pick=ID tries one on, --sk-mine = only what he owns)
 ##   --sk=shoebox                each pair alone: the wardrobe's drawing, five moments of a run, the silhouette of a hit
 ##   --sk=shoetime               prints what each pair costs to draw (microseconds a foot, and the bare figure)
 ##   --sk=one                    the worn skins of --skins=… very large (six moments of a run, and standing; --sk-job=ID, --sk-awake; --sk-flash = the hit one in the red of the hit)
@@ -36,6 +37,10 @@ class Painter extends Node2D:
 
 
 func _ready() -> void:
+	if String(G.args.get("sk", "")) == "page":
+		set_process(false)
+		_open_page.call_deferred()
+		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_what = String(G.args.get("sk", "face"))
 	var layer := CanvasLayer.new()
@@ -66,6 +71,21 @@ func _some(slot: int) -> Array[StringName]:
 	var per := int(String(G.args.get("sk-per", "99")))
 	var from := per * int(String(G.args.get("sk-page", "0")))
 	return all.slice(from, from + per)
+
+
+## The wardrobe itself, with a tab open, a skin tried on, or only what is owned shown.
+func _open_page() -> void:
+	for i in 3:
+		await get_tree().process_frame
+	G.ui.open_skins()
+	var page: Node = G.ui.screen
+	page._mine = G.args.has("sk-mine")
+	page._b_mine.set_toggle(page._mine)
+	page._open_tab(int(String(G.args.get("sk-tab", "0"))))
+	page.layout()
+	if G.args.has("sk-pick"):
+		page._choose(StringName(String(G.args["sk-pick"])))
+	page._seek()
 
 
 func _stop_game() -> void:

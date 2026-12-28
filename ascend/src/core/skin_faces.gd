@@ -745,6 +745,8 @@ static func _screen(ci: CanvasItem, mood: int, t: float) -> void:
 				Ink.seg(ci, c - _x * half, c + _x * half, LAMP * 0.82 * _s, col)
 
 
+static var _fall := 30.0                # px it falls; on a tile there is no room for more than a mouthful
+
 ## He has seen something so beautiful that it comes out of him again.
 static func _gush(ci: CanvasItem, mood: int, t: float) -> void:
 	if mood != SkinLook.CALM:
@@ -771,7 +773,7 @@ static func _gush(ci: CanvasItem, mood: int, t: float) -> void:
 	var a := _at(4.4, -4.6)
 	var sway := sin(maxf(t, 0.0) * 13.0) * 1.1
 	var lip := a + _x * (6.8 - 2.0 * run)
-	var end := a + _x * (9.6 - 13.0 * run + sway) + Vector2(0.0, 30.0 * _s * on)
+	var end := a + _x * (9.6 - 13.0 * run + sway) + Vector2(0.0, _fall * _s * on)
 	var from := a.lerp(end, off * 0.8)
 	Ink.bow(ci, from, lip, end, 9.0 * _s, _ink, -1.0, 9)
 	var side := _y * 1.35
@@ -807,6 +809,14 @@ static func head(ci: CanvasItem, id: StringName, c: Vector2, s: float, mood: int
 		_paint(ci, id, c, Vector2(s, 0.0), Vector2(0.0, -s), mood, t, Pal.DARK)
 
 
+## What hangs out of a head far enough that the head on a tile is smaller for it: its share of the usual size, and how far
+## up (of the tile) it stands.
+const ICON := {&"face_beard": Vector2(0.68, 0.17), &"face_gush": Vector2(0.72, 0.15), &"face_lolly": Vector2(0.84, 0.06), &"face_cat": Vector2(0.88, 0.0)}
+
 ## The wardrobe's picture: the head fills about four fifths of `r`. &"" = the empty head.
 static func icon(ci: CanvasItem, id: StringName, r: Rect2, t: float) -> void:
-	head(ci, id, r.get_center(), minf(r.size.x, r.size.y) * 0.8 / (Rig.HEAD_R * 2.0), SkinLook.CALM, t)
+	var u := minf(r.size.x, r.size.y)
+	var k: Vector2 = ICON.get(id, Vector2(1.0, 0.0))
+	_fall = 13.0
+	head(ci, id, r.get_center() - Vector2(0.0, k.y * u), u * 0.8 * k.x / (Rig.HEAD_R * 2.0), SkinLook.CALM, t)
+	_fall = 30.0

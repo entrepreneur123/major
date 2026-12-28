@@ -107,6 +107,7 @@ var _b_act: UiKit.Btn
 
 func setup() -> void:
 	stirs = true
+	Brush.fetch([&"cards"])            # (the trails' drawings)
 	_hero = JobDB.create(&"novice")
 	_b_mine = add_button(&"mine", "내 것만", UiKit.Btn.ROW)
 	_b_mine.fs = UiKit.T_BODY
@@ -387,7 +388,7 @@ func _view() -> Vector4:
 	var h := _stage_r.size.y
 	match _slot:
 		Skins.FACE:
-			return Vector4(0.5, 0.56, 86.0, clampf(h / 100.0, 3.0, 5.4))
+			return Vector4(0.52, 0.58, 86.0, clampf(h / 78.0, 3.4, 7.0))
 		Skins.SHOES:
 			return Vector4(0.56, 0.9, 0.0, clampf(h * 0.86 / Rig.BODY_H, 2.3, 4.6))
 		Skins.TRAIL:
@@ -396,12 +397,13 @@ func _view() -> Vector4:
 
 
 func tick(dt: float) -> void:
+	var miss := Brush.missed           # (the page takes the word from it)
 	super.tick(dt)
 	_clock += dt
 	_pop_t += dt
 	_stage.visible = t > 0.06
 	_sheet.visible = _stage.visible
-	if Brush.missed:
+	if miss:
 		_sheet.again()
 	if _sheet.run(dt):
 		touch_anim(0.05)
