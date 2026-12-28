@@ -6,6 +6,7 @@
     tools/fx/cards.py         the scenes on the ordinary cards; with them tools/fx/skins.py, what the hero leaves behind
                               as he walks (every hero's books have it)   -> assets/fx/cards.png + src/fx/cards.gd
     tools/fx/meta.py          coins, gems and the account's small pictures -> assets/fx/meta.png + src/fx/meta.gd
+    tools/fx/home.py          what only the home screen draws             -> assets/fx/home.png + src/fx/home.gd
     tools/fx/foes/f_*.py      every enemy, and what it throws              -> assets/fx/foes.png + src/fx/foes.gd
     tools/fx/jobs/<job>.py    what only this job draws (its hit, its blade) -> assets/fx/<job>.png + src/fx/<job>.gd
     tools/fx/kit/k_<job>.py   the pictures on its buttons and its cards       -> the same book
@@ -24,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(HERE, "fx"), os.path.join(HERE, "fx", "jobs"), os.path.join(HERE, "fx", "kit"), os.path.join(HERE, "fx", "foes")]
 KEEP = 0.75                                        # kept at this share of the size it is drawn at (the shader pulls the edge tight again)
-SHARED = ("base", "toys", "prisms", "cards", "foes", "meta")
+SHARED = ("base", "toys", "prisms", "cards", "foes", "meta", "home")
 GAP = 6                                            # empty px round every drawing: the small mip levels must not mix neighbours
 IC_MAX = 1.18                                      # a button's picture: how far from its middle it may reach (the ring lies at about 1.24)
 IMPORT = """[remap]

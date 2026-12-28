@@ -59,10 +59,10 @@ func _unread(land: int, stage: int) -> Vector2i:
 	return Vector2i(JobDB.PLAYABLE.filter(func(j: StringName) -> bool: return not JobDB.known(j)).size(), foes)
 
 
-## 이어하기 and 시작 tapped the moment the home screen is there: they wait until nothing is left to read. (Looked at while the page
+## 이어하기 and 새 게임 tapped the moment the home screen is there: they wait until nothing is left to read. (Looked at while the page
 ## is still up: the round reads whoever is missing as it opens, and that is the very hitch.)
 func _early(d: Dictionary) -> void:
-	for id: StringName in [&"go", &"yes"]:
+	for id: StringName in [&"go", &"new"]:
 		G.ui.go_title()
 		d["land"] = 2
 		d["stage"] = 44
@@ -73,14 +73,12 @@ func _early(d: Dictionary) -> void:
 		JobDB._protos.clear()
 		EnemyDB._cache.clear()
 		var s: UiScreen = G.ui.screen
-		if id == &"yes":
-			s.pressed_button(&"new")
 		s.pressed_button(id)
-		var b: UiKit.Btn = s._b_go if id == &"go" else s._b_yes
+		var b: UiKit.Btn = s._b_go if id == &"go" else s._b_new
 		_yes("%s, too early: it says that it waits (%s)" % [id, b.label], b.label == "불러오는 중" and G.ui.screen == s)
 		s.pressed_button(&"skip")                                 # (a second tap changes nothing)
 		G.ui.on_back()
-		_yes("... nor does the back key: it still says so", b.label == "불러오는 중" and s._mode == (&"home" if id == &"go" else &"new") and Save.has_run())
+		_yes("... nor does the back key: it still says so", b.label == "불러오는 중" and s._mode == &"home" and Save.has_run())
 		if id == &"go":
 			G.ui.on_focus_lost()                                  # (the notification shade)
 		var at := Vector2i(2, 44) if id == &"go" else Vector2i(Save.land, 1)
@@ -99,6 +97,9 @@ func _early(d: Dictionary) -> void:
 			G.ui.on_focus_gained()
 		else:
 			_yes("... beside the one that was kept: that is still there (places %s, this one is %d)" % [Save.saved(), Save.slot], Save.slot == 2 and int(Save.slot_run(1).get("stage", 0)) == 44 and FileAccess.file_exists(Save.RUN_PATH))
+			G.ui.go_title()
+			Save.drop_slot(Save.slot)
+			Save.use_slot(1)
 
 
 ## The account is stored as if the app went to the background: does its file still know of old records?
