@@ -6,7 +6,7 @@
 #   2. godot --headless --path P --import
 #   3. script check: load() every res://**/*.gd headless (catches parse errors the export ignores)
 #   4. godot --headless --path P --export-release "Android" out.apk
-#   5. fail loudly on any Godot error line in the logs, then verify the APK (apksigner + aapt2).
+#   5. fail loudly on any Godot error line in the logs, then verify the APK (apksigner + aapt2; it must be allowed on the net).
 #
 # Environment:
 #   GODOT    Godot editor binary            PRESET   preset name in export_presets.cfg (default "Android")
@@ -15,6 +15,9 @@
 #            CPU per frame, measured on Linux), so heat judged on it is judged wrong. Signed with
 #            GODOT_ANDROID_KEYSTORE_RELEASE_{PATH,USER,PASSWORD} when these are set, else with the debug keystore (DEBUG_KEYSTORE*
 #            of setup_godot_android.sh): an APK to try by hand, which goes over an earlier one that was signed with the same key.
+#   TESTSHOP=1                              a build to try the shop, the ads and the revive in without a store: it asks for no money and
+#                                           shows stand-ins (the feature "testshop", src/meta/ads.gd). NEVER for the store. Without it the
+#                                           APK is what the store would get: no plugin in the project = no shop and no ads in it
 #   ANDROID_SDK_PATH / JAVA_SDK_PATH        passed to setup_godot_android.sh
 #   GODOT_SHARED_EDITOR_SETTINGS=1          use ~/.config/godot instead of a private config dir (see below)
 #   GODOT_BUILD_CONFIG_HOME                 private config dir (default ~/.cache/godot-build/config)
@@ -56,7 +59,19 @@ EXPORT_LOG="$OUT.export.log"
 # Export to a temporary name and rename only after every check passed: 4.7.2 leaves an (unsigned or
 # script-broken) APK behind on some failures, and a failed build must not look like a fresh artifact.
 TMP_OUT="${OUT%.apk}.building.apk"
-trap 'rm -f "$TMP_OUT" "$TMP_OUT.idsig"' EXIT
+WORK=""
+trap 'rm -f "$TMP_OUT" "$TMP_OUT.idsig"; [ -z "$WORK" ] || rm -rf "$WORK"' EXIT
+
+SHOP="as in the store"
+if [ "${TESTSHOP:-0}" = 1 ]; then      # (the preset in the project stays the store's: the feature goes into a copy)
+	SHOP="TEST SHOP: not for the store"
+	WORK="$(mktemp -d)"
+	mkdir "$WORK/p"
+	tar -C "$PROJECT" --exclude=./server -cf - . | tar -C "$WORK/p" -xf -
+	PROJECT="$WORK/p"
+	sed -i "/^name=\"$PRESET\"\$/,/^custom_features=/ s|^custom_features=\"\"|custom_features=\"testshop\"|" "$PROJECT/export_presets.cfg"
+	grep -q '^custom_features="testshop"' "$PROJECT/export_presets.cfg" || die "could not switch the test shop on"
+fi
 
 if [ "${GODOT_SHARED_EDITOR_SETTINGS:-0}" != "1" ]; then
 	export XDG_CONFIG_HOME="${GODOT_BUILD_CONFIG_HOME:-$HOME/.cache/godot-build/config}"
@@ -165,6 +180,7 @@ grep -q -x 'Signed' "$EXPORT_LOG" || say "note: no 'Signed' line in the export l
 # --- verify ----------------------------------------------------------------------------------------
 VERIFY="$("$BUILD_TOOLS/apksigner" verify --verbose "$TMP_OUT" 2>&1)" || { echo "$VERIFY" >&2; die "apksigner verify failed (log: $EXPORT_LOG)"; }
 BADGING="$("$BUILD_TOOLS/aapt2" dump badging "$TMP_OUT" 2>/dev/null)" || die "aapt2 dump badging failed"
+case "$BADGING" in *"'android.permission.INTERNET'"*) ;; *) die "the APK may not use the internet: no account, no cloud save, no ranking (permissions/internet in export_presets.cfg)" ;; esac
 MANIFEST="$("$BUILD_TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$TMP_OUT" 2>/dev/null)" || die "aapt2 dump xmltree failed"
 ORIENT="$(printf '%s\n' "$MANIFEST" | grep -o 'screenOrientation([^)]*)=[0-9]*' | head -n 1 | sed 's/.*=//')"
 RENDER="$(printf '%s\n' "$MANIFEST" | grep -A1 'org.godotengine.rendering.method' | grep -o 'value([^)]*)="[^"]*"' | sed 's/.*="//; s/"$//')"
@@ -176,6 +192,7 @@ echo "    $(printf '%s\n' "$BADGING" | grep -E '^package:' | sed -E "s/ platform
 echo "    $(printf '%s\n' "$BADGING" | grep -E '^minSdkVersion|^targetSdkVersion' | tr '\n' ' ')"
 echo "    $(printf '%s\n' "$BADGING" | grep -E '^native-code:')"
 echo "    permissions: $(printf '%s\n' "$BADGING" | grep -E '^uses-permission:' | sed -E "s/uses-permission: name='([^']*)'.*/\1/" | tr '\n' ' ')"
+echo "    shop:        $SHOP"
 echo "    debuggable:  $(printf '%s\n' "$BADGING" | grep -q '^application-debuggable' && echo yes || echo no)"
 echo "    screenOrientation: ${ORIENT:-?}  (0=landscape 6=sensorLandscape 11=userLandscape)   rendering.method: ${RENDER:-?}"
 echo "    signature:   $(printf '%s\n' "$VERIFY" | grep -E 'Verified using v[23] scheme' | sed -E 's/Verified using (v[0-9]) scheme[^:]*: /\1=/' | tr '\n' ' ')  ($SIGNED_BY)"
