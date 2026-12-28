@@ -5,7 +5,8 @@
 # hand; the store takes no APK for a new app. A bundle needs Godot's Gradle build, so this one is slower (minutes) and
 # fetches Android libraries from the net.
 #   1. copies the project to a temporary folder (the preset here stays the quick APK one, no android/ folder appears)
-#   2. switches the copy's preset to Gradle + AAB and unpacks Godot's Android source template into it
+#   2. switches the copy's preset to Gradle + AAB, takes the test shop out of it (the feature "testshop": pretended ads and
+#      purchases, for what is tried by hand) and unpacks Godot's Android source template into it
 #   3. godot --headless --install-android-build-template --export-release "Android" out.aab
 #   4. checks the signature and prints what is in it
 #
@@ -52,8 +53,9 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 cp -a "$PROJECT" "$WORK/p"
 CFG="$WORK/p/export_presets.cfg"
-sed -i 's|^gradle_build/use_gradle_build=false|gradle_build/use_gradle_build=true|; s|^gradle_build/export_format=0|gradle_build/export_format=1|' "$CFG"
+sed -i 's|^gradle_build/use_gradle_build=false|gradle_build/use_gradle_build=true|; s|^gradle_build/export_format=0|gradle_build/export_format=1|; s|^custom_features=.*|custom_features=""|' "$CFG"
 grep -q '^gradle_build/use_gradle_build=true' "$CFG" && grep -q '^gradle_build/export_format=1' "$CFG" || die "could not switch the preset to a bundle"
+! grep -q testshop "$CFG" || die "the store's build must not hold the test shop"
 
 export XDG_CONFIG_HOME="${GODOT_BUILD_CONFIG_HOME:-$HOME/.cache/godot-build/config}"
 mkdir -p "$XDG_CONFIG_HOME"
