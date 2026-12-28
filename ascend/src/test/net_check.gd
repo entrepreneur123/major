@@ -506,6 +506,13 @@ func _queue() -> void:
 	down.call()
 	_yes("queue", "offline it stays", not await Net._go(false) and Net.queue.size() == 3 and not Net.online)
 	Net._base_url = old_url
+	# (one that was over when the app was closed, before its page was up: at the next start it is handed in, and he may even do it twice)
+	rids.append(Acct.new_id())
+	for i in 2:
+		Save.result_due = _res(rids[3], 9)
+		G.dir.hand_in()
+	_say("queue", "a run whose page never came waits with them", [5, 9], [Net.queue.size(), int(Net.queue.back().stage)])
+	Save.news.clear()
 	# the app is started again
 	var had := Net.queue.duplicate(true)
 	Net._store()
@@ -516,7 +523,7 @@ func _queue() -> void:
 	_yes("queue", "online they go", await Net._go(false) and Net.queue.is_empty() and Net.online)
 	if _fake != null:
 		var there: Dictionary = _fake.accts[Net.id].scores
-		_say("queue", "each once, in their order", rids, Array(there.keys(), TYPE_STRING, "", null).slice(-3))
+		_say("queue", "each once, in their order", rids, Array(there.keys(), TYPE_STRING, "", null).slice(-4))
 	for i in Net.QUEUE + 5:
 		Net.run_over(_res("%016x" % (i + 1), 3))
 	_say("queue", "no more than so many wait", [Net.QUEUE, "%016x" % 6], [Net.queue.size(), Net.queue[0].rid])

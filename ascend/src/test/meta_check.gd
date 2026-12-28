@@ -15,6 +15,9 @@ extends Node
 ##   --mc=pages   the three pages under a finger: every way through them, what they give, choose and throw away
 ##   --mc=fight   (a bot) what the quests count is what happened in the fight, and the coins of a run are the sum of its stages
 ##   --mc=paid    (a bot) a run that was cut off at any moment around a win pays that stage once; a run that is over stays over
+##   --mc=over    (a bot) a run that ends is over on the disk in that moment, and what it came to reaches the quests once, whenever the app
+##                is killed: on the page that asks for an ad, while the ad plays, after it was broken off, after the last stage. A new run
+##                never takes the place of one the cloud has brought; a card dealt before the first fight counts when that is won
 ##   --mc=slots   (a bot) three runs side by side; all places taken; replaced, dropped; the one run of 0.13; the autosave of one run
 ##                while the next is chosen
 ## Prints CHECK FAIL <what> (all of them with --mc-all) and at the end CHECK_SUM meta ok=.. fail=..
@@ -1327,9 +1330,11 @@ func _restart() -> void:
 	var cf := ConfigFile.new()
 	cf.load(Save.PATH)
 	Save.acct_raw = Save._dict(cf.get_value("acct", "a", {}))
+	Save.result_due = Save._sound_result(Save._dict(cf.get_value("over", "result", {})))
 	Save._dirty = false
 	Save._load_runs()
 	Acct._ready()
+	_d.hand_in()
 
 
 func _again() -> bool:
@@ -1421,6 +1426,150 @@ func _mc_paid() -> void:
 	_put_back(1, old)
 	_restart()
 	_yes("a copy of a run that is over is not taken up", Save.saved().is_empty() and not FileAccess.file_exists(Save.run_path(1)))
+
+
+## A boxer in the fight of `stage`, stored as he stands there. Returns the run's name.
+func _stands_in(stage: int) -> String:
+	for n in range(1, Save.SLOTS + 1):
+		Save.drop_slot(n)
+	await _run(&"boxer", stage)
+	for i in 60:
+		await _step()
+	_d.save_on_leave()
+	return _d.rid
+
+
+## The page that asks whether he shall stand up again.
+func _asked_up() -> bool:
+	_w.set_process(true)
+	for i in 900:
+		if G.ui.screen != null and G.ui.screen.has_method("_seen"):
+			return true
+		await get_tree().process_frame
+	return false
+
+
+## What a start after the kill makes of it: [the runs that count, that week's jobs, is it over, the places that are taken, what is said].
+func _what_is_left(rid: String) -> Array:
+	_restart()
+	var said := Save.news.duplicate()
+	Save.news.clear()
+	return [_count_of("run"), Quests._count(Quests.week(), "jobs"), Acct.run_ended(rid), Save.saved(), said]
+
+
+func _mc_over() -> void:
+	G.args["revive"] = ""
+	Save.news.clear()
+	const FELL: Array[String] = ["지난 판은 랜드 1 스테이지 7에서 끝났습니다. 기록은 남아 있습니다"]
+	const DONE: Array[String] = ["지난 판은 랜드 1 마지막 스테이지까지 깼습니다. 기록은 남아 있습니다"]
+	# killed on the page that asks
+	var rid := await _stands_in(7)
+	var file := _copy(1)
+	_d.on_player_dead()
+	_yes("he fell at stage 7 and may be asked", _d._offer)
+	_yes("killed before the result: it counts, it is over, it is said", _what_is_left(rid) == [1, 1, true, [], FELL])
+	_yes("... once", _what_is_left(rid) == [1, 1, true, [], []])
+	# ... between the account and the run's file
+	rid = await _stands_in(7)
+	file = _copy(1)
+	_d.on_player_dead()
+	_put_back(1, file)
+	_yes("killed before the run's file was gone: over all the same", _what_is_left(rid) == [2, 1, true, [], FELL] and not FileAccess.file_exists(Save.run_path(1)))
+	# while the ad plays: it goes on; broken off: it is over
+	rid = await _stands_in(7)
+	_d.on_player_dead()
+	_yes("the page asks", await _asked_up())
+	_d.revive_paid(true)
+	_yes("killed while the ad plays: it goes on, half his health, nothing counts", _what_is_left(rid) == [2, 1, false, [1], []] and bool(Save.run.revived) and is_equal_approx(float(Save.run.hp), Director.REVIVE_HP))
+	rid = await _stands_in(7)
+	_d.on_player_dead()
+	await _asked_up()
+	_d.revive_paid(true)
+	_d.revive_paid(false)
+	_yes("broken off, then killed: it is over", _what_is_left(rid) == [3, 1, true, [], FELL])
+	# ... no room for the run while the ad plays: it is not gone without a word
+	rid = await _stands_in(7)
+	_d.on_player_dead()
+	await _asked_up()
+	_block(Save.run_path(1), true)
+	_d.revive_paid(true)
+	_block(Save.run_path(1), false)
+	_yes("no room for the run while the ad plays, killed: it counts", _what_is_left(rid).slice(0, 2) == [4, 1])
+	# he sees the result: nothing is left for the next start
+	rid = await _stands_in(7)
+	_d.on_player_dead()
+	await _asked_up()
+	G.ui.screen.pressed_button(&"end")
+	_yes("the result page counts it", _count_of("run") == 5 and Save.result_due.is_empty())
+	_yes("... and the next start does not", _what_is_left(rid) == [5, 1, true, [], []])
+	# the last stage
+	rid = await _stands_in(Land.STAGES)
+	file = _copy(1)
+	_yes("the last stage is won", await _win() and _d.won)
+	_put_back(1, file)
+	_yes("killed before its page: won, over, counted", _what_is_left(rid) == [6, 1, true, [], DONE])
+	# damaged
+	for junk: Variant in [null, 3, "x", [], {"rid": 5}, {"rid": "a", "land": 99, "job_id": "boxer"}, {"rid": "a", "land": 1, "job_id": []}]:
+		_yes("a damaged result is none: %s" % str(junk), Save._sound_result(Save._dict(junk)).is_empty())
+	var odd := Save._sound_result({"rid": "a", "land": 1.0, "job_id": "boxer", "stage": 900, "time": NAN, "rest": -5, "won": 1})
+	_yes("... or is mended (%s)" % odd, odd.stage == Land.STAGES and odd.time == 0.0 and odd.rest == 0 and odd.won == false and odd.job_id == &"boxer")
+	# 다시 하기, and the cloud has put a run of his other phone where this one was
+	for full in [false, true]:
+		rid = await _stands_in(7)
+		var other := Save.run.duplicate(true)
+		_d.on_player_dead()
+		await _asked_up()
+		G.ui.screen.pressed_button(&"end")
+		for n in range(1, Save.SLOTS + 1 if full else 2):
+			var d := other.duplicate(true)
+			d["rid"] = "other%d%s" % [n, full]
+			Save.put_run(n, d)
+		Save.use_slot(1)
+		G.ui.restart()
+		await get_tree().process_frame
+		var kept := range(1, Save.SLOTS + 1 if full else 2).all(func(n: int) -> bool: return Save.slot_run(n).get("rid") == "other%d%s" % [n, full] and not Acct.run_ended("other%d%s" % [n, full]))
+		_yes("다시 하기 beside a run of the other phone%s: that one stays" % (", all places taken" if full else ""), kept)
+		_yes("... and %s" % ("he is asked which is to go" if full else "the new one has a place of its own"),
+			(G.ui.screen != null and G.ui.screen.get_script().resource_path.ends_with("slots_page.gd")) if full else (Save.slot == 2 and _d.phase != Director.Phase.IDLE and _d.rid != rid))
+	# a copy is always later than the one before it
+	rid = await _stands_in(7)
+	var was := Cal.now()
+	Cal.fake = [was + 5000, 540]
+	for i in 30:
+		await _step()
+	_d.save_on_leave()
+	var at := int(Save.run.at)
+	Cal.fake = [was, 540]
+	for i in 30:
+		await _step()
+	_d.save_on_leave()
+	_yes("left again after the clock was set right: the later copy says so (%d after %d)" % [Save.run.at, at], int(Save.run.at) == at + 1 and at == was + 5000)
+	await _stands_in(7)
+	_yes("... another run has the time it is", absi(int(Save.run.at) - was) < 10)
+	Cal.fake = []
+	# the cards before the first fight
+	Save.lands[0].done = true
+	for n in range(1, Save.SLOTS + 1):
+		Save.drop_slot(n)
+	var had := _count_of("prism")
+	for round_: int in 3:
+		G.ui.go_title()
+		Save.use_slot(1)
+		_d.start_stage = 1
+		_d.start_job = &""
+		_d.start_run(Land.SKIP)
+		_by_hand()
+		for i in 1200:
+			if _d.phase == Director.Phase.FIGHT:
+				break
+			await _step("prism:orbit" if _prisms() == 0 else "")
+		_yes("from stage %d with a 프리즘 card: not counted before he fights (%d)" % [_d.stage, _prisms()], _d.stage == Land.SKIP and _prisms() > 0 and _count_of("prism") == had)
+	_yes("... but when the first fight is won", await _win() and _count_of("prism") == had + _prisms())
+	G.args.erase("revive")
+
+
+func _prisms() -> int:
+	return _d.picks.filter(func(rec: Dictionary) -> bool: return String(rec.get("kind", "")) == "prism").size()
 
 
 func _mc_slots() -> void:

@@ -65,6 +65,9 @@ extends RefCounted
 ## (_revive). Not when the round's TIME is up: that is the rule that ends a run which only keeps away. While the ad plays, the run is
 ## on the disk as already revived: a phone that clears the game out of memory for the ad costs nobody a run.
 ##
+## THE END OF A RUN is on the disk in the moment he falls or wins the last stage (_end_run), with what it came to (Save.result_due): the
+## app may be closed before the result page is up, and the quests and the ranking get it all the same, at the next start (hand_in).
+##
 ## Test hooks (user args): --stage=N (earlier rounds are auto-picked), --only=kind,kind[,elite],
 ## --grant=..., --autopick=SEC, --stop-stage=N (bot), --noregroup, --noshow, --nowin (no win gestures).
 
@@ -764,8 +767,8 @@ func _apply_card(card: Dictionary, at_stage: int) -> void:
 	var kind := String(card.get("kind", ""))
 	if kind == "job" and p.job != null:
 		Save.play_job(p.job.id)
-	elif kind == "prism" and phase == Phase.AUGMENT:
-		Quests.note(&"prism", 1)          # (chosen now, not dealt again to a run that is taken up)
+	elif kind == "prism" and phase == Phase.AUGMENT and stage > from_stage:
+		Quests.note(&"prism", 1)          # (chosen now, not dealt again to a run that is taken up. Before the first fight: _note_progress)
 
 
 ## A hand of cards is over: the books it brought in (five foreign jobs, three forms) make room again.
@@ -1427,13 +1430,15 @@ func _note_progress() -> void:
 		"land": Land.cur, "stage": stage, "job": id, "boss": Cfg.is_boss_stage(stage), "time": stage_time, "hurt": hurt_n,
 		"hp": p.hp / maxf(p.max_hp, 1.0), "kills": p.kills - _kills_then, "combo": _round_combo, "rid": rid,
 		"best": Save.reached(Land.cur) + (1 if Save.land_done(Land.cur) else 0),      # (now, not when the run began: there may be another run beside it)
+		# (what he chose before his first fight counts when that is won: a run that starts at Land.SKIP deals a 프리즘 card every time, and
+		# starting over again and again must not be how one gets them)
+		"prism": picks.filter(func(rec: Dictionary) -> bool: return String(rec.get("kind", "")) == "prism").size() if stage == from_stage else 0,
 	})
 	Save.note_stage(Land.cur, id, stage)
 	var now := Save.gate_jobs(Land.cur).size()
 	if stage >= Land.STAGES:
 		won = true
-		Save.clear_run()                  # there is no stage after this one to come back to
-		Save.flush()                      # (the disk was full when the win was to be stored: the run's file has just made room)
+		_end_run()                        # there is no stage after this one to come back to
 	elif now > had and now <= Land.GATE_JOBS and Land.made(Land.cur + 1) and G.ui != null and G.ui.has_method("banner"):
 		G.ui.banner(&"land", {"name": Land.label(Land.cur + 1), "hint": Land.gate_word(now), "open": now >= Land.GATE_JOBS})
 
@@ -1597,11 +1602,50 @@ func _leap_home() -> bool:
 
 # --- death / result ---------------------------------------------------------------------------------------------
 
+## The run is over: nothing to come back to (unless he stands up again: revive_paid). At once and on the disk: whoever closes the app now
+## must not get it back from his other phone, nor lose what it came to.
+func _end_run() -> void:
+	Acct.end_run(rid)
+	Save.result_due = _result()
+	Save.flush()
+	Save.clear_run()
+	Save.flush()                      # (if the disk was full: the run's file has just made room)
+
+
+## What the run comes to, for the quests and the ranking.
+func _result() -> Dictionary:
+	var p := world.player
+	return {"rid": rid, "land": Land.cur, "from": from_stage, "stage": stage, "time": run_time, "job_id": p.job.id if p.job != null else &"",
+		"won": won, "revived": revived, "rest": 0 if won else p.kills - _kills_then}
+
+
+## The app starts: a run that ended when it was closed, before its result page was up. Is its file still there, then either he had pressed
+## for the ad that stands him up (the file says revived, the result does not) and it goes on, or the app was cut off before the file went.
+func hand_in() -> void:
+	var res := Save.result_due
+	if res.is_empty():
+		return
+	Save.result_due = {}
+	Save.soil()
+	for n in range(1, Save.SLOTS + 1):
+		var d := Save.slot_run(n)
+		if String(d.get("rid", "")) == String(res.rid):
+			if bool(d.get("revived", false)) and not bool(res.revived):
+				Acct.d.ended.erase(res.rid)
+				Save.flush()
+				return
+			Save.put_run(n, {})
+	Quests.run_over(res)
+	Net.run_over(res)
+	Save.news.append("지난 판은 %s %s. 기록은 남아 있습니다" % [Land.label(int(res.land)),
+		"마지막 스테이지까지 깼습니다" if bool(res.won) else "스테이지 %d에서 끝났습니다" % int(res.stage)])
+	Save.flush()
+
+
 func on_player_dead() -> void:
 	_offer = can_revive()
 	_fallen = Save.run.duplicate(true) if _offer else {}
-	Acct.end_run(rid)                 # (at once: whoever closes the app now must not get it back from his other phone. Net waits meanwhile)
-	Save.clear_run()                  # the run is over: nothing to come back to (unless he stands up again: _revive_paid)
+	_end_run()
 	_end_hold()
 	phase = Phase.DEAD
 	_dead_t = 0.0
@@ -1636,9 +1680,13 @@ func revive_paid(on: bool) -> void:
 		d["hp"] = REVIVE_HP
 		d["revived"] = true
 		Acct.d.ended.erase(rid)
+		Save.soil()
 		Save.store_run(d)
+		if Save.run_stored:           # (only now: between the two writes, or with no room for the run, one of them says what became of him)
+			Save.result_due = {}
+			Save.write()
 	else:
-		Save.clear_run()
+		_end_run()
 
 
 ## The answer. False: it is over, the result comes as it would have come.
@@ -1678,15 +1726,15 @@ func _revive() -> void:
 
 func _show_result() -> void:
 	var p := world.player
-	var res := {
-		"stage": stage, "time": run_time, "kills": p.kills, "best_combo": p.best_combo, "picks": picks,
-		"job": p.job.name if p.job != null else "", "job_id": p.job.id if p.job != null else &"",
-		"land": Land.cur, "from": from_stage, "began": began, "won": won, "late": timed_out,
-		"coins": coins, "revived": revived, "rid": rid, "rest": 0 if won else p.kills - _kills_then,
-	}
+	var res := _result()
+	res.merge({
+		"kills": p.kills, "best_combo": p.best_combo, "picks": picks, "job": p.job.name if p.job != null else "",
+		"began": began, "late": timed_out, "coins": coins,
+	})
 	Quests.run_over(res)
-	Save.flush()
 	Net.run_over(res)
+	Save.result_due = {}              # (last: cut off before this write, both get it again at the next start. The server takes a run once)
+	Save.write()
 	G.last_result = res
 	if round_show != null:
 		round_show.death_done()

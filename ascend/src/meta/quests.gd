@@ -73,7 +73,8 @@ const FEATS: Array[Dictionary] = [
 # --- what happens ------------------------------------------------------------------------------------------
 
 ## The Director: a stage is won. Returns the coins it paid. info: land, stage, job, boss, time, hurt (blows taken), hp (0..1), kills,
-## combo, best (how far the land has been got to; past its last stage when that is won), rid (the run's name).
+## combo, best (how far the land has been got to; past its last stage when that is won), rid (the run's name), prism (the 프리즘 cards he
+## chose before this, his first fight).
 ## A stage of a run pays and counts once: a phone that was cut off right after the win fights it again (Acct "paid").
 static func stage_won(info: Dictionary) -> int:
 	var rid := String(info.get("rid", ""))
@@ -89,6 +90,7 @@ static func stage_won(info: Dictionary) -> int:
 		note(&"low", 1)
 	if float(info.time) <= FAST:
 		note(&"fast", 1)
+	note(&"prism", int(info.get("prism", 0)))
 	Acct.raise_best("combo", int(info.combo))
 	Acct.raise_best("reach%d" % int(info.land), mini(int(info.stage) + 1, Land.STAGES))
 	Season.gain(STAGE_XP)
