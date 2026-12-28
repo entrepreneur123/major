@@ -5,10 +5,11 @@
 # hand; the store takes no APK for a new app. A bundle needs Godot's Gradle build, so this one is slower (minutes) and
 # fetches Android libraries from the net.
 #   1. copies the project to a temporary folder (the preset here stays the quick APK one, no android/ folder appears)
-#   2. switches the copy's preset to Gradle + AAB and unpacks Godot's Android source template into it
+#   2. switches the copy's preset to Gradle + AAB, takes the test shop out of it (the feature "testshop": pretended ads and
+#      purchases, for what is tried by hand) and unpacks Godot's Android source template into it
 #   3. godot --headless --install-android-build-template --export-release "Android" out.aab
-#   4. checks the signature and that it may use the internet, and prints what is in it
-# It takes no preset with the test shop in it, and says what the founder has not filled in yet (src/meta/seller.gd).
+#   4. checks the signature and that it may use the internet, prints what is in it, and says what the founder has not filled in
+#      yet (src/meta/seller.gd)
 #
 # Needs, besides what build_android.sh needs:
 #   GODOT_ANDROID_KEYSTORE_RELEASE_{PATH,USER,PASSWORD}   the upload key. NEVER commit it. Whoever loses it asks Google for
@@ -47,16 +48,15 @@ JARSIGNER="${JAVA_SDK_PATH:-${JAVA_HOME:-}}/bin/jarsigner"
 [ -n "$JARSIGNER" ] || die "no jarsigner found: set JAVA_SDK_PATH or JAVA_HOME to a JDK"
 [ -d "$ANDROID_SDK_PATH/platforms/android-36" ] || die "missing SDK package: sdkmanager \"platforms;android-36\" \"build-tools;36.1.0\""
 
-grep -q '^custom_features=.*testshop' "$PROJECT/export_presets.cfg" && die "the test shop is switched on in export_presets.cfg: it gives everything away"
-
 mkdir -p "$(dirname "$OUT")"
 LOG="$OUT.log"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 cp -a "$PROJECT" "$WORK/p"
 CFG="$WORK/p/export_presets.cfg"
-sed -i 's|^gradle_build/use_gradle_build=false|gradle_build/use_gradle_build=true|; s|^gradle_build/export_format=0|gradle_build/export_format=1|' "$CFG"
+sed -i 's|^gradle_build/use_gradle_build=false|gradle_build/use_gradle_build=true|; s|^gradle_build/export_format=0|gradle_build/export_format=1|; s|^custom_features=.*|custom_features=""|' "$CFG"
 grep -q '^gradle_build/use_gradle_build=true' "$CFG" && grep -q '^gradle_build/export_format=1' "$CFG" || die "could not switch the preset to a bundle"
+! grep -q testshop "$CFG" || die "the store's build must not hold the test shop"
 
 export XDG_CONFIG_HOME="${GODOT_BUILD_CONFIG_HOME:-$HOME/.cache/godot-build/config}"
 mkdir -p "$XDG_CONFIG_HOME"

@@ -10,7 +10,7 @@ class_name Ads
 ##
 ## WHERE THE AD COMES FROM: `_maker` (AdsMob, when the phone has the plugin), else in a TEST BUILD a page of our own that says it is
 ## a test and counts down (Ui.open_test_ad), else there is none and ready() says no: then no button offers one.
-## A test build is one exported with the feature "testshop" (TESTSHOP=1 tools/build_android.sh), or the editor.
+## A test build is one exported with the feature "testshop" (export_presets.cfg; build_aab.sh takes it out), or the editor.
 
 const REVIVE := &"revive"
 const DOUBLE := &"double"
