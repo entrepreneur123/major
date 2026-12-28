@@ -41,14 +41,14 @@ const DAILY: Array[Dictionary] = [
 	{"id": "clean", "ev": "clean", "of": 8, "text": "한 대도 맞지 않고 스테이지 8번 깨기"},
 	{"id": "fast", "ev": "fast", "of": 10, "text": "스테이지를 20초 안에 10번 깨기"},
 	{"id": "prism", "ev": "prism", "of": 2, "text": "프리즘 증강 2장 고르기"},
-	{"id": "run", "ev": "run", "of": 2, "text": "판 2번 끝까지 하기"},
+	{"id": "run", "ev": "run", "of": 2, "text": "게임 2판 끝까지 하기"},
 ]
 const WEEKLY: Array[Dictionary] = [
 	{"id": "stage", "ev": "stage", "of": 200, "text": "스테이지 200번 깨기"},
 	{"id": "kill", "ev": "kill", "of": 6000, "text": "적 6,000마리 잡기"},
 	{"id": "boss", "ev": "boss", "of": 30, "text": "보스 스테이지 30번 깨기"},
 	{"id": "clean", "ev": "clean", "of": 45, "text": "한 대도 맞지 않고 스테이지 45번 깨기"},
-	{"id": "jobs", "ev": "jobs", "of": 4, "text": "서로 다른 직업 4개로 판 끝내기"},      # (four are free: nobody has to own more)
+	{"id": "jobs", "ev": "jobs", "of": 4, "text": "서로 다른 직업 4개로 게임 끝내기"},      # (four are free: nobody has to own more)
 	{"id": "prism", "ev": "prism", "of": 10, "text": "프리즘 증강 10장 고르기"},
 ]
 const ASKED := 3

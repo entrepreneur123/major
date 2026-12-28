@@ -71,7 +71,7 @@ func _draw() -> void:
 			at.y = h * 0.47 + 84.0 * s
 		Skins.SHOES:
 			s = minf(h / 43.0, size.x / 58.0)
-			at = Vector2(size.x * 0.52, h * 0.83)
+			at = Vector2(size.x * 0.5 - 2.5 * s, h * 0.83)      # (toes point to the right: the pair stands in the middle, no tip cut off)
 		Skins.TRAIL:
 			s = h * 0.66 / Rig.BODY_H
 			at = Vector2(size.x * 0.76, h * 0.86)

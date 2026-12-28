@@ -116,7 +116,7 @@ static func _legacy(jid: StringName, job: Job, l: Dictionary) -> Dictionary:
 	return {
 		"id": id, "kind": LEGACY, "name": String(l.get("name", "")),
 		"rows": [{"grade": Rarity.EPIC if kind == "skill" else Rarity.RARE, "lines": ls}],
-		"where": "%s의 유산 · %s · 다른 직업이 부 직업으로 잇는다" % [job.name, String(LEGACY_KIND.get(kind, "특성"))],
+		"where": "%s의 유산 · %s · 다른 직업이 부 직업으로 이을 수 있습니다" % [job.name, String(LEGACY_KIND.get(kind, "특성"))],
 		"detail": String(l.get("detail", "")), "limits": CardLimits.of(id), "job_id": jid,
 		"card": {"kind": "legacy", "id": id, "job_id": jid, "build": String(l.get("build", ""))},
 	}

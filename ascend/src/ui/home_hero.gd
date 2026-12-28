@@ -150,6 +150,10 @@ func paint(ci: CanvasItem, at: Vector2, k: float, time: float) -> void:
 		_dab_w[i] = 13.0 * thick * k
 	Ink.pressed(ci, _dab, _dab_w, SHADE)
 	ci.draw_set_transform(at, 0.0, Vector2(k, k))
+	# (what hangs behind him is drawn by figure() again. Here it is for his arms: the job closes his second hand round the rod or
+	# the bat while it draws that, and the white edge has to follow the arm as it will be seen, or a white arm hangs in the air)
+	SkinLook.now = Skins.dress()
+	job.draw_back(ci, _j)
 	Rig.draw_flat(ci, _j, Pal.LIGHT, Rig.LW + HALO)
 	ci.draw_set_transform(Vector2.ZERO)
 	UiKit.figure(ci, job, _j, at, k, 1.0, null, null, time)

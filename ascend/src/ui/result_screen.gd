@@ -18,6 +18,7 @@ extends UiScreen
 ##      획득 효과 9 · 눌러서 자세히
 ##      [pic][pic×2][pic] …
 ##
+##     새 직업: 낚시꾼 · 퀘스트 보상 2개      받기 ›    what waits to be taken by now (nothing = no line): to its page
 ##     (   [ad] 광고 보고 코인 두 배    )           once for a run, and only while there is an ad to see; then the line above says
 ##     ( 홈으로 ) (      다시 하기      )           what it has become. Ads.doubled() remembers it
 ## 다시 하기 is the obvious action: death → result → 다시 → fighting is two taps.
@@ -66,6 +67,7 @@ var _fig_t: float = 0.0                # the figure's own clock
 var _b_retry: UiKit.Btn
 var _b_title: UiKit.Btn
 var _b_double: UiKit.Btn
+var _b_take: UiKit.Btn
 var _coins: int = 0                    # what the run brought
 var _coins_shown: float = 0.0          # ... as the page counts it
 var _twice: bool = false               # ... and he has it twice
@@ -110,6 +112,11 @@ func setup(res: Dictionary) -> void:
 	_b_double.fs = UiKit.T_BODY
 	_b_double.shown = _may_double()
 	_b_double.born = 0.2
+	_b_take = add_button(&"take", _ready_word(), UiKit.Btn.ROW)
+	_b_take.fs = UiKit.T_BODY
+	_b_take.set_value("받기 ›")
+	_b_take.shown = _b_take.label != ""
+	_b_take.born = 0.2
 	_b_title.born = 0.2
 	_b_retry.born = 0.2
 	_read_land()
@@ -120,6 +127,17 @@ func setup(res: Dictionary) -> void:
 
 func _may_double() -> bool:
 	return _coins > 0 and not _twice and String(_res.get("rid", "")) != "" and Ads.ready(Ads.DOUBLE)
+
+
+## What lies ready since this run (or an earlier one): the characters by name, the other rewards as a number. "" = nothing.
+func _ready_word() -> String:
+	var who := Chars.QUEST.keys().filter(func(id: StringName) -> bool: return Chars.waiting(id))
+	var parts := PackedStringArray()
+	if not who.is_empty():
+		parts.append("새 직업: %s" % JobDB.name_of(who[0]) + (" 외 %d개" % (who.size() - 1) if who.size() > 1 else ""))
+	if Quests.waiting() > who.size():
+		parts.append("퀘스트 보상 %d개" % (Quests.waiting() - who.size()))
+	return " · ".join(parts)
 
 
 ## What the run was worth: the land's record, and what it opened. (The Director stores every stage as it is won, so
@@ -177,6 +195,9 @@ func layout() -> void:
 	if _b_double.shown:
 		_b_double.rect = Rect2(_col.x, end - DOUBLE_H, _col.y, DOUBLE_H)
 		end -= DOUBLE_H + 14.0
+	if _b_take.shown:
+		_b_take.rect = Rect2(_col.x + 4.0, end - UiKit.TOUCH, _col.y - 8.0, UiKit.TOUCH)
+		end -= UiKit.TOUCH + 4.0
 	_lay_sheet(Rect2(_col.x, y, _col.y, end - y))
 
 
@@ -287,6 +308,9 @@ func pressed_button(id: StringName) -> void:
 		ui.restart()
 	elif id == &"title":
 		ui.go_title()
+	elif id == &"take":
+		ui.go_title()
+		ui.open_page(&"quests", {"ready": true})
 	elif id == &"double":
 		Ads.show(Ads.DOUBLE, _seen)
 
@@ -348,6 +372,8 @@ func _draw() -> void:
 		UiKit.sign(self, _col.x, _head_y - 8.0, "딜량", UiKit.T_NAME + 14, UiKit.a(UiKit.INK, e))
 		UiKit.text(self, _col.x + _col.y, _head_y, _dealt, UiKit.T_NAME, UiKit.a(UiKit.INK, e), false, UiKit.R)
 		UiKit.rule(self, _col.x, _col.x + _col.y * e, _head_y + UiKit.T_NAME + 12.0, UiKit.INK, UiKit.LINE)
+	if _b_take.shown and t >= _b_take.born:
+		UiKit.rule(self, _col.x, _col.x + _col.y, _b_take.rect.position.y, UiKit.FAINT, 2.0)
 	draw_buttons()
 	if _b_double.shown and _b_double.label == "" and t >= _b_double.born:
 		SheetPage.ad_word(self, _b_double, "광고 보고 코인 두 배", UiKit.T_BODY)

@@ -1,6 +1,6 @@
 extends UiScreen
 ## Pause: a page of its own. What the player stopped to look at comes first — the hero's sheet
-## (StatSheet: every number, every effect picked so far; a tap opens an effect in full) — then the four
+## (StatSheet: every number, every effect picked so far; a tap opens an effect in full) — then the five
 ## switches, then the ways out, at the bottom where the thumb is:
 ##
 ##     일시정지                          ( 딜량 )      what did the damage: TallyPage
@@ -11,12 +11,13 @@ extends UiScreen
 ##     │ [pic] [pic] [pic×2] …                      │
 ##     ╰────────────────────────────────────────────╯
 ##     소리  끔 작게 크게   진동               (●)
-##     번쩍임 줄이기    (○)   절전 (30프레임)      (○)
-##     ( 다시 시작 ) ( 저장하고 나가기 )
+##     번쩍임·흔들림 줄이기 (○)  절전 (30프레임)     (○)
+##     스킬 버튼 좌우 바꾸기                         (○)
+##     ( 다시 하기 ) ( 저장하고 나가기 )
 ##     (            계속             )
 ##
 ## 저장하고 나가기 keeps the run (Director.save_on_leave): the home screen offers 이어하기, which goes on in
-## the middle of the fight that was left. 다시 시작 throws the run away, so it asks once.
+## the middle of the fight that was left. 다시 하기 throws the run away, so it asks once.
 ## Android back / Esc = 계속.
 
 const GAP := 12.0
@@ -40,6 +41,7 @@ var _b_sound: UiKit.Btn
 var _b_haptic: UiKit.Btn
 var _b_saver: UiKit.Btn
 var _b_calm: UiKit.Btn
+var _b_swap: UiKit.Btn
 var _b_restart: UiKit.Btn
 var _b_quit: UiKit.Btn
 var _b_resume: UiKit.Btn
@@ -53,17 +55,18 @@ func setup() -> void:
 	_b_sound.steps = Save.SOUND_WORD
 	_b_haptic = add_button(&"haptic", "진동", UiKit.Btn.ROW)
 	_b_saver = add_button(&"saver", "절전 (30프레임)", UiKit.Btn.ROW)
-	_b_calm = add_button(&"calm", "번쩍임 줄이기", UiKit.Btn.ROW)
+	_b_calm = add_button(&"calm", "번쩍임·흔들림 줄이기", UiKit.Btn.ROW)
+	_b_swap = add_button(&"swap", "스킬 버튼 좌우 바꾸기", UiKit.Btn.ROW)
 	_can_save = G.dir != null and G.dir.can_save()
 	_warn = Ui.NO_ROOM if Save.run_unsaved() else ""
-	_b_restart = add_button(&"restart", "다시 시작")
+	_b_restart = add_button(&"restart", "다시 하기")
 	_b_quit = add_button(&"quit", "저장하고 나가기" if _can_save else "나가기")
 	_b_resume = add_button(&"resume", "계속", UiKit.Btn.SOLID)
 	_b_no = add_button(&"no", "취소")
-	_b_yes = add_button(&"yes", "다시 시작", UiKit.Btn.SOLID)
+	_b_yes = add_button(&"yes", "다시 하기", UiKit.Btn.SOLID)
 	_b_tally = add_button(&"tally", "딜량")
 	_b_tally.fs = UiKit.T_BODY
-	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver]:
+	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver, _b_swap]:
 		b.fs = UiKit.T_BODY
 	for b: UiKit.Btn in [_b_restart, _b_quit]:
 		b.fs = UiKit.T_BODY + 2
@@ -81,8 +84,9 @@ func _sync() -> void:
 	_b_haptic.set_toggle(Save.haptic)
 	_b_saver.set_toggle(Save.saver)
 	_b_calm.set_toggle(Save.reduce_fx)
+	_b_swap.set_toggle(Save.hint_seen("pad_mirror"))
 	var menu := _mode == &"menu"
-	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver, _b_restart, _b_quit, _b_resume]:
+	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver, _b_swap, _b_restart, _b_quit, _b_resume]:
 		b.shown = menu                # the question takes their place
 	_b_tally.shown = menu and TallyPage.has_any()
 	_b_no.shown = not menu
@@ -106,6 +110,9 @@ func layout() -> void:
 		y -= UiKit.T_CAP + 6.0
 		_warn_y = y + 6.0
 	_rules.clear()
+	y -= ROW_H
+	_b_swap.rect = Rect2(x + 6.0, y, w - 12.0, ROW_H)
+	_rules.append(y)
 	for pair: Array in [[_b_calm, _b_saver], [_b_sound, _b_haptic]]:
 		y -= ROW_H
 		(pair[0] as UiKit.Btn).rect = Rect2(x + 6.0, y, half - 18.0, ROW_H)
@@ -180,6 +187,9 @@ func pressed_button(id: StringName) -> void:
 		&"calm":
 			Save.set_calm(not Save.reduce_fx)
 			_sync()
+		&"swap":
+			ui.pad.call("set_mirrored", not Save.hint_seen("pad_mirror"))
+			_sync()
 		&"restart":
 			_enter(&"restart")
 		&"quit":
@@ -231,7 +241,7 @@ func _draw() -> void:
 		var e := UiKit.out(UiKit.prog(t, _mode_t, 0.12))
 		var r := Rect2(_panel.position + Vector2(0.0, 18.0 * (1.0 - e)), _panel.size)
 		UiKit.panel(self, r)
-		UiKit.text(self, _ask_at.x, _ask_at.y + 18.0 * (1.0 - e), "다시 시작할까요?", UiKit.T_NAME, UiKit.INK, false)
+		UiKit.text(self, _ask_at.x, _ask_at.y + 18.0 * (1.0 - e), "처음부터 다시 할까요?", UiKit.T_NAME, UiKit.INK, false)
 		UiKit.text(self, _ask_at.x, _ask_at.y + UiKit.T_NAME + 14.0 + 18.0 * (1.0 - e), "지금까지의 진행은 사라집니다", UiKit.T_BODY, UiKit.GREY, false)
 		_b_no.paint(self, t)
 		_b_yes.paint(self, t)

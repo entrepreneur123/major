@@ -6,6 +6,8 @@ extends UiScreen
 ##   BuySheet.open(ui, {"skin": id | "job": id | "icon": name, "title": "…", "chip": grade, "lines": ["…", …],
 ##                      "yes": "사기", "cur": Acct.COIN, "n": 700, "no": "닫기"}, func(yes: bool) -> void: …)
 ## `cur`, `n`: the price, written on the button before its word. "yes": "" = there is nothing to say yes to.
+##
+## The shop, the wardrobe and the page of the characters ask with the same words: skin(), short().
 
 const PAD := 28.0
 const PIC_H := 250.0
@@ -48,6 +50,38 @@ static func open(root: Ui, about: Dictionary, done: Callable) -> BuySheet:
 	s.add_child(s._body)
 	root.lay(s)
 	return s
+
+
+## Shall he have the skin `id`? Has he not enough, he is told that. After a yes `done`.call(true) when it is his, `done`.call(false) when
+## the day ended while he was reading and the price is another one now: nothing was taken, and he is told so.
+static func skin(root: Ui, id: StringName, done: Callable) -> void:
+	var p := Shop.skin_price(id)
+	if Acct.have(p.cur) < int(p.n):
+		short(root, p.cur, int(p.n) - Acct.have(p.cur))
+		return
+	open(root, {"skin": id, "title": Skins.name_of(id), "chip": Skins.grade_of(id), "cur": p.cur, "n": p.n,
+		"lines": ["%s 꾸미기입니다. 겉모습만 바뀌고 능력은 그대로입니다." % Skins.SLOT_NAME[int(Skins.row(id).slot)], "사면 바로 입습니다."]}, func(yes: bool) -> void:
+			if not yes:
+				return
+			var his := Shop.buy_skin(id, int(p.n))
+			if not his:
+				open(root, {"title": "값이 바뀌었습니다", "lines": ["읽는 사이에 날이 바뀌었습니다. 아직 사지 않았으니 새 값을 보고 정해 주세요."]}, func(_y: bool) -> void: pass)
+			done.call(his))
+
+
+## Not enough: how many are missing, and the way to where they come from (from there 닫기 leads back here). Gems are offered for money
+## only where they can be bought just now.
+static func short(root: Ui, which: StringName, n: int) -> void:
+	Sfx.play(&"ui_deny", 0.6)
+	var coin := which == Acct.COIN
+	var sells := not coin and Iap.ready()
+	var lines := ["코인은 스테이지를 깰 때마다 나옵니다.", "퀘스트를 하면 더 많이 받습니다."] if coin else ["보석은 퀘스트와 시즌 보상으로 모을 수 있습니다."]
+	if sells:
+		lines.append("바로 필요하면 살 수도 있습니다.")
+	open(root, {"icon": &"coins" if coin else 2, "title": "%s %s개가 모자랍니다" % [Acct.CUR_NAME[which], MetaArt.num(n)],
+		"yes": "보석 사기" if sells else "퀘스트 보기", "no": "닫기", "lines": lines}, func(yes: bool) -> void:
+			if yes:
+				root.open_page(&"shop" if sells else &"quests", {"tab": &"gems"} if sells else {}))
 
 
 func layout() -> void:

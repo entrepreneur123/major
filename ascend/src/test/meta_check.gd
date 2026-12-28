@@ -12,7 +12,8 @@ extends Node
 ##   --mc=once    what is given once is given once: on two phones that do not see each other, with the clock four weeks ahead and back again,
 ##                in a season that is closed twice; a date that cannot be wins over nothing; the monthly gems pay every day that was sold;
 ##                every feat to its last step, with the skins; the price he was told is the price he pays
-##   --mc=pages   the three pages under a finger: every way through them, what they give, choose and throw away
+##   --mc=pages   the three pages under a finger: every way through them, what they give, choose and throw away; 닫기 and back lead to
+##                where one came from; what waits to be taken is said on the home page and on the result
 ##   --mc=fight   (a bot) what the quests count is what happened in the fight, and the coins of a run are the sum of its stages
 ##   --mc=paid    (a bot) a run that was cut off at any moment around a win pays that stage once; a run that is over stays over
 ##   --mc=over    (a bot) a run that ends is over on the disk in that moment, and what it came to reaches the quests once, whenever the app
@@ -1012,12 +1013,18 @@ func _mc_pages() -> void:
 	await _tap(Vector2(pg._col.x, pg._list.position.y) + pg._tile(1).get_center())
 	var id: StringName = pg._ids[1]
 	await _press(&"act")
-	_yes("jobs: 이 직업으로 takes %s and is back home, where he stands" % id, Chars.chosen() == id and _is("title_screen.gd") and _p.job.id == id)
+	_yes("jobs: 이 직업으로 하기 takes %s and is back home, where he stands" % id, Chars.chosen() == id and _is("title_screen.gd") and _p.job.id == id)
 	G.ui.open_page(&"jobs", {"id": "archer"})
 	await _wait()
 	_sound_page("a job for coins")
 	await _press(&"act")
-	_yes("archer without coins: nothing", not Chars.open(&"archer") and G.ui.screen.over == null)
+	_yes("archer without coins: he is told how many are missing", not Chars.open(&"archer") and G.ui.screen.over is BuySheet and String((G.ui.screen.over as BuySheet)._a.title).ends_with("3,000개가 모자랍니다"))
+	_sound_page("too few coins")
+	await _press(&"yes")
+	_yes("... and led to the quests", _is("quests_page.gd"))
+	G.ui.on_back()
+	await _wait()
+	_yes("... from there back is the job again", _is("jobs_page.gd") and G.ui.screen._ids[G.ui.screen._page] == &"archer")
 	Acct.give(Acct.COIN, 3100)
 	G.ui.open_page(&"jobs", {"id": "archer"})
 	await _wait()
@@ -1040,6 +1047,13 @@ func _mc_pages() -> void:
 	await _wait()
 	await _press(&"act")
 	_yes("pirate, his quest done: 받기 gives him, for nothing", Chars.open(&"pirate") and Acct.coins() == 100)
+	Acct.add_stat("kill", int(Chars.QUEST[&"fisher"].of))
+	G.ui.open_page(&"jobs")
+	await _wait()
+	pg = G.ui.screen
+	var at: int = pg._ids.find(&"fisher")
+	await _tap(Vector2(pg._col.x, pg._list.position.y) + pg._tile(at).get_center())
+	_yes("fisher, his quest done: 받기 on his tile gives him at once", Chars.open(&"fisher") and pg._ids[pg._page] == &"fisher")
 	# 퀘스트
 	_fresh()
 	G.ui.open_page(&"quests", {"tab": 0})
@@ -1068,6 +1082,64 @@ func _mc_pages() -> void:
 	pg = G.ui.screen
 	await _tap(Vector2(pg._col.x + 200.0, pg._list.position.y + pg._row(0).get_center().y))
 	_yes("quests: a character's row takes him and shows him", Chars.open(&"pirate") and _is("jobs_page.gd"))
+	G.ui.on_back()
+	await _wait()
+	_yes("... and back is the quests, on the same list", _is("quests_page.gd") and G.ui.screen._tab == 2)
+	# 업적: several steps at once, and a skin among them
+	_fresh()
+	Skins.unpack({}, {})
+	Acct.add_stat("clean", int(Quests.FEATS[5].steps[2]))
+	G.ui.open_page(&"quests", {"tab": 3})
+	await _wait()
+	await _press(&"all")
+	_yes("feats: 모두 받기 takes every step that is reached", Acct.gems() == int(Quests.FEATS[5].gem[0]) + int(Quests.FEATS[5].gem[1]) + int(Quests.FEATS[5].gem[2]) and Quests.feats().all(func(f: Dictionary) -> bool: return not f.done))
+	_yes("... and shows the skin that came with it", Skins.owns(&"face_patch") and G.ui.screen.over is BuySheet and (G.ui.screen.over as BuySheet)._a.skin == &"face_patch")
+	_sound_page("a skin from a feat")
+	await _press(&"yes")
+	_yes("... 입기 puts it on", Skins.worn(Skins.FACE) == &"face_patch" and G.ui.screen.over == null)
+	# the ways between the pages
+	G.ui.go_title()
+	G.ui.open_page(&"shop", {"tab": &"gems"})
+	await _wait()
+	G.ui.screen.sheet.at(300.0)
+	var stood: float = G.ui.screen.sheet.x
+	G.ui.open_page(&"jobs", {"id": "pirate"})
+	await _wait()
+	await _press(&"act")
+	await _press(&"yes")
+	_yes("shop › job › quests", _is("quests_page.gd"))
+	G.ui.on_back()
+	await _wait()
+	_yes("... back: the job", _is("jobs_page.gd") and G.ui.screen._page >= 0)
+	G.ui.on_back()
+	await _wait()
+	_yes("... back: the shop, where he had left it (%s, %.0f of %.0f)" % [G.ui.screen._tab, G.ui.screen.sheet.x, stood], _is("shop_page.gd") and G.ui.screen._tab == &"gems" and stood > 0.0 and is_equal_approx(G.ui.screen.sheet.x, stood))
+	G.ui.on_back()
+	await _wait()
+	_yes("... back: home", _is("title_screen.gd"))
+	G.ui.on_back()
+	await _wait()
+	_yes("home: one back too many is told, and the game is still there", _is("title_screen.gd") and G.ui.screen._note == G.ui.screen.LEAVE)
+	await _wait(2.2)
+	_yes("... and forgotten after two seconds", G.ui.screen._note == "" and G.ui.screen._leave_t < 0.0)
+	# what waits is said
+	_fresh()
+	Iap.grant("moon", "order_m")
+	Acct.add_stat("kill", int(Chars.QUEST[&"fisher"].of))
+	G.ui.go_title()
+	await _wait()
+	_yes("home: a number for the monthly gems and one for the new job", G.ui.screen._waits[1] == 1 and G.ui.screen._new_jobs == 1 and Iap.moon_due() > 0)
+	G.ui.open_page(&"shop")
+	await _wait()
+	var due: Array = G.ui.screen._here.filter(func(b: UiKit.Btn) -> bool: return b.id == &"take_moon")
+	_yes("shop: they lie at the top", due.size() == 1 and due[0].rect.end.y < G.ui.screen.sheet.size.y * 0.5)
+	G.ui.open_result({"land": 1, "stage": 5, "from": 1, "time": 61.0, "kills": 20, "job": "기사", "picks": [], "coins": 40, "rid": "r_x", "won": false, "began": {}})
+	await _wait(1.0)
+	_yes("the result names them (%s)" % _btn(&"take").label, _btn(&"take") != null and "낚시꾼" in _btn(&"take").label)
+	_sound_page("the result, with something to take")
+	await _press(&"take")
+	_yes("... and leads to them", _is("quests_page.gd") and G.ui.screen._tab == 2)
+	_fresh()
 	Cal.fake = [Cal.now() + Cal.DAY, 540]
 	G.ui.open_page(&"quests", {"tab": 0})
 	await _wait()

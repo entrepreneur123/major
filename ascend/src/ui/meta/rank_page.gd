@@ -14,8 +14,9 @@ extends UiScreen
 ##     (                 닫기                     )
 ##
 ## "오프라인": the server did not see the time of that run pass (Net: the ticket). "부활": he was stood up again in it. "13부터": it began
-## there (it stands behind a run from the first stage that came as far). Who has no nickname is in nobody's list: his own row says how
-## he gets into it. A run the server does not believe is not shown to anybody, and he is told so, once.
+## there (it stands behind a run from the first stage that came as far). What the marks mean stands over the list as soon as a row has
+## one of them. Who has no nickname is in nobody's list: his own row says how he gets into it. A run the server does not believe is not
+## shown to anybody, and he is told so, once.
 ## Only the rows near the window are drawn: a hundred figures at once would be felt on every phone.
 
 const GAP := 10.0
@@ -31,13 +32,16 @@ const FAR := 1_000                    # the server counts no further
 
 const TEXT := {
 	&"load": ["불러오는 중"],
-	&"empty": ["아직 기록이 없습니다", "랜드 %d에서 판을 끝내면 여기에 올라갑니다."],
+	&"empty": ["아직 기록이 없습니다", "랜드 %d에서 게임을 끝내면 여기에 올라갑니다."],
 	&"empty_week": ["이번 주 기록이 아직 없습니다", "월요일마다 새로 시작합니다."],
 	&"nameless": ["아직 기록이 없습니다", "닉네임을 정하면 내 기록이 여기에 올라갑니다."],
-	&"offline": ["서버에 연결하지 못했습니다", "게임은 그대로 할 수 있습니다. 끝낸 판은 연결되면 보냅니다. 서버에 처음 연결하기 전에 한 판은 랭킹에 올라가지 않습니다."],
+	&"offline": ["서버에 연결하지 못했습니다", "게임은 그대로 할 수 있습니다. 끝낸 게임은 연결되면 보냅니다. 서버에 처음 연결하기 전에 한 게임은 랭킹에 올라가지 않습니다."],
 	&"off": ["이 빌드는 서버에 연결하지 않습니다"],
 }
-const UNSHOWN := "확인할 수 없는 판은 랭킹에 올리지 않았습니다."
+const UNSHOWN := "확인할 수 없는 게임은 랭킹에 올리지 않았습니다."
+const REVIVED := "부활"
+const UNSEEN := "오프라인"
+const MEANS := {REVIVED: "부활: 한 번 되살아난 게임", UNSEEN: "오프라인: 걸린 시간을 확인하지 못한 게임"}
 
 var _land: int = 1
 var _week: bool = false
@@ -58,6 +62,8 @@ var _name_fs: int = UiKit.T_BODY
 var _left: String = ""
 var _note: String = ""                # said once: a run of his is not in the ranking
 var _note_y: float = 0.0
+var _marks := PackedStringArray()     # what the marks in the rows mean, in lines
+var _marks_y: float = 0.0
 var _head := PackedStringArray()
 var _more := PackedStringArray()
 var _touch: int = 0
@@ -71,9 +77,10 @@ var _b_again: UiKit.Btn
 var _b_close: UiKit.Btn
 
 
-## `args`: {"land": which (default: the one chosen on the home page)}
+## `args`: {"land": which (default: the one chosen on the home page), "week": true = of this week}
 func setup(args: Dictionary = {}) -> void:
 	_land = Land.clampl(int(args.get("land", Save.land)))
+	_week = bool(args.get("week", false))
 	for n in range(1, Land.COUNT + 1):
 		var b := add_button(StringName("land%d" % n), str(n))
 		b.fs = FS
@@ -88,6 +95,10 @@ func setup(args: Dictionary = {}) -> void:
 		b.fs = FS
 	_sheet = DragSheet.make(self, _draw_rows)
 	_ask()
+
+
+func place() -> Dictionary:
+	return {"land": _land, "week": _week}
 
 
 func opened() -> void:
@@ -167,6 +178,10 @@ func layout() -> void:
 		y += UiKit.T_CAP + 18.0
 	var low := cv.y - ui.inset_bottom - UiKit.MARGIN - BTN
 	_b_close.rect = Rect2(x, low, w, BTN)
+	_marks_y = y
+	_marks = _meanings(w)
+	if not _marks.is_empty():
+		y += 32.0 * float(_marks.size()) + 6.0
 	var with_own := _state == &"rows"
 	_b_own.shown = with_own
 	_b_own.enabled = not _own.is_empty()
@@ -203,6 +218,28 @@ func layout() -> void:
 		_b_again.rect = Rect2(x + (w - 260.0) * 0.5, _list.get_center().y + 60.0, 260.0, BTN)
 
 
+## The marks that are to be read in the list or in his own row, and what they mean.
+func _meanings(w: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	for r: Dictionary in _rows + [_own]:
+		for m in _marks_of(r):
+			var s: String = MEANS.get(m, "%s: 스테이지 %s 시작한 게임" % [m, m])
+			if s not in out:
+				out.append(s)
+	return UiKit.lines_of(" · ".join(out), UiKit.T_CAP, w, false, 0) if not out.is_empty() else out
+
+
+static func _marks_of(r: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	if int(r.get("from", 1)) > 1:
+		out.append("%d부터" % int(r.from))
+	if r.get("revived", false):
+		out.append(REVIVED)
+	if not r.get("timed", true):
+		out.append(UNSEEN)
+	return out
+
+
 static func _place(r: Dictionary) -> String:
 	if not r.listed:
 		return "–"
@@ -222,15 +259,7 @@ static func _time(sec: int) -> String:
 func _measure(r: Dictionary, w: float) -> void:
 	r["far_word"] = "%s %d%s" % [UiKit.ROUND_WORD, r.stage, " 완료" if r.won else ""]
 	r["time_word"] = _time(r.secs)
-	var marks := PackedStringArray()
-	if r.from > 1:
-		marks.append("%d부터" % r.from)
-	if r.revived:
-		marks.append("부활")
-	if not r.timed:
-		marks.append("오프라인")
-	marks.append(r.time_word)
-	r["low"] = " · ".join(marks)
+	r["low"] = " · ".join(_marks_of(r) + PackedStringArray([r.time_word]))
 	r["job_word"] = JobDB.name_of(r.job) if r.job != &"" else ""
 	r["who"] = r.name if r.name != "" else ("닉네임을 정하면 올라갑니다 ›" if r == _own else "이름 없음")
 	var x := _place_w + PIC + 30.0
@@ -285,7 +314,7 @@ func release_all() -> void:
 func pressed_button(id: StringName) -> void:
 	match id:
 		&"close":
-			ui.open_title()
+			ui.leave_page()
 		&"again":
 			if _state == &"nameless":
 				_name_him()
@@ -310,17 +339,17 @@ func pressed_button(id: StringName) -> void:
 
 ## To where he chooses a nickname, and back.
 func _name_him() -> void:
-	ui.open_page(&"account", {"view": &"name", "back": &"rank", "land": _land})
+	ui.open_page(&"account", {"view": &"name"})
 
 
 func key(code: int) -> void:
 	match code:
-		KEY_ENTER, KEY_SPACE: ui.open_title()
+		KEY_ENTER, KEY_SPACE: ui.leave_page()
 		KEY_LEFT, KEY_RIGHT: pressed_button(&"all" if code == KEY_LEFT else &"week")
 
 
 func back() -> bool:
-	ui.open_title()
+	ui.leave_page()
 	return true
 
 
@@ -335,6 +364,8 @@ func _draw() -> void:
 		UiKit.text(self, _col.x + _col.y, _b_week.rect.position.y + (TAB_H - UiKit.T_CAP) * 0.5, _left, UiKit.T_CAP, UiKit.GREY, false, UiKit.R)
 	if _note != "":
 		UiKit.text(self, _col.x, _note_y, _note, UiKit.T_CAP, UiKit.TEXT2, false)
+	for i in _marks.size():
+		UiKit.text(self, _col.x, _marks_y + 32.0 * float(i), _marks[i], UiKit.T_CAP, UiKit.GREY, false)
 	draw_buttons()
 	if _state == &"rows":
 		if _own.is_empty():

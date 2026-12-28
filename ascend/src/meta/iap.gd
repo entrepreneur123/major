@@ -35,7 +35,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "noads", "won": 9900, "name": "광고 제거", "once": true},
 ]
 
-static var _maker: Object = null             # has ready(), price(id) -> String, buy(id, done), restore(done), look()
+static var _maker: Object = null             # has ready(), trying(), price(id) -> String, buy(id, done), restore(done), look(now)
 static var _season: int = 0                  # the season whose pass he is paying for just now (0 = none)
 static var why: String = ""                  # what to tell him after a purchase that did not come about ("" = he changed his mind)
 
@@ -110,10 +110,20 @@ static func restore(done: Callable) -> void:
 		done.call(0 if ready() else -1)
 
 
-## The shop's page opens: prices and unfinished purchases that did not come so far are asked for again.
-static func look() -> void:
+## The shop's page opens: prices and unfinished purchases that did not come so far are asked for again. `now`: he presses for it.
+static func look(now: bool = false) -> void:
 	if _maker != null:
-		_maker.look()
+		_maker.look(now)
+
+
+## The store has been asked and has not answered yet (else, while ready() is false, it is out of reach).
+static func trying() -> bool:
+	return _maker != null and _maker.trying()
+
+
+## Is there a store that can be asked again?
+static func can_try() -> bool:
+	return _maker != null and not ready() and not trying()
 
 
 ## The store says that `order` of article `id` is paid. Returns whether what it gives is on the disk (now or since before).

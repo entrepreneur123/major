@@ -210,14 +210,20 @@ func _rules() -> void:
 
 
 class Silent extends RefCounted:
+	var on_it := false                 # it is trying to reach the store
+	var asked := 0                     # so often he pressed 다시 시도
+
 	func ready(_kind: StringName = &"") -> bool:
 		return false
 
 	func price(_id: String) -> String:
 		return ""
 
-	func look() -> void:
-		pass
+	func look(now: bool = false) -> void:
+		asked += 1 if now else 0
+
+	func trying() -> bool:
+		return on_it
 
 
 func _season() -> void:
@@ -329,6 +335,7 @@ func _pages() -> void:
 	for what: String in ["offers", "chars", "gems", "season"]:
 		G.ui.open_page(&"season" if what == "season" else &"shop", {"tab": StringName(what)})
 		await _still(what)
+	await _unreached()
 	await _fingers()
 	await _no_shop()
 
@@ -409,6 +416,27 @@ func _no_shop() -> void:
 	await _frames()
 
 
+## Without the store the page says ONE thing, over the goods and on every one of them: it is being tried, or it did not work and he can
+## have it tried again.
+func _unreached() -> void:
+	_fresh()
+	var shop := Silent.new()
+	Iap.use(shop)
+	for on: bool in [true, false]:
+		shop.on_it = on
+		G.ui.open_page(&"shop", {"tab": &"gems"})
+		await _frames(2)
+		var p := G.ui.screen as SheetPage
+		var goods: Array = p._here.filter(func(b: UiKit.Btn) -> bool: return String(b.id).begins_with("buy_"))
+		_say(goods.size() == Iap.LIST.size() - 1 and goods.all(func(b: UiKit.Btn) -> bool: return not b.enabled and b.label == ("연결 중" if on else "살 수 없음")), "no store, %s: every article says it" % ("trying" if on else "given up"))
+		var again: Array = p._here.filter(func(b: UiKit.Btn) -> bool: return b.id == &"again")
+		_is(again.size(), 0 if on else 1, "... and 다시 시도 is there only when nobody tries")
+		if not on:
+			p.pressed_button(&"again")
+			_is(shop.asked, 1, "... and asks the store")
+	Iap.use(null)
+
+
 ## A page nobody touches is drawn once and then rests (the phone must not get warm over a shop).
 func _still(where: String) -> void:
 	var n := [0]
@@ -466,6 +494,7 @@ func _fingers() -> void:
 	_dress()
 	Acct.give(Acct.COIN, 9000)
 	Acct.give(Acct.GEM, 1500)
+	G.ui.open_title()
 	G.ui.open_page(&"shop", {})
 	await _wait(0.5)
 	var p := G.ui.screen as SheetPage
@@ -518,6 +547,7 @@ func _fingers() -> void:
 	_say(p.over is BuySheet and String((p.over as BuySheet)._a.title).contains("모자랍니다"), "too few gems: he is told how many are missing")
 	p.over.pressed_button(&"yes")
 	await _frames()
+	p = G.ui.screen as SheetPage
 	_is(p.get("_tab"), &"gems", "... and led to where they are")
 	# for money
 	var g := Acct.gems()
@@ -707,12 +737,23 @@ func _billing() -> void:
 	off.net = false
 	await _start_app(off)
 	_say(not Iap.ready() and Iap.price("gem_80") == "", "a start without a net: nothing is for sale, no price is made up")
+	_say(not Iap.trying() and Iap.can_try(), "... and the shop says so, it does not go on 연결 중")
 	_is(await _buy("gem_80"), [false, ""], "... nothing happens")
 	off.net = true
 	await _wait(IapPlay.AGAIN + 0.5)
 	Iap.look()
 	await _frames(6)
 	_say(Iap.ready(), "the net is back: the shop opens again")
+	off = Fakes.Billing.new()
+	off.net = false
+	await _start_app(off)
+	off.net = true
+	Iap.look()
+	await _frames(6)
+	_say(not Iap.ready(), "the net is back soon after: opened anew the shop does not ask so soon")
+	Iap.look(true)
+	await _frames(6)
+	_say(Iap.ready() and Iap.price("gem_80") != "" and not Iap.can_try(), "... but it does when he presses 다시 시도")
 	# a store that falls silent, a purchase that comes hours later
 	off.how = "silent"
 	_answer = []

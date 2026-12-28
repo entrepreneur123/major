@@ -363,7 +363,6 @@ func _page() -> void:
 	G.ui.open_skins()
 	var page: UiScreen = G.ui.screen
 	await get_tree().process_frame
-	var shop := ResourceLoader.exists(page.SHOP)
 	for s in Skins.SLOTS:
 		page.pressed_button(StringName("tab%d" % s))
 		var of := Skins.of(s)
@@ -381,7 +380,7 @@ func _page() -> void:
 				_yes("page", "%s: 사용 중, nothing to press" % id, b.label == "사용 중" and not b.enabled)
 			elif Skins.owns(id):
 				_yes("page", "%s: his: 입기 (or 벗기)" % id, b.label == ("입기" if id != &"" else "벗기") and b.enabled)
-			elif shop and Skins.from_of(id) == &"shop":
+			elif Skins.from_of(id) == &"shop":
 				var p: Dictionary = page._price(id)
 				_yes("page", "%s: its price on the button" % id, b.label == "" and b.enabled and int(p.n) > 0 and page._cost == p)
 			else:
@@ -414,30 +413,31 @@ func _page() -> void:
 		page.drag(0, at - Vector2(0.0, 16.0 * float(i + 1)))
 	page.touch(0, at - Vector2(0.0, 128.0), false)
 	_yes("page", "a drag moves the sheet and chooses nothing", page._pick == page._tiles[2].id and page._sheet.x > 60.0)
-	if shop:
-		_buy(page)
+	await _buy(page)
 	_yes("page", "what was only tried on is not his when the page closes", not Skins.owns(&"face_gush"))
 	G.ui.close_screen()
 	G.world.paused = false
 
 
-## With the shop there (src/meta): too little money buys nothing and says so, enough buys it once and puts it on.
+## Too little money buys nothing and says so, enough is asked first, buys it once and puts it on.
 func _buy(page: UiScreen) -> void:
-	var acct: Node = get_node_or_null("/root/Acct")
-	_yes("page", "the account is there", acct != null)
-	if acct == null:
-		return
 	for id: StringName in [&"face_mustache", &"face_pixel"]:
 		page._choose(id)
 		var p: Dictionary = page._price(id)
-		acct.call(&"give", p.cur, -int(acct.call(&"have", p.cur)))
+		Acct.give(p.cur, -Acct.have(p.cur))
 		page._act()
-		_yes("page", "%s: without money nothing is bought (%s)" % [id, page._where], not Skins.owns(id) and page._where.ends_with("모자랍니다"))
-		acct.call(&"give", p.cur, int(p.n) + 5)
-		page._choose(id)
+		_yes("page", "%s: without money he is told so" % id, not Skins.owns(id) and page.over is BuySheet and String((page.over as BuySheet)._a.title).ends_with("모자랍니다"))
+		page.over.pressed_button(&"no")
+		Acct.give(p.cur, int(p.n) + 5)
 		page._act()
+		_yes("page", "%s: it asks" % id, not Skins.owns(id) and page.over is BuySheet and (page.over as BuySheet)._a.get("skin") == id)
+		page.over.pressed_button(&"no")
+		_yes("page", "%s: no: nothing is spent" % id, not Skins.owns(id) and Acct.have(p.cur) == int(p.n) + 5 and page.over == null)
+		page._act()
+		page.over.pressed_button(&"yes")
 		_yes("page", "%s: bought, and on him" % id, Skins.owns(id) and Skins.worn(Skins.FACE) == id and page._b_act.label == "사용 중")
-		_say("page", "%s: paid once" % id, 5.0, float(int(acct.call(&"have", p.cur))))
+		_say("page", "%s: paid once" % id, 5.0, float(Acct.have(p.cur)))
+		await get_tree().process_frame
 
 
 # --- the trail ------------------------------------------------------------------------------------------------------

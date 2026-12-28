@@ -198,11 +198,11 @@ const ROUND_LABEL := {
 }
 const ROUND_SUB := {
 	Round.JOB: "맨몸은 여기까지. 무엇이 될지 골라라.",
-	Round.SUBJOB: "지금 직업에 다른 직업의 유산 하나를 더한다",
+	Round.SUBJOB: "지금 직업에 다른 직업의 유산 하나를 더합니다",
 	Round.STAT: "하나만 고른다.",
 	Round.PRISM: "규칙을 바꾸는 한 장.",
 	Round.AWAKEN: "한계를 넘는다.",
-	Round.TRAIT: "지금 직업만 쓸 수 있는 증강이다",
+	Round.TRAIT: "지금 직업만 쓸 수 있는 증강입니다",
 }
 const ROUND_GLYPH := {
 	Round.JOB: "직", Round.SUBJOB: "부", Round.STAT: "능", Round.PRISM: "프", Round.AWAKEN: "각", Round.TRAIT: "전",

@@ -274,13 +274,15 @@ static func blank(doc: Dictionary) -> bool:
 	return true
 
 
-## {"coins", "gems", "jobs": bought or given, "skins", "runs", "land", "stage": the furthest land he has fought in and how far, "paid": he bought
-## something with money}
+## {"coins", "gems", "jobs", "skins": all he has, the free ones too, as their pages count them, "runs", "land", "stage": the furthest land
+## he has fought in and how far, "paid": he bought something with money}
 static func summary(doc: Dictionary) -> Dictionary:
-	var out := {"coins": Acct.sum(doc.acct, Acct.COIN), "gems": Acct.sum(doc.acct, Acct.GEM), "jobs": 0, "skins": doc.skins.owned.size(), "runs": doc.runs.size(),
+	var out := {"coins": Acct.sum(doc.acct, Acct.COIN), "gems": Acct.sum(doc.acct, Acct.GEM), "jobs": 0, "skins": 0, "runs": doc.runs.size(),
 		"land": 0, "stage": 0, "paid": not doc.acct.orders.is_empty()}
 	for id in JobDB.playable():
 		out.jobs += 1 if JobDB.rarity(id) == Rarity.COMMON or doc.acct.chars.has(String(id)) else 0
+	for r in Skins.LIST:
+		out.skins += 1 if r.from == &"free" or String(r.id) in doc.skins.owned else 0
 	for i in Land.COUNT:
 		var far := 0
 		for id: String in doc.lands[i].jobs:

@@ -212,11 +212,14 @@ class Silent extends RefCounted:
 	func price(_id: String) -> String:
 		return ""
 
-	func look() -> void:
+	func look(_now: bool = false) -> void:
 		pass
 
 	func has_choice() -> bool:
 		return true
+
+	func trying() -> bool:
+		return false
 
 
 ## A run at stage 12 that ends: the question, what a broken-off ad leaves of it, what no-ads makes of it, and the result page.

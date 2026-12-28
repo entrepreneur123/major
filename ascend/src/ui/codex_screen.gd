@@ -42,9 +42,9 @@ const LINE_H := 31.0               # a line of small print on a page
 ## whatever stands taller, so it never runs over its neighbours.
 const ROLE := {&"front": "전열", &"ranged": "원거리", &"special": "특수"}
 const ROLE_NOTE := {
-	&"front": "진형 앞줄에서 먼저 다가온다",
-	&"ranged": "자리를 지키며 멀리서 쏜다",
-	&"special": "늦게 움직이고 제 방식으로 덮친다",
+	&"front": "진형 앞줄에서 먼저 다가옵니다",
+	&"ranged": "자리를 지키며 멀리서 쏩니다",
+	&"special": "늦게 움직이고 제 방식으로 덮칩니다",
 }
 
 enum { ENEMY, JOB, AUG }
@@ -391,7 +391,7 @@ func _add_limits(y: float, limits: Array[String], width: float, head: String = "
 
 
 ## How a leader takes a stun (Enemy.stun, FIRM_TIME); 큰형님 and 씨름꾼 say it of themselves.
-const AS_BOSS := "보스로 나오면 기절이 짧고, 공격 준비는 6초에 한 번만 끊긴다"
+const AS_BOSS := "보스로 나오면 기절이 짧고, 공격 준비는 6초에 한 번만 끊깁니다"
 const FIRM: Array[StringName] = [&"brute", &"sumo"]
 
 
@@ -426,7 +426,7 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 		y += 38.0
 		_add("bar", y, {"label": "이동 속도", "v": float(d.speed), "max": _max.z})
 		y += 38.0 + 6.0
-		y = _add_lines(y, "처음 나올 때의 수치. 스테이지가 오르거나 보스로 나오면 더 강하다", inner, UiKit.GREY)
+		y = _add_lines(y, "처음 나올 때의 수치. 스테이지가 오르거나 보스로 나오면 더 강합니다", inner, UiKit.GREY)
 		y += 16.0
 		var how: Dictionary = EnemyDB.HOW.get(kind, {})
 		y = _add_told(y, "공격 방식", String(how.get("attack", "")), inner)
@@ -685,7 +685,7 @@ func _draw_crowns() -> void:
 	Brush.put(self, Enemy.A_RANK, 0, 0, Vector2(_col.x + 20.0, y + 13.0), Vector2.RIGHT, 13.0, Pal.ELITE)
 	UiKit.text(self, _col.x + 48.0, y, "왕관을 쓴 적", UiKit.T_BODY, UiKit.INK, true)
 	y += UiKit.T_BODY + 14.0
-	UiKit.text(self, _col.x + 4.0, y, "더 크고 단단하고 세다. 그리고 넷 중 하나를 더 한다.", UiKit.T_CAP, UiKit.TEXT2, false)
+	UiKit.text(self, _col.x + 4.0, y, "더 크고 단단하고 셉니다. 그리고 넷 중 하나를 더 합니다.", UiKit.T_CAP, UiKit.TEXT2, false)
 	var fs := UiKit.T_CAP                  # one size for the four of them: the one the longest fits at
 	for id: StringName in EnemyDB.CROWN:
 		fs = UiKit.fit("· " + String(EnemyDB.CROWN[id]), fs, _col.y * 0.5 - 12.0, false, 17)
