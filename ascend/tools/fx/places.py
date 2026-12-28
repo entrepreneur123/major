@@ -161,8 +161,8 @@ def alley(seed=11):
     s.ink = (104, 92, 84)
     cover(s, -204, -18, 66)
     crack = (186, 170, 152)
-    s.pen([(130, 60), (198, 44), (246, 53), (310, 38)], 4.6, crack, press=QUICK)
-    s.pen([(198, 44), (224, 28)], 3.4, crack, press=QUICK)
+    s.pen([(118, 6), (186, -10), (234, -1), (298, -16)], 4.6, crack, press=QUICK)
+    s.pen([(186, -10), (212, -26)], 3.4, crack, press=QUICK)
     return s
 
 
@@ -397,12 +397,12 @@ def zoo(seed=23):
     # grass at the feet of the walls, and the tracks: all of them lead away
     for x, y, k in ((-262, -96, .9), (-330, -56, 1.1), (-206, -124, .7), (392, -60, 1.0), (118, -100, .7)):
         tuft(s, x, y, k, GRASS_D)
-    way = curve([(236, 4), (190, 36), (120, 58), (30, 84), (-80, 100), (-190, 140), (-330, 160)], 100)
-    for i, k in enumerate(range(4, 97, 13)):
+    way = curve([(-346, 6), (-250, -2), (-160, -30), (-96, -74), (-56, -128)], 100)      # (none under a line that is read: title_screen.gd)
+    for i, k in enumerate(range(4, 97, 15)):
         d = way[k + 2] - way[k - 2]
         a = math.atan2(d[1], d[0])
         side = 1 if i % 2 else -1
-        track(s, way[k][0] - math.sin(a) * 30 * side, way[k][1] + math.cos(a) * 13 * side, a, 1 + way[k][1] / 420)
+        track(s, way[k][0] - math.sin(a) * 24 * side, way[k][1] + math.cos(a) * 13 * side, a, 1 + way[k][1] / 420)
     return s
 
 

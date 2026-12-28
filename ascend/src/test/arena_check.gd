@@ -1,7 +1,8 @@
 extends Node
 ## Dev tool: the places of the lands (Arena) and the home screen that stands in them.
 ##   run.sh 200 --headless -- --play --nosave --fixed --seed=1 --stage=5 --job=knight --tool=arena_check
-##   RES=720x1280 run.sh 300 --gfx -- (the same) --ac-dir=DIR     ... and saves a picture of every state of the home screen
+##   RES=720x1280 run.sh 300 --gfx -- (the same) --ac-only=layout --ac-dir=DIR     ... and saves a picture of every state of the home
+##   screen, as large as the window (--ac-states=LIST --ac-jobs=LIST: only of these; --inset=TOP,BOTTOM,SIDE as everywhere)
 ## Prints CHECK ok|FAIL <what> and at the end CHECK_SUM arena ok=.. fail=..
 ##   art      a scene and a rim for every land that is made, in the sizes Arena cuts them by; no line of a rim is more than DARK darker
 ##            than white, in the evening light of a boss stage neither; at least CLEAN of the floor is plain white
@@ -28,6 +29,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	G.args["autopick"] = "0.05"
 	_dir = String(G.args.get("ac-dir", ""))
+	if _dir != "":
+		DirAccess.make_dir_recursive_absolute(_dir)
+		RenderingServer.render_loop_enabled = false
 	_main.call_deferred()
 
 
@@ -182,16 +186,23 @@ func _open(s: StringName) -> UiScreen:
 
 func _layouts() -> void:
 	var was := G.world._canvas_arg
-	for job: String in ["knight", "fireman"]:
+	var inset := String(G.args.get("inset", INSETS[0]))
+	for id in JobDB.playable():
+		Acct.d.chars[String(id)] = 1
+	for job: String in String(G.args.get("ac-jobs", "knight,fireman")).split(","):
 		Chars.choose(StringName(job))
 		for cv in SCREENS if _dir == "" else [Vector2.ZERO] as Array[Vector2]:
 			for ins in INSETS:
-				if _dir != "" and ins != INSETS[0]:
-					continue
+				if _dir != "":
+					if ins != INSETS[0]:
+						continue
+					ins = inset
 				if cv != Vector2.ZERO:
 					G.world._canvas_arg = cv
 				G.args["inset"] = ins
 				for s in STATES:
+					if G.args.has("ac-states") and not String(s) in String(G.args["ac-states"]).split(","):
+						continue
 					var p := _open(s)
 					G.ui.measure()
 					await _frames(2)
@@ -204,10 +215,15 @@ func _layouts() -> void:
 
 
 func _pic(what: String) -> void:
-	await get_tree().create_timer(0.45).timeout
+	while G.ui.screen.t < 1.6:
+		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+	for i in 10:                                               # (books of drawings load as they are missed)
+		G.ui.screen.queue_redraw()
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	DirAccess.make_dir_recursive_absolute(_dir)
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_dir, what])
+	RenderingServer.render_loop_enabled = false
 
 
 func _one(where: String, p: UiScreen) -> void:

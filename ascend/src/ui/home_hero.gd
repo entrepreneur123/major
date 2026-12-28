@@ -15,7 +15,7 @@ const INTO := 0.12                   # from what he was doing into the gesture a
 const HALO := 5.0                    # the white edge that keeps him off the place he stands in, px at scale 1
 const LIKES_NOT: Array[StringName] = [&"chain"]     # (his weight flies by where it was in the fight before; he has a swing of his own while he stands)
 
-const DAB: Array[Vector3] = [Vector3(-40, -1, 1), Vector3(-31, 0, 7), Vector3(-12, 1, 12), Vector3(10, 1.5, 13), Vector3(34, 1, 9), Vector3(50, -1, 4), Vector3(60, -2.5, 1)]     # x, y, width
+const DAB := 17                      # points of his shadow
 const SHADE := Color(0.07, 0.07, 0.09, 0.13)
 
 var job: Job = null
@@ -40,8 +40,8 @@ var _dab_w := PackedFloat32Array()
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	material = Ink.mat()
-	_dab.resize(DAB.size())
-	_dab_w.resize(DAB.size())
+	_dab.resize(DAB)
+	_dab_w.resize(DAB)
 
 
 ## `id` as the one who stands here.
@@ -137,10 +137,12 @@ func paint(ci: CanvasItem, at: Vector2, k: float, time: float) -> void:
 	var opening: bool = act.get("beat", &"") == &"open"
 	job.open_shown = f if opening else -1.0
 	job.win_shown = -1.0 if opening else f
-	# his shadow: one flat dab of the brush, away from the light
-	for i in DAB.size():
-		_dab[i] = at + Vector2(DAB[i].x, DAB[i].y) * k
-		_dab_w[i] = DAB[i].z * k
+	# his shadow: one flat dab of the brush, a little away from the light
+	for i in DAB:
+		var u := float(i) / float(DAB - 1)
+		var thick := sqrt(sin(lerpf(0.06, PI - 0.03, pow(u, 0.86))))
+		_dab[i] = at + Vector2(lerpf(-40.0, 54.0, u), 2.0 - 3.0 * u * u) * k
+		_dab_w[i] = 13.0 * thick * k
 	Ink.pressed(ci, _dab, _dab_w, SHADE)
 	ci.draw_set_transform(at, 0.0, Vector2(k, k))
 	Rig.draw_flat(ci, _j, Pal.LIGHT, Rig.LW + HALO)

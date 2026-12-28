@@ -180,8 +180,9 @@ static func _who() -> String:
 	return String(Acct.call(&"name")) if Acct.has_method(&"name") else "계정"
 
 
-## Coins, gems or something that is owned changed (a purchase that came late, the cloud).
+## Coins, gems, the job or something that is owned changed (a purchase that came late, the cloud).
 func _money() -> void:
+	_hero.wear(Chars.chosen())
 	_sync()
 	layout()
 	touch_anim(0.1)
@@ -569,7 +570,7 @@ func _draw() -> void:
 		for i in _rules.size() - 1:
 			UiKit.rule(self, hx, r.end.x - PAD, _rules[i], UiKit.FAINT, 2.0)
 	else:
-		UiKit.text(self, hx, hy, "%s 어디서 시작할까요?" % Land.label(Save.land), UiKit.T_NAME, UiKit.INK, false)
+		UiKit.text(self, hx, hy, "%s, 어디서 시작할까요?" % Land.label(Save.land), UiKit.T_NAME, UiKit.INK, false)
 	draw_buttons()
 
 
