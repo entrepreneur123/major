@@ -27,7 +27,7 @@ def head(p, x, y, deg, mouth):
 
 def body(f, v):
     """0 on his way, bent forward on his toes · 1 upright, both paws together before his chest: the trick · 2 hands up: it has gone wrong"""
-    p = pg(96, 82, 961 + f * 5 + v)
+    p = pg(96, 88, 961 + f * 5 + v)
     if f == 0:
         form(p, [(-9, -12), (-13, -21), (-9.6, -33), (0, -42), (8, -42), (11, -34), (9.4, -22), (8, -12), (0, -9.6)], WHT)
         wet(p, [(4, -38.6), (8.6, -37), (7.6, -23), (5.6, -13.8), (1, -12.8), (1.6, -26)], GRY)

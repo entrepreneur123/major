@@ -903,13 +903,13 @@ func _tick_thorns() -> void:
 			return
 
 
-## No more than this many bodies that hurt by touch are about at once (each asks before it gets hot): two cut his room, three fill it.
+## No more than this many bodies that hurt by touch are about at once (each asks before it begins to get hot): two cut his room, three fill it.
 const THORNS_MOST := 2
 
 func room_for_thorn() -> bool:
 	var n := 0
 	for e in enemies:
-		n += 1 if e.thorn_r > 0.0 and not e.dead else 0
+		n += 1 if not e.dead and e.thorny() else 0
 	return n < THORNS_MOST
 
 
@@ -1265,6 +1265,19 @@ func fair_strip(from: Vector2, dir: Vector2, length: float, width: float, windup
 	c.width = width
 	c.dur = windup
 	return _fair(true)
+
+
+## Would something laid across his way NOW (`d` = the values Snag.put gets) still leave him a way out of what is on the ground already?
+## (What is asked for later knows that it is there.)
+func fair_snag(d: Dictionary) -> bool:
+	var s := Snag.new()
+	for k: String in d:
+		s.set(k, d[k])
+	snags.append(s)
+	var ok := _fair(false)
+	snags.erase(s)
+	s.free()
+	return ok
 
 
 # --- projectiles / orbs ------------------------------------------------------------------------------------

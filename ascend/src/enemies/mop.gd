@@ -20,7 +20,7 @@ const LEN_MAX := 360.0
 const PACE := 235.0
 const HALF := 30.0               # the stroke is twice as wide
 const WET := 6.5
-const WETS := 3                  # so many strokes of hers are wet at a time
+const WETS := 4                  # so many strokes are wet at a time, whoever has mopped them: then she waits
 const WRING := 0.7
 const MOP_CD := 2.4              # x Tune.tempo
 const SHOVE_R := 104.0           # nearer than this he is in her way
@@ -38,7 +38,6 @@ var _aim: Vector2 = Vector2.RIGHT
 var _from: Vector2 = Vector2.ZERO
 var _len: float = 0.0
 var _wet: Snag = null
-var _wets: Array[Snag] = []
 
 
 func setup() -> void:
@@ -60,7 +59,7 @@ func think(dt: float) -> void:
 				warn_again()
 				set_state(&"wind")
 				return
-			if G.t >= _mop_at and d < START_R and d > SHOVE_R:
+			if G.t >= _mop_at and d < START_R and d > SHOVE_R and _dry():
 				_begin()
 				return
 			intent = &"flank" if surround(dt, RING, 0.9) > 0.0 else &"wait"
@@ -79,6 +78,13 @@ func think(dt: float) -> void:
 				set_state(&"idle")
 
 
+func _dry() -> bool:
+	var n := 0
+	for s in world.snags:
+		n += 1 if s.kind == Snag.WET and s.up() else 0
+	return n < WETS
+
+
 ## Across his way: from where she stands to the place where he will be, and on.
 func _begin() -> void:
 	var to := world.hero_soon(LEAD) - position
@@ -86,11 +92,7 @@ func _begin() -> void:
 	_from = position
 	_aim = to / d if d > 4.0 else Vector2(facing, 0.0)
 	_len = clampf(d + PAST, LEN_MIN, LEN_MAX)
-	_wets = _wets.filter(func(s: Variant) -> bool: return is_instance_valid(s) and s.up())
-	if _wets.size() >= WETS:
-		_wets.pop_front().go(Vector2.ZERO)
 	_wet = Snag.put(world, {"kind": Snag.WET, "by": kind, "a": _from, "b": _from + _aim, "half": HALF, "hold": 1.0}, WET + _len / PACE, PackedVector2Array([_from]))
-	_wets.append(_wet)
 	face_to(_aim.x * 100.0)
 	set_state(&"mop")
 	Sfx.play(&"dash", 0.35, 0.7)
@@ -102,8 +104,7 @@ func _mop(dt: float) -> void:
 	var end := far >= _len or st > LEN_MAX / PACE + 0.4 or not Cfg.ARENA.grow(-Cfg.ARENA_PAD - 4.0).has_point(position + _aim * 6.0)
 	if is_instance_valid(_wet) and _wet.up():
 		_wet.b = _from + _aim * maxf(far, 1.0)
-		if far > PIECE * float(_wet.get_child_count()) and not end:
-			_wet.add_piece(_from + _aim * PIECE * float(_wet.get_child_count()))
+		_wet.redraw()
 	if end:
 		_stop()
 		set_state(&"wring")
@@ -161,7 +162,8 @@ static var A_MOP := Brush.art(&"foes", &"mop_mop")
 static var A_GLOVE := Brush.art(&"foes", &"mop_glove")
 static var A_SHINE := Brush.art(&"foes", &"mop_shine")
 const LEG := 11.0
-const PIECE := 46.0              # px of wet floor that are one drawing
+const PIECE := 62.0              # px of wet floor from one light on it to the next
+static var WIPE: Color = Pal.TRACK.lerp(Pal.COURT_MID, 0.14)
 
 var _hand := [Man.Lag.new(6.0, 0.6), Man.Lag.new(6.0, 0.6), Man.Lag.new(5.0, 0.5)]        # where the upper hand is (x, y) and how the mop points
 
@@ -254,15 +256,33 @@ func _arm(sh: Vector2, hand: Vector2) -> void:
 	Ink.bow(self, sh, sh + v * 0.5 + Vector2(-v.y, v.x).normalized() * 6.0 * signf(v.x + 0.1), hand, Kit.lw, Kit.line, -1.0, 5)
 
 
-## Wet floor: a pale streak under two strokes of light. The last piece grows with her; when it dries it goes from the edges.
-static func snag_draw(ci: CanvasItem, s: Snag, no: int) -> void:
+## Wet floor: one broad wipe of a wet brush, its edge drawn round in one thin line, with light standing on it. (One drawing, laid anew
+## while she is still at it.)
+static func snag_draw(ci: CanvasItem, s: Snag, _no: int) -> void:
 	var k := 1.0 - s.gone()
-	var at := s.get_child(no) as Node2D
-	var n := no * 7 + s.seed_id
-	Brush.shade(ci, Vector2(float(n % 5) - 2.0, 0.0), s.half * 1.25 * k, s.half * 0.95 * k, Color(Pal.COURT_MID, 0.75))
-	if k < 0.6 or at.position.distance_squared_to(s.b) < 100.0 and s.get_child_count() > 1:
+	var hw := s.half * (0.4 + 0.6 * k)
+	var to := s.b - s.a
+	var l := to.length()
+	if k <= 0.1 or l < 2.0:
 		return
-	Brush.put(ci, A_SHINE, 0, n % 3, Vector2(float((n * 5) % 9) - 4.0, float((n * 3) % 13) - 6.0), Vector2.RIGHT, Kit.PIC * 0.95, Kit.GREY_L, Brush.FOE)
+	var d := to / l
+	var hand := s.seed_id % 3
+	Ink.seg(ci, Vector2.ZERO, to, hw * 2.0, Pal.TRACK)
+	Ink.disc(ci, Vector2.ZERO, hw, Pal.TRACK)
+	Ink.disc(ci, to, hw, Pal.TRACK)
+	Brush.line(ci, Telegraph.A_GUST, hand, 0, d * -hw * 0.6, to + d * hw * 0.9, hw * 1.9, WIPE, Brush.FLAT)
+	var ang := d.angle()
+	var run := PackedVector2Array()
+	for q: int in [5, 9, 5]:
+		var from := -PI if q == 5 and run.is_empty() else (-PI * 0.5 if q == 9 else PI * 0.5)
+		for i in q:
+			run.append((to if q == 9 else Vector2.ZERO) + Mx.dir(ang + from + PI * float(i) / 8.0) * (hw - 1.5))
+	Brush.lay(ci, Telegraph.A_RIM, hand, 0, run, 6.0, Pal.COURT_MID, Brush.FLAT)
+	if k < 0.7:
+		return
+	for i in maxi(int(l / PIECE), 1):
+		var n := i * 7 + s.seed_id
+		Brush.put(ci, A_SHINE, 0, n % 3, d * (PIECE * (float(i) + 0.5)) + d.orthogonal() * (float((n * 5) % 21) - 10.0), Vector2.RIGHT, Kit.PIC * 1.15, Pal.LIGHT, Brush.FLAT)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

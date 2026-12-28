@@ -56,7 +56,7 @@ def body(f, v):
 
 def mop(f, v):
     """The mop, her upper fist on (0, 0), its head to the right: strands, wet. 0 it is pushed (they trail) · 1 it hangs, or is wrung"""
-    p = pg(138, 20, 621 + f, 20)
+    p = pg(142, 23, 621 + f, 23)
     limb(p, [(-26, 0), (47, 0)], 3.4)
     if f == 0:
         form(p, [(44, -9), (49, -13.6), (56, -12), (60.6, -15), (62.4, -8), (60, -3.6), (63.6, 1.4), (60.4, 6), (62.6, 12), (56, 12.4), (49, 14), (44, 9)], WHT, 3.3, (3, 6, 8))

@@ -46,6 +46,10 @@ func setup() -> void:
 	_cd_until = G.t + spawn_delay + SPAWN_TIME + 0.5 + float(seed_id % 9) * 0.15
 
 
+func thorny() -> bool:
+	return state == &"stoke" or state == &"hot"
+
+
 func tick(dt: float) -> void:
 	super.tick(dt)
 	if state == &"hot" and not dead:

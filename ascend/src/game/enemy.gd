@@ -214,6 +214,11 @@ func on_death(_h: Hit) -> void:
 	pass
 
 
+## Its body hurts by touch, or is about to (World.room_for_thorn counts them).
+func thorny() -> bool:
+	return thorn_r > 0.0
+
+
 ## The hero has just touched what hurts on it.
 func on_touched() -> void:
 	pass

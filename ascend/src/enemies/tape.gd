@@ -119,6 +119,10 @@ func _begin() -> void:
 	var a := v.angle()
 	var way := world.player.vel.angle() if world.player.vel.length() > 60.0 else (world.player.position - position).angle() + 1.0
 	_turn = 1.0 if angle_difference(a, way) >= 0.0 else -1.0
+	if not world.fair_snag({"c": _c, "r": R, "a0": a - (0.0 if _turn > 0.0 else SWEEP), "sweep": SWEEP, "half": 6.0}):
+		_lay_at = G.t + 0.6                         # (it would shut him in with what is coming down already)
+		set_state(&"idle")
+		return
 	_wall = Snag.put(world, {"kind": Snag.WALL, "by": kind, "c": _c, "r": R, "a0": a, "sweep": 0.02, "half": 6.0, "hold": HOLD, "grow": _turn},
 		STAND + SWEEP * R / LAY, PackedVector2Array([_c + Mx.dir(a) * R]))
 	set_state(&"lay")
@@ -227,7 +231,7 @@ func draw_body() -> void:
 	var live := not preview and dying_t < 0.0
 	var act := state if live else &"idle"
 	var run := act == &"lay" or act == &"to"
-	Kit.walk(self, 2, LEG, 17.0, 40.0 if run else 26.0, 9.0 if run else 6.0, 6.0, 1.5)
+	Kit.walk(self, 2, LEG, 17.0, 27.0 if run else 24.0, 9.0 if run else 6.0, 6.0, 1.5)
 	var g := Kit.gait(3.0, 0.05)
 	var t := G.rt if preview else G.t
 	var base := Vector2(0.0, -g.x)

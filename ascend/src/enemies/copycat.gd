@@ -42,6 +42,10 @@ func setup() -> void:
 	_cd_until = G.t + spawn_delay + SPAWN_TIME + 0.4 + float(seed_id % 9) * 0.15
 
 
+func thorny() -> bool:
+	return state == &"light" or state == &"copy"
+
+
 func tick(dt: float) -> void:
 	if G.t >= _next:
 		_next = G.t + STEP
@@ -228,7 +232,7 @@ func draw_body() -> void:
 		# (drawn on the plate with a crayon: two dabs that look at nobody)
 		var ax := Vector2.from_angle(tilt)
 		for x: float in [-3.4, 8.2]:
-			var at := m.hd + ax * x - ax.orthogonal() * 3.4
+			var at := m.hd + ax * x + ax.orthogonal() * 3.6
 			if Kit.mood == Kit.OUCH or Kit.mood == Kit.SHUT:
 				Kit.eye_px(self, at, 2.8, Kit.mood, Color(0, 0, 0, 0), signf(x))
 			else:
