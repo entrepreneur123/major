@@ -20,8 +20,8 @@ extends SheetPage
 ## Who has not enough coins or gems is told how many are missing and where they come from.
 ##
 ## THE SMALL PRINT (PRINT) is written plainly after the Korean rules for shops on the net and Google Play's own. A LAWYER HAS TO READ IT
-## BEFORE THE FIRST SALE, and what stands in TO_FILL has to be put in by the founder: the game invents no name and no number. Until then
-## a test build shows that it is missing, and a real build must not be sold (store_check says so in its last lines).
+## BEFORE THE FIRST SALE, and what stands in TO_FILL has to be put in by the founder: the game invents no name and no number. A test build
+## shows that it is missing (a real one does not say it: it must not be sold before that is done).
 
 const TABS: Array[StringName] = [&"offers", &"chars", &"gems"]
 const TAB_NAME: Array[String] = ["오늘", "직업", "보석"]
@@ -33,7 +33,7 @@ const LINE := 32.0                     # a line of T_CAP
 const CHAR_LO := 292.0
 const CHAR_HI := 380.0
 
-## What the law and the store ask a shop to say. {} = nothing is missing any more.
+## What the law and the store ask a shop to say.
 const PRINT: Array[String] = [
 	"결제는 Google Play로 합니다. 적힌 값에는 부가가치세가 들어 있습니다.",
 	"보석은 사자마자 들어옵니다. 이 게임 안에서만 쓰며 돈으로 바꿀 수 없고, 쓰는 기한은 없습니다.",
