@@ -40,6 +40,10 @@ func _ready() -> void:
 	var pose := Rig.new_pose()
 	if slot != Skins.TRAIL:
 		_hero.idle_pose(null, pose, 0.0)
+		if slot == Skins.SHOES:                          # (hands on his back: they would hang into the picture of his feet)
+			for a: int in [Rig.ARM_F, Rig.ARM_B]:
+				pose[a] = 0.0
+				pose[a + 1] = 150.0
 		Rig.solve(pose, _j, 1.0, 0.016)
 		return
 	_trail = WalkTrail.new(id)
@@ -66,8 +70,8 @@ func _draw() -> void:
 			s = h / 66.0
 			at.y = h * 0.47 + 84.0 * s
 		Skins.SHOES:
-			s = h / 41.0
-			at = Vector2(size.x * 0.53, h * 0.87)
+			s = minf(h / 43.0, size.x / 58.0)
+			at = Vector2(size.x * 0.52, h * 0.83)
 		Skins.TRAIL:
 			s = h * 0.66 / Rig.BODY_H
 			at = Vector2(size.x * 0.76, h * 0.86)
