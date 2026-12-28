@@ -58,6 +58,7 @@ func _base() -> void:
 	check("base", "smack 1", 0.95, dealt(&"cook_1"))
 	check("base", "smack 2", 0.95, dealt(&"cook_2"))
 	check("base", "the bonk", 1.4, dealt(&"cook_3"))
+	p.armor_until = G.t + 9.0            # (it is awake now, and a blow of its own must not break his swing)
 	e.stun_t = 0.0
 	hits.clear()
 	await swing(2)

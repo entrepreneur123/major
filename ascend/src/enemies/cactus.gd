@@ -1,11 +1,12 @@
 extends Enemy
 ## 건들지마 (cactus, round 14) — a cactus in a pot, in a bad mood. Skill tested: COUNTING your own blows.
-## It never attacks anybody. It hops after the hero in its pot and stands about right next to him, in the way. But
-## every blow it takes makes it a little fatter, and the NEEDLES come on the 4th (a leader's and an elite's on the 6th),
-## or as soon as it has lost a quarter of its health in one go:
+## It never attacks anybody. It hops after the hero in its pot and stands about right next to him, in the way; one who runs it does
+## not run after, it plants itself where he will come past (Enemy.way_in). But every blow it takes makes it a little fatter, and
+## the NEEDLES come on the 4th (a leader's and an elite's on the 6th), or as soon as it has lost a quarter of its health in one go:
 ##   it swells up like a ball for SWELL seconds over a full circle of SWELL_R   → stop hitting, walk out
 ##   the circle bursts, and eight needles fly on a little way, slowly, up to REACH from it. Eight strokes standing
 ##   out from the rim of the circle show where they will fly   → stand between two of them
+##   (one who struck it in passing and ran on: it holds its breath until he is about to come past again, BIDE seconds at most)
 ##   it is bald, pale and very embarrassed for 1.5 s, and everything hurts it more   → this is the moment
 ## So the good way is: three blows, look; the fourth from its edge; back; and then all of them.
 ## A job that hits ten times a second does not turn it into a machine gun: between two bursts lie MIN_GAP seconds at least.
@@ -28,6 +29,7 @@ const BALD := 1.5
 const BALD_VULN := 0.4
 const MIN_GAP := 2.6             # the new needles are out → earliest next burst
 const RETRY := 0.15
+const BIDE := 4.0                # full, and he is running about somewhere else: so long it waits for him
 const HOLD_BREATH := 0.6         # full: so long after every further blow it cannot be staggered
 const HOP_AIR := 0.34
 const HOP_REST := 0.3
@@ -38,6 +40,7 @@ var _blows: int = 0
 var _stack: float = 0.0
 var _next_at: float = 0.0        # no burst before
 var _ask_at: float = 0.0
+var _bide_t: float = 0.0         # seconds it has been waiting for him, full
 var _tele: Telegraph = null
 var _hop_from: Vector2
 var _hop_to: Vector2
@@ -58,7 +61,9 @@ func think(dt: float) -> void:
 				set_state(&"bald")                # a blow has shaken it, it is as bald as before
 				return
 			if _full() and G.t >= _next_at:
-				_ask()
+				_bide_t += dt
+				if _bide_t > BIDE or not on_the_run() or position.distance_to(mark(wind_of(SWELL))) <= SWELL_R:
+					_ask()
 				if state != &"idle":
 					return
 			_think_idle(dt)
@@ -94,12 +99,15 @@ func _think_idle(_dt: float) -> void:
 	intent = _hop_why
 	if st < HOP_REST:
 		return
-	var v := to_player()
+	var run := on_the_run()
+	var v := way_in(STAND * 0.5) - position if run else to_player()
 	var d := v.length()
 	var step := move_speed() * (HOP_AIR + HOP_REST)
 	if d > STAND + 16.0:
 		_hop_why = &"close"
 		step = minf(step, d - STAND)
+	elif run:
+		return                                    # it stands in his way
 	else:
 		# as near as it wants to be: it shuffles round him, a small hop at a time, always in the way
 		_hop_why = &"flank"
@@ -130,6 +138,8 @@ func _ask() -> void:
 	z = 0.0
 	_blows = 0
 	_stack = 0.0
+	_bide_t = 0.0
+	turns += 1                                    # (no token, so nobody counts it for it: Enemy.ahead)
 	_tele = warn_circle(position, SWELL_R, SWELL, dmg, {"heavy": true, "knock": KNOCK, "then": _burst})
 	G.fx.lane(_fx_ways, SWELL)
 	armor_until = maxf(armor_until, _tele_end())  # nobody talks it out of it any more (a stun does)
@@ -418,7 +428,7 @@ func draw_body() -> void:
 
 # ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_blows", &"_stack", &"_hop_why"]
+const KEPT: Array[StringName] = [&"_blows", &"_stack", &"_hop_why", &"_bide_t"]
 const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at", &"_ask_at"]          # moments
 const KEPT_P: Array[StringName] = [&"_hop_from", &"_hop_to"]          # places
 const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
