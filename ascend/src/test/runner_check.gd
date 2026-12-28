@@ -25,7 +25,7 @@ const ALONE := {&"band": 2, &"train": 5}      # --rn=leave looks at one of them 
 const STEP_OUT := 200.0             # so far he goes who goes in and out all the time
 const LEAVE_LEAST := 0.7             # so much of its blows a kind keeps against somebody who walks out of its reach and in again
 const REACH := 5.0                  # --rn=reach: every kind lands at least one blow in so many on somebody who just runs
-const CLOSE: Array[StringName] = [&"cactus", &"bannerman", &"thief"]      # they never go out to the walls after anybody
+const CLOSE: Array[StringName] = [&"cactus", &"bannerman", &"thief"]      # who keeps to the walls hardly ever meets them
 const HOWS: Array[String] = ["circle", "walls", "line", "pack"]
 const SQUAD := {&"slime": 4, &"grunt": 4, &"gnat": 4, &"mite": 5, &"chick": 4, &"train": 5, &"band": 4, &"brute": 1, &"sumo": 1,
 	&"charger": 2, &"roller": 2, &"splitter": 2, &"hen": 2, &"shaman": 2, &"drummer": 2, &"sniper": 2, &"thief": 2, &"stalker": 2,
