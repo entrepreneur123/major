@@ -65,6 +65,12 @@ func _title() -> void:
 	G.cheat_invincible = true
 
 
+## Every run that is kept is thrown away. (Leaving one keeps it, and with all places taken a new one does not begin: it asks for a place.)
+func _no_runs() -> void:
+	for n in range(1, Save.SLOTS + 1):
+		Save.drop_slot(n)
+
+
 func _fight(sec: float = 30.0) -> bool:
 	var t := G.rt
 	while G.world == null or G.world.director == null or G.world.director.phase != Director.Phase.FIGHT:
@@ -253,6 +259,7 @@ func _from13() -> void:
 	for job in JobDB.playable():
 		var id := "from13/%s" % job
 		_title()
+		_no_runs()
 		_d.start_job = job
 		G.ui.start_game(Land.SKIP, 1)
 		var fought := false
@@ -270,6 +277,7 @@ func _from13() -> void:
 		_yes(id, "nothing counted for the stages he skipped", Save.job_reached(1, job) == 0)
 	# left and picked up between two cards, and at the first fight
 	_title()
+	_no_runs()
 	G.args["autopick"] = "9999"
 	G.ui.start_game(Land.SKIP, 1)
 	for k in screens:

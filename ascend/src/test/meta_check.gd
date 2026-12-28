@@ -574,11 +574,14 @@ func _clocks() -> void:
 	Cal.fake[0] += 30 * Cal.DAY
 	_yes("season 2 begins at nothing", Season.number() == 2 and Season.level() < lv and Season.waiting() == 0)
 	_yes("... and what season 1 still owed is there: %d coins, %d gems" % [Acct.coins(), Acct.gems()], Acct.coins() == owed[Acct.COIN] and Acct.gems() == owed[Acct.GEM])
-	Quests.day()                                       # (the day is written down, as every won stage and the home page do)
+	# (nothing but the season is asked here, as on its page: it has to remember the day by itself, or a clock that was wrong for a
+	# while would throw him back into season 1 with an empty record, and the pass he has bought would be gone)
 	Season.now()
+	Acct.d.season.paid = true
 	Cal.fake[0] -= 30 * Cal.DAY
 	Season.now()
-	_yes("... once, also when the clock goes back", Season.number() == 2 and Acct.coins() == owed[Acct.COIN])
+	_yes("... once, also when the clock goes back (season %d)" % Season.number(), Season.number() == 2 and Acct.coins() == owed[Acct.COIN])
+	_yes("... and the pass he has bought is still his", bool(Acct.d.season.paid))
 	# "오늘", "어제"
 	_at(2027, 5, 5, 0, 10, 0, 540)
 	var t := Cal.now()

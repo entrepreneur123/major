@@ -24,13 +24,14 @@ const COIN_LAND := 0.5                # ... half as much again for every land fu
 const COIN_NEW := 2                   # and so many times that when it is further than he had ever been there
 
 # --- how much is asked --------------------------------------------------------------------------------------
-# Measured (tools/meta_rate.py: whole bot runs in land 1, a weak and a good player; an hour = the fights, the faces before them, the
-# cards and the way back to the home page):
+# Measured (tools/meta_rate.py: eight whole bot runs each in land 1, a weak and a good player; an hour = the fights, the faces before
+# them, the cards and the way back to the home page):
 #                  stage   kill  boss  clean  fast  low  prism  run     a run
-#     skill 0.35     120   3000    16     30    50   18      2    12     5 min, to stage 10
-#     skill 0.7      100   3300    19     32    20   10      8     3    17 min, to stage 20 .. 50
+#     skill 0.35     124   2970    18     31    55   16      1    12     5 min, to stage 10
+#     skill 0.7       97   3250    19     24    19    8      8     3    19 min, to stage 20 .. 50
 # All three of a day count at once while he plays, so each of them is about the same stretch of play: 20 to 30 minutes. The week's are
-# five such days, some 2 hours. What a weak and a good player do at very different rates (fast, prism, run) lies between the two.
+# five such days, some 2 hours. What a weak and a good player do at very different rates (fast, prism, run) lies between the two: who
+# always falls at stage 10 hardly ever sees a prism, and waits long for that one.
 const DAILY: Array[Dictionary] = [
 	{"id": "stage", "ev": "stage", "of": 40, "text": "스테이지 40번 깨기"},
 	{"id": "kill", "ev": "kill", "of": 1000, "text": "적 1,000마리 잡기"},
