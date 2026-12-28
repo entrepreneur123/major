@@ -170,13 +170,13 @@ const OWN: Dictionary = {
 	&"thief": "_brow _cap_h _cap_v _due _flown _hang _hang_v _hang_x _heel_a _heel_b _hit_seen _late_at _late_dt _toe_a _toe_b",
 	&"train": "_back _cap_t _fx_t _late_at _line _look_t _old",
 	&"beaver": "_drag _hx _hy",
-	&"copycat": "_at _cape _m _next _slip",
+	&"copycat": "_at _cape _m _next _slip _seen",
 	&"drum": "_flap _hold _l_back _m _tip",
 	&"fox": "_flap _sway",
-	&"mop": "_hand",
+	&"mop": "_hand _wet",
 	&"porcupine": "_wag",
-	&"spider": "_bob _hat",
-	&"tape": "_arm _belly",
+	&"spider": "_bob _hat _web",
+	&"tape": "_arm _belly _wall",
 }
 
 const OVER := "(ready_at|until|_until|next|_block_at|sumo_free)$"

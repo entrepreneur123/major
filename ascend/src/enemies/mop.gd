@@ -5,7 +5,7 @@ extends Enemy
 ##   MOP     she runs a straight stroke with the mop on the floor, across the way the hero is going (LEAD seconds ahead of him). What she
 ##           has mopped stays wet for WET seconds: nobody is hurt by it, but on it he starts, turns and stops late (Snag.WET),
 ##   WRING   0.7 s: she wrings the mop out,
-##   and when he comes close to her:
+##   and when he comes close to her, up to twice between two strokes (she goes to where he has to come by for it):
 ##   SHOVE   0.6 s: a red strip, then the wet end of the mop into his belly: it hurts little and pushes him KNOCK px. After it she stands
 ##           there with the mop at the end of her arms for 0.8 s.
 ##
@@ -22,7 +22,7 @@ const HALF := 30.0               # the stroke is twice as wide
 const WET := 6.5
 const WETS := 4                  # so many strokes are wet at a time, whoever has mopped them: then she waits
 const WRING := 0.7
-const MOP_CD := 2.4              # x Tune.tempo
+const MOP_CD := 3.0              # x Tune.tempo
 const SHOVE_R := 104.0           # nearer than this he is in her way
 const SHOVE_L := 134.0
 const SHOVE_W := 46.0
@@ -31,12 +31,14 @@ const KNOCK := 105.0
 const OUT := 0.14
 const STUCK := 0.8
 const SHOVE_CD := 1.0            # x Tune.tempo
+const LINGER := 3.0
 
 var _mop_at: float = 0.0
 var _shove_at: float = 0.0
 var _aim: Vector2 = Vector2.RIGHT
 var _from: Vector2 = Vector2.ZERO
 var _len: float = 0.0
+var _shoves: int = 0             # since she mopped last
 var _wet: Snag = null
 
 
@@ -54,16 +56,17 @@ func think(dt: float) -> void:
 				return
 			var d := dist_to_player()
 			var at := mark(wind_of(WIND)) - position
+			# (she has shoved him once: then she waits for him to come back, for LINGER seconds. After two she mops all the same, under his feet)
+			if G.t >= _mop_at + (LINGER if _shoves == 1 else 0.0) and d < START_R and (_shoves > 1 or d > SHOVE_R) and _dry():
+				_begin()
+				return
 			if at.length() < SHOVE_R and G.t >= _shove_at and want_token():
 				_aim = at.normalized() if at.length() > 2.0 else Vector2(facing, 0.0)
 				face_to(at.x)
 				_warn()
 				set_state(&"wind")
 				return
-			if G.t >= _mop_at and d < START_R and d > SHOVE_R and _dry():
-				_begin()
-				return
-			if G.t >= _shove_at and (G.t < _mop_at or not _dry()):
+			if G.t >= _shove_at and (G.t < _mop_at or _shoves == 1 or not _dry()):
 				intent = &"close"                      # (while the bucket fills she goes where he has to come by)
 				walk_to(way_in(SHOVE_R * 0.6), dt)
 			else:
@@ -94,6 +97,7 @@ func _dry() -> bool:
 func _begin() -> void:
 	var to := world.hero_at(LEAD) - position
 	var d := to.length()
+	_shoves = 0
 	_from = position
 	_aim = to / d if d > 4.0 else Vector2(facing, 0.0)
 	_len = clampf(d + PAST, LEN_MIN, LEN_MAX)
@@ -138,6 +142,7 @@ func _warn() -> void:
 
 func _shoved(landed: bool) -> void:
 	_shove_at = G.t + OUT + STUCK + tempo(SHOVE_CD)
+	_shoves += 1
 	set_state(&"shove")
 	G.fx.sparks(position + _aim * SHOVE_L * 0.8 + Vector2(0.0, -20.0), _aim, 6 if landed else 4, Pal.ENEMY, 260.0, 0.7, 0.2, 4.0)
 	Sfx.play(&"swing_heavy", 0.6, 1.1)
@@ -304,7 +309,7 @@ static func _bend(x: float) -> float:
 
 # ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_aim", &"_len"]
+const KEPT: Array[StringName] = [&"_aim", &"_len", &"_shoves"]
 const KEPT_T: Array[StringName] = [&"_mop_at", &"_shove_at"]            # (moments)
 const KEPT_P: Array[StringName] = [&"_from"]            # (places)
 
