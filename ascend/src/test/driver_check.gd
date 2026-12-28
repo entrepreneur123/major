@@ -346,6 +346,8 @@ func _keep() -> void:
 		geared(5)
 		await run(D.GEAR_HOLD + D.GEAR_DOWN * 2.0 + 0.1)
 		check("keep", "gear after standing for a while%s" % ("" if with else ", without the card"), 5.0 if with else 3.0, float(gear()))
+		geared(4)
+		check("keep", "all he does in fourth gear%s, x" % ("" if with else ", without the card"), 1.0 + 4.0 * (D.TR_KEEP if with else D.GEAR_DMG), p.stats.get_stat(&"dmg_mul"))
 
 
 func _firm() -> void:

@@ -66,6 +66,7 @@ const TR_START := 5
 const TR_START_T := 10.0           # ... and for so long into a round his arms are quicker
 const TR_START_ASPD := 0.15
 const TR_FIRM := 0.15              # what top gear takes off a blow
+const TR_KEEP := 0.07              # with the engine always on, each gear is worth this instead of GEAR_DMG
 const TR_SIX := 2                 # gears on top
 const TR_ROLL := 0.3
 const TR_SLOW := 0.6
@@ -73,7 +74,7 @@ const TR_SLOW_BOSS := 0.3
 const TR_SLOW_T := 4.0
 const TR_WIDE := 0.15
 const TR_EVERY := 3
-const TR_REFUND := 1.5
+const TR_REFUND := 2.0
 
 # --- handed down to another job ---
 const LEG_TOP := 3
@@ -725,7 +726,7 @@ func _shift(p: Player, to: int, quiet: bool = false) -> void:
 	_up_t = 0.0
 	if _gear > 0:
 		p.stats.add(&"driver_gear", &"move", GEAR_MOVE * float(_gear), "buff")
-		p.stats.add(&"driver_gear", &"dmg_mul", GEAR_DMG * float(_gear), "buff")
+		p.stats.add(&"driver_gear", &"dmg_mul", (TR_KEEP if has_trait(&"keep") else GEAR_DMG) * float(_gear), "buff")
 		p.set_buff(&"driver_gear", "단", 1.0e6, _gear)
 	else:
 		p.stats.remove(&"driver_gear")
@@ -1243,8 +1244,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"keep", "name": "시동 켜 두기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "멈춰도 기어가 내려가지 않는다",
-			"detail": "원래는 멈추고 %s 뒤부터 %s마다 1단씩 내려간다. 이제 서서 싸워도 그대로고, 다음 스테이지에도 이어진다." % [sec(GEAR_HOLD), sec(GEAR_DOWN)],
+			"desc": "멈춰도 기어 그대로, 1단마다 피해 +%s" % pct(TR_KEEP),
+			"detail": "원래는 멈추고 %s 뒤부터 %s마다 1단씩 내려간다. 이제 서서 싸워도 그대로다. 기어 1단의 피해도 +%s에서 +%s로 올라, %s단이면 모든 피해 +%s다." % [sec(GEAR_HOLD), sec(GEAR_DOWN), pct(GEAR_DMG), pct(TR_KEEP), str(GEAR_TOP), pct(TR_KEEP * GEAR_TOP)],
 		},
 		{
 			"id": &"firm", "name": "맞아도 달리기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
