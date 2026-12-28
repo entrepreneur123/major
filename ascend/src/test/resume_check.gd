@@ -84,7 +84,7 @@ const ALLOW: Array[Array] = [
 	["(hero|keep)\\.(vars\\.)?(growth\\.swings|swing_id|batter\\w+\\._back_until#?|perk_after\\..*|fisher_leg_fish\\._leg_fish_n)|round\\._round_combo", "a swing was just beginning, a skill is over with the leave", "1"],
 	["foe#\\.(posted|_leash_t0|arrival|targetable)", "it was just leaving its post", "12"],
 	["keep\\.(driver_roll\\.\\w+|runup\\.px|flash\\.px|driver_gear|archer\\._stand_t)|(mod\\.buff|chip)\\.driver_gear\\..*|chip\\.prism_runup\\.stacks", "how long and how far he has been running, how long he has stood: he stands", "12"],
-	["keep\\.slip_out##", "(바나나 껍질) it is dropped where he is, and he stands", "1"],
+	["keep\\.slip_out##", "(바나나 껍질) one that was still in the air comes straight down there, up to 26 px short of where it was thrown", "1"],
 	["keep\\.coins(_out(#+)?(\\.#)?)?", "a coin that rolls to him is there a step sooner or later", "12"],
 	["keep\\.tamer_\\w*dogs?#+", "a dog that was running sets out anew", "12"],
 	["keep\\.magic_trick", "his trick is drawn when it is shown: the cast that begins anew shows it later", "1"],
