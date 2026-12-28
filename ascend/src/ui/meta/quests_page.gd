@@ -22,6 +22,7 @@ const FLY := 0.42                  # s a coin is under way ...
 const EACH := 0.045                # ... and so much later the next one leaves
 const FLOCK := 5
 const COUNT := 0.5
+const SHIRT := 34.0                # the little shirt before the name of a skin
 const LEAN := {&"fisher": -20.0, &"medic": -14.0, &"cook": -6.0, &"axe": 10.0}       # what he holds out needs room in his corner
 
 enum { TODAY, WEEK, JOBS, FEATS }
@@ -143,13 +144,13 @@ func _read() -> void:
 func _say_left() -> void:
 	match _tab:
 		TODAY:
-			_left = "%s · 받지 않은 보상은 사라진다" % Cal.left_word(Cal.left_day(_day))
+			_left = "%s · 받지 않은 보상은 사라집니다" % Cal.left_word(Cal.left_day(_day))
 		WEEK:
-			_left = "%s · 받지 않은 보상은 사라진다" % Cal.left_word(Cal.left_week(_day))
+			_left = "%s · 받지 않은 보상은 사라집니다" % Cal.left_word(Cal.left_week(_day))
 		JOBS:
-			_left = "끝내면 그 직업이 내 것이 된다"
+			_left = "끝내면 그 직업을 받습니다"
 		_:
-			_left = "한 단계씩, 한 번만 받는다"
+			_left = "단계마다 한 번씩 받습니다"
 
 
 ## The room a row's text has: what it pays stands beside it.
@@ -166,6 +167,8 @@ static func _pay_w(pay: Dictionary) -> float:
 	for cur: StringName in [Acct.COIN, Acct.GEM]:
 		if pay.has(String(cur)):
 			w += MetaArt.price_w(int(pay[String(cur)]), UiKit.T_BODY) + 16.0
+	if pay.has("skin"):
+		w += SHIRT + UiKit.tw(Skins.name_of(pay.skin), UiKit.T_CAP, false) + 16.0
 	return w
 
 
@@ -364,7 +367,7 @@ func _draw_row(ci: CanvasItem, r: Rect2, q: Dictionary) -> void:
 		return
 	if got:
 		UiKit.check(ci, Vector2(right - 16.0, r.get_center().y), 15.0, UiKit.DONE)
-		UiKit.text(ci, x, by - 6.0, "%s · 내 직업" % JobDB.name_of(q.id) if _tab == JOBS else "모두 이루었다" if _tab == FEATS else "받았다", UiKit.T_CAP, UiKit.GREY, false)
+		UiKit.text(ci, x, by - 6.0, "%s · 내 직업" % JobDB.name_of(q.id) if _tab == JOBS else "모두 달성" if _tab == FEATS else "받음", UiKit.T_CAP, UiKit.GREY, false)
 		return
 	_draw_pay(ci, right, y, q.pay, UiKit.R)
 	if _tab == JOBS:
@@ -382,3 +385,6 @@ func _draw_pay(ci: CanvasItem, x: float, y: float, pay: Dictionary, align: int) 
 			var n := int(pay[String(cur)])
 			MetaArt.price(ci, x, y, cur, n, UiKit.T_BODY)
 			x += MetaArt.price_w(n, UiKit.T_BODY) + 16.0
+	if pay.has("skin"):
+		MetaArt.shirt(ci, Vector2(x + 14.0, y + float(UiKit.T_BODY) * 0.5), 30.0)
+		UiKit.text(ci, x + SHIRT, y + float(UiKit.T_BODY - UiKit.T_CAP) * 0.5, Skins.name_of(pay.skin), UiKit.T_CAP, Rarity.ink(Skins.grade_of(pay.skin)), false)

@@ -55,14 +55,15 @@ const DAILY_PAY := {"coin": 150, "gem": 5, "xp": 40}
 const WEEKLY_PAY := {"coin": 600, "gem": 20, "xp": 150}
 const STAGE_XP := 3                   # what a won stage is worth to the season
 
+## "skin": [a step, the skin it gives besides its gems]. These six are to be had nowhere else (Skins: from &"quest").
 const FEATS: Array[Dictionary] = [
-	{"id": "reach1", "ev": "reach1", "best": true, "steps": [10, 20, 30, 40, 50], "gem": [20, 30, 50, 80, 150], "text": "랜드 1 스테이지 %s까지 가기"},
+	{"id": "reach1", "ev": "reach1", "best": true, "steps": [10, 20, 30, 40, 50], "gem": [20, 30, 50, 80, 150], "skin": [4, &"trail_cash"], "text": "랜드 1 스테이지 %s까지 가기"},
 	{"id": "reach2", "ev": "reach2", "best": true, "steps": [10, 20, 30, 40, 50], "gem": [30, 40, 60, 100, 200], "text": "랜드 2 스테이지 %s까지 가기"},
-	{"id": "stage", "ev": "stage", "steps": [50, 200, 600, 1500, 4000], "gem": [20, 30, 50, 80, 150], "text": "스테이지 %s번 깨기"},
-	{"id": "kill", "ev": "kill", "steps": [1000, 5000, 20000, 60000, 150000], "gem": [20, 30, 50, 80, 150], "text": "적 %s마리 잡기"},
-	{"id": "boss", "ev": "boss", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "text": "보스 스테이지 %s번 깨기"},
-	{"id": "clean", "ev": "clean", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "text": "한 대도 맞지 않고 스테이지 %s번 깨기"},
-	{"id": "prism", "ev": "prism", "steps": [5, 20, 60, 150, 400], "gem": [20, 30, 50, 80, 150], "text": "프리즘 증강 %s장 고르기"},
+	{"id": "stage", "ev": "stage", "steps": [50, 200, 600, 1500, 4000], "gem": [20, 30, 50, 80, 150], "skin": [2, &"trail_heart"], "text": "스테이지 %s번 깨기"},
+	{"id": "kill", "ev": "kill", "steps": [1000, 5000, 20000, 60000, 150000], "gem": [20, 30, 50, 80, 150], "skin": [2, &"shoes_cleats"], "text": "적 %s마리 잡기"},
+	{"id": "boss", "ev": "boss", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "skin": [2, &"body_zebra"], "text": "보스 스테이지 %s번 깨기"},
+	{"id": "clean", "ev": "clean", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "skin": [2, &"face_patch"], "text": "한 대도 맞지 않고 스테이지 %s번 깨기"},
+	{"id": "prism", "ev": "prism", "steps": [5, 20, 60, 150, 400], "gem": [20, 30, 50, 80, 150], "skin": [3, &"shoes_shark"], "text": "프리즘 증강 %s장 고르기"},
 	{"id": "chars", "ev": "", "steps": [6, 9, 12, 15, 18], "gem": [20, 40, 60, 100, 200], "text": "직업 %s개 모으기"},
 ]
 
@@ -224,6 +225,8 @@ static func _pay(pay: Dictionary) -> void:
 	Acct.give(Acct.COIN, int(pay.get("coin", 0)))
 	Acct.give(Acct.GEM, int(pay.get("gem", 0)))
 	Season.gain(int(pay.get("xp", 0)))
+	if pay.has("skin"):
+		Skins.take(StringName(pay.skin), false)
 	Save.write()
 
 
@@ -241,9 +244,20 @@ static func feats() -> Array[Dictionary]:
 		s = mini(s, steps.size() - 1)
 		var have := Chars.owned() if f.id == "chars" else (Acct.best(f.ev) if f.get("best", false) else Acct.stat(f.ev))
 		var of := int(steps[s])
+		var pay := {"gem": int(f.gem[s])}
+		if f.has("skin") and int(f.skin[0]) == s:
+			pay["skin"] = f.skin[1]
 		out.append({"id": f.id, "text": String(f.text) % TallyRows.num(of), "at": mini(have, of), "of": of, "done": have >= of and not over, "over": over,
-			"pay": {"gem": int(f.gem[s])}, "step": s, "steps": steps.size()})
+			"pay": pay, "step": s, "steps": steps.size()})
 	return out
+
+
+## What gives the skin `id`, in words ("" = no feat does).
+static func skin_feat(id: StringName) -> String:
+	for f in FEATS:
+		if f.has("skin") and f.skin[1] == id:
+			return String(f.text) % TallyRows.num(int(f.steps[int(f.skin[0])]))
+	return ""
 
 
 static func claim_feat(id: String) -> Dictionary:

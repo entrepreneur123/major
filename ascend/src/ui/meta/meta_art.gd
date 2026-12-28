@@ -19,6 +19,7 @@ const LARGE := 84.0                  # ... and from here the one with everything
 const PIC := 1.3                     # a price's picture takes this much of its line, a gap with it
 
 static var _arts: Dictionary = {}
+static var _shirt: Brush.Art = null
 
 
 static func art(name: StringName) -> Brush.Art:
@@ -45,6 +46,13 @@ static func icon(ci: CanvasItem, name: StringName, c: Vector2, s: float, col: Co
 	if name == &"ad" and s <= SMALL + 12.0:
 		name = &"ad_s"
 	_put(ci, name, c, s, col if col.a > 0.0 else (GEM_COL if name == &"moon" else COIN_COL), alpha)
+
+
+## The shirt on its hanger that stands for a skin (the home page's picture of the wardrobe).
+static func shirt(ci: CanvasItem, c: Vector2, s: float) -> void:
+	if _shirt == null:
+		_shirt = Brush.art(&"home", &"skins")
+	Brush.stamp(ci, _shirt, 0, 0, c, Vector2(s * 0.5, 0.0), Vector2(0.0, s * 0.5), Color("3ca0eb"))
 
 
 ## The gem packs of the shop, `i` = 0 (one stone) .. 4 (a chest).

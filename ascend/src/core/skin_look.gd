@@ -36,35 +36,19 @@ class Dress extends Rig.Dress:
 		trail = worn[Skins.TRAIL]
 		plain = face == &"" and shoes == &"" and body == &""
 		shod = shoes != &""
-		lift = 9.0 if shoes == &"shoes_roller" else 0.0
-		SkinLook._colour(self)
+		lift = SkinShoes.LIFT.get(shoes, 0.0)
+		SkinBody.dress(self)
 
 	func shoe(ci: CanvasItem, o: Vector2, fw: Vector2, up: Vector2, front: bool) -> void:
 		SkinShoes.draw(ci, shoes, o, fw, up, front, t, run, mono)
+
+	func mark(ci: CanvasItem, part: int, j: Rig.Joints) -> void:
+		SkinBody.mark(ci, self, part, j)
 
 
 ## The dress he is being drawn in right now. Whoever draws a hero sets it before the job's draw_back (Player._draw,
 ## UiKit.figure): draw_back and draw_front both read it.
 static var now: Dress = null
-
-
-static func _colour(d: Dress) -> void:
-	var c := Pal.DARK
-	match d.body:
-		&"body_navy": c = Pal.BODY_NAVY
-		&"body_green": c = Pal.BODY_GREEN
-		&"body_sky": c = Pal.BODY_SKY
-		&"body_violet": c = Pal.BODY_VIOLET
-		&"body_white":
-			# the other way round: a white man in an ink outline
-			c = Pal.LIGHT
-			d.line = Pal.DARK
-			d.ow = 2.7
-			d.pen = Rig.LW * 1.12
-			d.smear = Pal.DARK
-		&"body_rainbow":
-			d.shift = true
-	d.cols.fill(c)
 
 
 static func _tone(d: Dress, flash: Color) -> void:
@@ -84,7 +68,7 @@ static func _tone(d: Dress, flash: Color) -> void:
 			# (round the colour circle, by way of the blues: mixed as red, green and blue the magenta and the green meet in a grey)
 			d.cols[q] = a if k <= 0.0 else Color.from_hsv(lerpf(a.h, b.h, k), lerpf(a.s, b.s, k), lerpf(a.v, b.v, k))
 	elif d.dirty:
-		_colour(d)
+		SkinBody.dress(d)
 		d.dirty = false
 
 
@@ -98,6 +82,7 @@ static func hero(ci: CanvasItem, job: Job, j: Rig.Joints, d: Dress, flash: Color
 		Rig.draw(ci, j, flash if flash.a > 0.0 else Pal.DARK, Pal.LIGHT, 2.0, Pal.LIGHT, -1.0, Rig.HEAD_RING)
 		return
 	_tone(d, flash)
+	SkinBody.back(ci, d, j)
 	Rig.draw(ci, j, Pal.DARK, d.line, d.ow, Pal.LIGHT, d.pen, Rig.HEAD_RING, d)
 	if d.face != &"" and (job == null or not job.own_face):
 		face(ci, j)

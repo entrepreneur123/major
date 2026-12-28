@@ -109,7 +109,20 @@ const BODY_NAVY := Color("2742a6")
 const BODY_GREEN := Color("0b8a45")
 const BODY_SKY := Color("0f8fd4")
 const BODY_VIOLET := Color("8a35e0")
-const BODY_RAINBOW: Array[Color] = [Color("00a3d4"), Color("2b6cf0"), Color("8a3df0"), Color("c42bd0"), Color("0f9d6e")]
+const BODY_RAINBOW: Array[Color] = [Color("009fcf"), Color("2b6cf0"), Color("8a3df0"), Color("c42bd0"), Color("0f9d6e")]
+# Patterns on him (SkinBody). The dark ones stand on white by themselves; the others are fills inside a heavy ink outline.
+const BODY_JEANS := Color("2f6fd6")
+const BODY_JEANS_B := Color("a9ccf7")   # the turn-up at the ankle
+const BODY_MELON := Color("35b957")
+const BODY_MELON_B := Color("0b5b2c")   # the dark flashes of its rind
+const BODY_BAMBOO := Color("5fbf4a")
+const BODY_BAMBOO_B := Color("d3f0b4")
+const BODY_GOLD := Color("f2b61c")      # (metal between two ink lines; the reward's gold is never a line of the hero's)
+const BODY_GOLD_B := Color("fff0a8")
+const BODY_VOLT := Color("25e4ff")      # the light that runs through a black body
+const BODY_NIGHT := Color("20185c")     # the night sky, and his chest one shade nearer to morning
+const BODY_NIGHT_B := Color("3a1d86")
+const BODY_FLAME := Color("22b4ff")     # blue fire: an ink body burns in it
 # His shoes (SkinShoes): flat fills inside an ink contour, so they may be lighter than 3 : 1. Same hue rule.
 const SHOE_BLUE := Color("2563eb")      # the sneaker's flash
 const SHOE_RUBBER := Color("0fa08c")    # the rain boot, and its turned-down rim
@@ -117,14 +130,40 @@ const SHOE_RUBBER_B := Color("8fe3d3")
 const SHOE_LILAC := Color("bfaaf5")     # inside a rabbit's ear; the bathroom slipper
 const SHOE_SKATE := Color("7b4be0")     # the roller skate's boot
 const SHOE_CYAN := Color("22bfe6")      # its wheels; the winged shoe and the roots of its feathers
+const SHOE_SOCK := Color("d9e2ec")      # an old white sock, and its stripes
+const SHOE_JADE := Color("a9e5cf")      # a rubber shoe the colour of jade
+const SHOE_HEEL := Color("b43ce0")
+const SHOE_FIN := Color("b6e04a")       # the diver's fins, and their ribs
+const SHOE_FIN_B := Color("6f9c12")
+const SHOE_CLEAT := Color("3bd46a")
+const SHOE_STEEL := Color("c3cbd8")     # a blade, a spring, a rocket's nozzle
+const SHOE_SHARK := Color("7f9dbd")
+const SHOE_FUR := Color("6a4fd8")       # the monster's feet
+const SHOE_FUR_B := Color("9d8bf0")
+const SHOE_CLOUD := Color("bfe0ff")     # the shaded side of a cloud
 # The marks on his face that are not ink (SkinFaces): the light on a pair of glasses, the eyes that burn on a dark head.
 const FACE_GLINT := Color("9ed2ff")
 const FACE_GLOW := Color("25e4ff")
+const FACE_TONGUE := Color("9a6cf5")    # (a red one would be the enemy's)
+const FACE_PLASTER := Color("ffe08a")
+const FACE_CAT := Color("8fd93b")
+const FACE_LOLLY := Color("12b5c9")
+const FACE_LED := Color("8dff5a")       # the lamps of a face that is a screen
 # What he leaves behind as he walks (WalkTrail): small drawings that lie on the bare floor for a moment. Same hue rule.
 const TRAIL_PAW := Color("3b3d45")      # a cat's print: ink that has dried
 const TRAIL_LEAF := Color("189646")
 const TRAIL_WATER := Color("2f96f0")
 const TRAIL_BOLT := Color("4a32f0")     # MAGE_BOLT's blue, brighter: it stands on white without an ink contour
+const TRAIL_DUST := Color("b8b09e")     # (from here on: fills inside an ink contour, so they may be light)
+const TRAIL_SOAP := Color("78cdff")
+const TRAIL_HEART := Color("d63ce8")
+const TRAIL_PETAL := Color("cea0ff")
+const TRAIL_SNOW := Color("96dcff")
+const TRAIL_BRUSH := Color("4656c8")    # one wide pull of blue ink, no contour
+const TRAIL_PAPER := Color("96b0d6")    # the shaded side of a paper plane
+const TRAIL_CASH := Color("46b460")
+const TRAIL_WISP := Color("22a0ff")
+const TRAIL_DUCK := Color("ffd428")
 
 const PRISM: Array[Color] = [Color("00b8e6"), Color("f02bd0"), Color("ffc400")]
 

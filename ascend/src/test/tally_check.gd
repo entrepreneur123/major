@@ -86,7 +86,6 @@ func _names() -> void:
 		keys.append("prism:%s" % d.id)
 	for c: Dictionary in Deck.cards():
 		keys.append("stat:%s" % c.id)
-	keys.append("account")
 	keys.append("bomber")
 	keys.append("awaken")
 	var n := {}
@@ -101,7 +100,7 @@ func _names() -> void:
 	for d: Dictionary in [Tally.TAGS, Tally.MODS]:
 		for t: StringName in d:
 			var k := String(d[t])
-			_yes("names", "%s -> %s" % [t, k], k in keys or k in ["basic", "skill", "own", "awaken", "account"])
+			_yes("names", "%s -> %s" % [t, k], k in keys or k in ["basic", "skill", "own", "awaken"])
 	var was := _p.job
 	for j: StringName in JobDB.PLAYABLE:
 		_p.job = JobDB.create(j)
@@ -150,7 +149,6 @@ func _quiet_start(job: StringName, grant: String) -> void:
 	_start(job, grant, "", 2)             # (round 2: nothing is his but the job and what is granted)
 	await _fight()
 	_w.paused = true                      # nothing moves: only the blows of the check land
-	_p.stats.remove(Skins.MOD)
 
 
 func _hand() -> void:

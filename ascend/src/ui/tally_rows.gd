@@ -121,8 +121,6 @@ static func item(key: StringName) -> StatSheet.Item:
 		"bomber":
 			it.name = "%s 폭발" % String(EnemyDB.DATA[&"bomber"].name)
 			it.accent = Pal.DANGER
-		"account":
-			it.name = "내 스펙"
 		"prism":
 			for d: Dictionary in Prisms.LIST:
 				if StringName(String(d.id)) == id:
@@ -169,7 +167,7 @@ static func own_art(job: Job) -> StringName:
 
 ## Can it be drawn (the tests)?
 static func has_pic(it: StatSheet.Item) -> bool:
-	if it.kind == "basic" or it.kind == "bomber" or it.kind == "account":
+	if it.kind == "basic" or it.kind == "bomber":
 		return true
 	return CardArt.has(it.art) if it.art != &"" else it.icon != &"" and SkillIcons.has(it.icon)
 

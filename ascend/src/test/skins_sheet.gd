@@ -2,14 +2,18 @@ extends Node
 ## Dev tool: the hero's skins on paper, drawn by the game's own calls.
 ##   --sk=face | shoes | body    every skin of that place: large, and at the size of the fight; standing, running, hurt, fallen
 ##   --sk=heads                  every face: the head alone, large, in five moments; and on the figure in every body colour
+##   --sk=hats                   every face under eight jobs' hats
 ##   --sk=trailicon              the wardrobe's pictures of the trails (WalkTrail.icon)
 ##   --sk=trail                  every trail behind a hero who runs (large at the top, at the size of the fight below)
 ##   --sk=trailways              every trail at the size of the fight, behind one who goes up, down and across the court
 ##   --sk=jobs                   every job of the game in the skins of --skins=… (standing and running)
+##   --sk=page                   the wardrobe (without --noui; --sk-tab=0..3, --sk-pick=ID tries one on, --sk-mine = only what he owns)
 ##   --sk=shoebox                each pair alone: the wardrobe's drawing, five moments of a run, the silhouette of a hit
 ##   --sk=shoetime               prints what each pair costs to draw (microseconds a foot, and the bare figure)
 ##   --sk=one                    the worn skins of --skins=… very large (six moments of a run, and standing; --sk-job=ID, --sk-awake; --sk-flash = the hit one in the red of the hit)
 ##   RES=1080x1920 tools/run.sh 60 --gfx -- --noui --nosave --fixed --tool=skins_sheet --sk=face --shots=DIR --shot-at=1.0
+##   --sk-per=N --sk-page=K      only that page of the list, N skins to a page (from 0; there are about twenty to a place) ...
+##   --sk-only=a,b               ... or only these
 ## (`--shot-at` is the moment: blinks, flapping, a trail behind him. Give several: --shot-at=0.4,1.0,1.6)
 
 var _paint: Painter
@@ -33,6 +37,10 @@ class Painter extends Node2D:
 
 
 func _ready() -> void:
+	if String(G.args.get("sk", "")) == "page":
+		set_process(false)
+		_open_page.call_deferred()
+		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_what = String(G.args.get("sk", "face"))
 	var layer := CanvasLayer.new()
@@ -46,13 +54,38 @@ func _ready() -> void:
 	_paint.tool_node = self
 	_paint.material = Ink.mat()
 	layer.add_child(_paint)
-	for id in Skins.of(Skins.TRAIL):
-		if id != &"":
-			_trails.append(WalkTrail.new(id))
+	for id in _some(Skins.TRAIL):
+		_trails.append(WalkTrail.new(id))
 	if _what == "trailways":
 		for i in _trails.size() * WAYS.size():
 			_ways.append(WalkTrail.new(_trails[i % _trails.size()].id))
 	_stop_game.call_deferred()
+
+
+## The skins of a place this sheet shows (nothing on is not among them).
+func _some(slot: int) -> Array[StringName]:
+	var all := Skins.of(slot).slice(1)
+	var only := String(G.args.get("sk-only", ""))
+	if only != "":
+		return all.filter(func(id: StringName) -> bool: return String(id) in only.split(","))
+	var per := int(String(G.args.get("sk-per", "99")))
+	var from := per * int(String(G.args.get("sk-page", "0")))
+	return all.slice(from, from + per)
+
+
+## The wardrobe itself, with a tab open, a skin tried on, or only what is owned shown.
+func _open_page() -> void:
+	for i in 3:
+		await get_tree().process_frame
+	G.ui.open_skins()
+	var page: Node = G.ui.screen
+	page._mine = G.args.has("sk-mine")
+	page._b_mine.set_toggle(page._mine)
+	page._open_tab(int(String(G.args.get("sk-tab", "0"))))
+	page.layout()
+	if G.args.has("sk-pick"):
+		page._choose(StringName(String(G.args["sk-pick"])))
+	page._seek()
 
 
 func _stop_game() -> void:
@@ -133,11 +166,11 @@ func _paint_sheet(ci: CanvasItem) -> void:
 				UiKit.text(ci, c.x, c.y + 6.0, String(ids[i]), 16, Pal.DARK, false, UiKit.C)
 		"heads":
 			# every face: large in five moments (calm, a blink, a nod, hit, down), under it the fight's size in every body colour
-			var faces := Skins.of(Skins.FACE)
-			var bodies := Skins.of(Skins.BODY)
+			var faces := _some(Skins.FACE)
+			var bodies: Array[StringName] = [&"", &"body_violet", &"body_white", &"body_dots", &"body_gold", &"body_flame"]
 			var at_t: Array[float] = [_t, 2.45, 3.7, -1.0, -1.0]
-			for i in range(1, faces.size()):
-				var y := sz.y * float(i - 1) / float(faces.size() - 1)
+			for i in faces.size():
+				var y := sz.y * float(i) / float(faces.size())
 				for q in 5:
 					var mood := SkinLook.CALM if q < 3 else (SkinLook.HURT if q == 3 else SkinLook.FALLEN)
 					var at := Vector2(sz.x * (float(q) + 0.5) / 5.0, y + 52.0)
@@ -149,6 +182,15 @@ func _paint_sheet(ci: CanvasItem) -> void:
 					var w: Array[StringName] = [faces[i], &"", bodies[q], &""]
 					var d := SkinLook.Dress.new(w)
 					_man(ci, d, &"novice", Vector2(sz.x * (float(q) + 0.5) / float(bodies.size()), y + 210.0), 1.0, "run" if q % 2 == 1 else "idle")
+		"hats":
+			# every face under the hats that sit lowest, at the fight's size and half as large again
+			var faces := _some(Skins.FACE)
+			var jobs: Array[StringName] = [&"chain", &"mage", &"archer", &"cook", &"boxer", &"fisher", &"axe", &"medic"]
+			for i in faces.size():
+				for q in jobs.size():
+					var w: Array[StringName] = [faces[i], &"", &"", &""]
+					var c := Vector2(sz.x * (float(q) + 0.5) / float(jobs.size()), sz.y * (float(i) + 0.94) / float(faces.size()))
+					_man(ci, SkinLook.Dress.new(w), jobs[q], c + Vector2(-20.0, 0.0), 1.5 if q % 2 == 0 else 1.0, "idle")
 		"one":
 			var who := StringName(String(G.args.get("sk-job", "novice")))
 			if G.args.has("sk-awake") and not _jobs.has(who):
@@ -180,9 +222,9 @@ func _paint_sheet(ci: CanvasItem) -> void:
 			print("shoetime figure ", least)
 		"shoebox":
 			# the shoes alone: the wardrobe's drawing, then five moments of a run, then the silhouette of a hit
-			var ids := Skins.of(Skins.SHOES)
-			for i in range(1, ids.size()):
-				var y := sz.y * (float(i) - 0.5) / float(ids.size() - 1)
+			var ids := _some(Skins.SHOES)
+			for i in ids.size():
+				var y := sz.y * (float(i) + 0.5) / float(ids.size())
 				SkinShoes.icon(ci, ids[i], Rect2(6.0, y - 96.0, 250.0, 192.0), _t)
 				SkinShoes._fine = 1
 				SkinShoes._tile = false
@@ -195,9 +237,9 @@ func _paint_sheet(ci: CanvasItem) -> void:
 						Pal.SHIELD if k == 5 else SkinLook.NONE)
 		"trailicon":
 			# the wardrobe's pictures of the trails, large and as small as a tile gets
-			var ids := Skins.of(Skins.TRAIL)
-			for i in range(1, ids.size()):
-				var y := sz.y * float(i - 1) / float(ids.size() - 1) + 6.0
+			var ids := _some(Skins.TRAIL)
+			for i in ids.size():
+				var y := sz.y * float(i) / float(ids.size()) + 6.0
 				for k in 4:
 					var u: float = [196.0, 196.0, 120.0, 84.0][k]
 					var r := Rect2(Vector2([8.0, 214.0, 430.0, 580.0][k], y), Vector2(u, u))
@@ -223,7 +265,7 @@ func _paint_sheet(ci: CanvasItem) -> void:
 				UiKit.text(ci, 12.0, y - 24.0, Skins.name_of(_trails[i].id), 20, Pal.DARK, false)
 		_:
 			var slot := Skins.SLOT_ID.find(_what)
-			var list := Skins.of(slot)
+			var list := _some(slot)
 			for i in list.size():
 				var d := _dress(slot, list[i])
 				var y := sz.y * (float(i) + 0.88) / float(list.size())
