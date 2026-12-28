@@ -31,6 +31,8 @@ var dir: Vector2 = Vector2.RIGHT # the way it walks (unit)
 var air := PackedFloat32Array()  # per foot: how high it is just now, 0 on the floor … 1 in the middle of its step
 var vel: Vector2 = Vector2.ZERO  # ... and how fast, as seen
 
+var slow: float = 1.0            # x TURN_T: a kind that is long (somebody with a cart) takes more time to turn round
+
 var _side: int = 0
 var _turn: float = 9.0
 var _turn_t: float = TURN_T
@@ -92,7 +94,7 @@ func tick(step: Vector2, facing: int, on_ground: bool, scale: float, dt: float) 
 	# the turn
 	if facing != _side:
 		_side = facing
-		_turn_t = TURN_T * clampf(scale, 1.0, 1.6)
+		_turn_t = TURN_T * clampf(scale, 1.0, 1.6) * slow
 		# (turned back half way: it goes on from the width it has)
 		_turn = _turn_t * (1.0 - clampf(_turn / _turn_t, 0.0, 1.0)) if _turn < _turn_t else 0.0
 	if _turn < _turn_t:

@@ -45,6 +45,11 @@ func thorny() -> bool:
 
 func tick(dt: float) -> void:
 	super.tick(dt)
+	_heat()
+
+
+## The quills are up as long as it aims and runs.
+func _heat() -> void:
 	thorn_v = Vector2.ZERO
 	if not dead and (state == &"aim" or state == &"back"):
 		thorn_r = QUILL_R * draw_scale
@@ -53,6 +58,7 @@ func tick(dt: float) -> void:
 			thorn_v = _dir * _pace()
 	else:
 		thorn_r = 0.0
+		thorn_at = Vector2.ZERO
 
 
 func think(dt: float) -> void:
@@ -243,3 +249,4 @@ func take_back(d: Dictionary) -> void:
 	back_after(d)
 	if state == &"aim" or state == &"back":
 		armor_until = maxf(armor_until, G.t + (AIM + BACK) * float(BURSTS - _n) + WAIT_MAX)
+	_heat()

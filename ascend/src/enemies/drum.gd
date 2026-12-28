@@ -42,6 +42,7 @@ var _halt_until: float = -9.0
 func setup() -> void:
 	radius = 26.0
 	body_h = 90.0
+	mo.slow = 1.6
 	poise = true
 	_cd_until = G.t + spawn_delay + SPAWN_TIME + 0.5 + float(seed_id % 9) * 0.15
 
@@ -52,6 +53,11 @@ func thorny() -> bool:
 
 func tick(dt: float) -> void:
 	super.tick(dt)
+	_heat()
+
+
+## What burns now.
+func _heat() -> void:
 	if state == &"hot" and not dead:
 		thorn_r = DRUM_R * draw_scale
 	else:
@@ -186,6 +192,8 @@ static var L_TOSS: PackedFloat32Array = Rig.pose({
 var _m := Man.new(0.9, 1.0, 15.0, 36.0, 9.0)
 var _flap := Man.Lag.new(3.4, 0.2)
 var _tip := Man.Lag.new(4.6, 0.22)
+var _l_back := Man.Lag.new(3.4, 0.7)
+var _hold: float = 1.0           # how firmly he has the handle
 
 
 func draw_body() -> void:
@@ -228,12 +236,16 @@ func draw_body() -> void:
 			Rig.copy(w, L_PUSH)
 			w[Rig.TORSO] += 5.0 * absf(m.sw)
 	w[Rig.HEAD] += 3.0 * sin(m.now * 2.1 + Kit.phase)
+	back = _l_back.to(back, m.dt)
+	if Kit.mo != null:                   # (he stands far behind: when it turns he goes round his cart, he is not on its other side at once)
+		var wide := absf(Kit.mo.face)
+		back *= clampf((wide - Gait.TURN_THIN) / (1.0 - Gait.TURN_THIN), 0.0, 1.0) / wide
 	w[Rig.ROOT_X] = -back / m.size
 	m.foot_f = Vector2(-back, 0.0)
 	m.foot_b = m.foot_f
 	m.suffer(self)
 	m.jolt(self)
-	m.close(hip, 3.5, 0.12)
+	m.close(hip, 3.5, 0.12, 0.4)      # (how he leans is in the poses: he has a cart before him)
 	# the cart: it hops over the stones of the alley, and nods when it is stopped
 	var run := 0.0 if Kit.mo == null else Kit.mo.gait
 	var px := 0.0 if Kit.mo == null else Kit.mo.px
@@ -241,9 +253,11 @@ func draw_body() -> void:
 	var tip := _tip.to((0.045 if act == &"hot" else 0.0) + 0.05 * sin(px * 0.075) * run, m.dt)
 	var shake := Vector2(sin(m.now * 74.0) * 1.3 * smoothstep(0.6, 1.0, heat) * (1.0 if act == &"stoke" else 0.35), -hop)
 	var grip := shake + GRIP.rotated(tip)
-	if hold:
-		m.reach(true, grip)
-		m.reach(false, grip + Vector2(4.0, 1.0))
+	_hold = 1.0 if preview else move_toward(_hold, 1.0 if hold else 0.0, m.dt / 0.18)
+	if _hold > 0.0:                      # (the hands go to the handle and leave it, they are not suddenly there)
+		var k := smoothstep(0.0, 1.0, _hold)
+		m.reach(true, (m.j.p[Rig.J_HA_F] as Vector2).lerp(grip, k))
+		m.reach(false, (m.j.p[Rig.J_HA_B] as Vector2).lerp(grip + Vector2(4.0, 1.0), k))
 	m.draw(self)
 	m.head(self, A_HEAD, 1 if act == &"stoke" else 0)
 	Kit.eyes_on(self, 5.4, 1.4, 8.4, 3.6, Kit.Eye.BALL, Kit.OUCH if act == &"cool" and hold == false else Kit.AUTO)
@@ -293,3 +307,4 @@ func take_back(d: Dictionary) -> void:
 	back_after(d)
 	if state == &"hot":
 		armor_until = maxf(armor_until, G.t + HOT - st)
+		_heat()

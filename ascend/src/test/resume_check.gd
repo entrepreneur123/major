@@ -53,6 +53,8 @@ const ALLOW: Array[Array] = [
 	["foe#\\.(far_t|refused|_no_t)", "a step more or less out of its reach; it asks again as soon as the world has eased in", "12"],
 	["foe#\\.long_wind", "the attack it belonged to is gone", "012"],
 	["foe#\\._arrived", "one that split off another never arrived: it stands there now as then", "012"],
+	["foe#\\.thorn_r", "what of its body burns is worked out with every step of it", "0"],
+	["foe#\\.thorn_(at|v)\\.(x|y)", "... and where to: it follows him", "012"],
 	# -- looks --
 	["foe#\\.(squash|_sq_vel|_sq_seen|draw_sq|draw_at|jitter|flash|_blink_t|_blink_b|_blink_frame|_reel|_reel_vel|hurt_dir|hurt_until|last_hit|_slide_frame|_slide|_moving|shake_kind|facing|_tone_on|_tone_key|_blink_on|_force_on|_solid_until|_kb_\\w+|_run_phase|_step_len|_ring_frame|_fx_ring_at|_fx_mark_at|_lj|_lstate|_lsince|_lrun_seen|_lmoved_at|_faced_at|_own_v|_own_n)([.].*)?",
 		"the look of a blow or a step", "012"],
@@ -163,6 +165,14 @@ const OWN: Dictionary = {
 	&"sumo": "_arm_f _arm_n _even _from _ft_n _near_t _next _nod _rock _slap_n _stride _to _tramp _was _whole",
 	&"thief": "_breath _brow _cap_h _cap_v _dir _due _flop_until _flown _from _got _hang _hang_v _hang_x _head _heel_a _heel_b _hit_seen _late_at _late_dt _look_at _next_at _pace _toe_a _toe_b _want",
 	&"train": "_hit_done _back _cap_t _down_i _fx_t _i _lat _late_at _line _look_t _old _run _spot _spot_from _way",
+	&"beaver": "_dam _drag _hx _hy _thrown",
+	&"copycat": "_at _cape _m _next _slip",
+	&"drum": "_flap _hold _l_back _m _tip",
+	&"fox": "_at _flap _sway",
+	&"mop": "_from _hand _len _wet",
+	&"porcupine": "_dir _wag",
+	&"spider": "_bite_at _bob _end _hat _spin_at _web",
+	&"tape": "_arm _belly _c _turn _wall",
 }
 
 const OVER := "(ready_at|until|_until|next|_block_at|sumo_free)$"

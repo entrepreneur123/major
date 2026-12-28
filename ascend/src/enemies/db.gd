@@ -67,7 +67,7 @@ const DATA := {
 	# --- they hurt by touch, shut the way, change the floor (the alley, then the animals) ---
 	&"drum": {"name": "앗뜨거", "hint": "빨갛게 달군 드럼통을 밀고 달려온다", "script": "res://src/enemies/drum.gd", "hp": 52.0, "dmg": 8.0, "speed": 95.0, "min_stage": 25, "weight": 1.2, "cap": 2, "role": &"front", "made": &"hard", "top": -396.0, "reach": 40.0},
 	&"mop": {"name": "미끄덩", "hint": "바닥을 물걸레로 적시고 밀대로 민다", "script": "res://src/enemies/mop.gd", "hp": 48.0, "dmg": 5.0, "speed": 105.0, "min_stage": 25, "weight": 1.2, "cap": 2, "role": &"front", "made": &"soft", "tall": 1.2},
-	&"copycat": {"name": "따라쟁이", "hint": "주인공이 걸은 길을 불꽃막대를 들고 따라 걷는다", "script": "res://src/enemies/copycat.gd", "hp": 30.0, "dmg": 6.0, "speed": 150.0, "min_stage": 26, "weight": 1.2, "cap": 2, "role": &"special", "made": &"rag"},
+	&"copycat": {"name": "쫄쫄이", "hint": "지나간 길을 불꽃막대를 들고 따라 걷는다", "script": "res://src/enemies/copycat.gd", "hp": 30.0, "dmg": 6.0, "speed": 150.0, "min_stage": 26, "weight": 1.2, "cap": 2, "role": &"special", "made": &"rag"},
 	&"tape": {"name": "출입금지", "hint": "주인공 둘레에 테이프를 쳐서 가둔다", "script": "res://src/enemies/tape.gd", "hp": 54.0, "dmg": 8.0, "speed": 105.0, "min_stage": 26, "weight": 1.0, "cap": 1, "role": &"special", "made": &"rag", "top": -392.0},
 	&"porcupine": {"name": "빠꾸도치", "hint": "가시를 세우고 엉덩이부터 달려든다", "script": "res://src/enemies/porcupine.gd", "hp": 46.0, "dmg": 8.0, "speed": 100.0, "min_stage": 25, "weight": 1.2, "cap": 2, "role": &"front", "made": &"soft"},
 	&"beaver": {"name": "뚝딱비버", "hint": "통나무를 던져 가는 길에 둑을 쌓는다", "script": "res://src/enemies/beaver.gd", "hp": 56.0, "dmg": 9.0, "speed": 90.0, "min_stage": 25, "weight": 1.0, "cap": 2, "role": &"special", "made": &"soft", "top": -400.0},
@@ -232,7 +232,7 @@ const HOW := {
 		"trait": "튕기고 나면 둘 다 1초쯤 주저앉는다. 하나가 쓰러지면 남은 하나는 고무줄에 얼굴을 맞고, 그 뒤로는 혼자 새총처럼 쏜다.",
 	},
 	&"drum": {
-		"attack": "부채질로 고구마 드럼통에 불을 지핀다. 빨간 원이 다 차면 통이 시뻘겋게 달아오르고, 그걸 밀며 3.4초 동안 주인공이 가려는 쪽으로 달린다. 통에 닿으면 데고, 닿아 있으면 0.7초마다 또 덴다.",
+		"attack": "부채질로 고구마 드럼통에 불을 지핀다. 빨간 원이 다 차면 시뻘건 통을 밀며 3.4초 동안 주인공이 가려는 쪽으로 달린다. 통에 닿으면 데고, 닿아 있으면 0.7초마다 또 덴다.",
 		"trait": "수레가 무거워 방향을 휙휙 못 바꾼다. 다 달리면 1.7초 동안 뜨거운 고구마를 이 손 저 손으로 옮긴다. 쓰러지면 그 자리에 숯불이 쏟아져 3초 동안 남는다.",
 	},
 	&"mop": {

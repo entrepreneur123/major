@@ -30,7 +30,6 @@ const COOLDOWN := 4.2            # x Tune.tempo
 var _cd_until: float = 0.0
 var _at: Vector2 = Vector2.ZERO      # where the parcel stands
 var _oops: bool = false
-var _puff_at: float = -9.0
 
 
 func setup() -> void:
@@ -98,7 +97,6 @@ func _swap() -> void:
 	p.teleport(_at)
 	p.pop_squash(0.8, 1.22)
 	mo.still(facing)
-	_puff_at = G.t
 	_cd_until = G.t + GLOAT + LEFT + tempo(COOLDOWN) * (0.7 if affix == &"swift" else 1.0)
 	set_state(&"gloat")
 	Sfx.play(&"blink", 0.8, 1.0)
@@ -120,7 +118,7 @@ func plan(c: Telegraph) -> bool:
 
 func warn_again() -> void:
 	var tele := warn_circle(_at, R, FUSE, dmg, {"heavy": true, "knock": 60.0, "then": _boom})
-	G.fx.custom(_parcel(tele, self), tele.dur)
+	G.fx.custom(_parcel(tele, get_instance_id()), tele.dur)
 
 
 func _boom(_landed: bool) -> void:
@@ -214,7 +212,7 @@ func draw_body() -> void:
 
 ## The parcel on the floor, and in the last moments before the trick a leaf on the hero's head. (Drawn by Fx, over everybody: he stands on
 ## it afterwards. Made in a static function: it lives as long as its warning does, not as long as the fox.)
-static func _parcel(tele: Telegraph, who: Enemy) -> Callable:
+static func _parcel(tele: Telegraph, fox_id: int) -> Callable:
 	return func(ci: CanvasItem, _u: float) -> void:
 		if tele.fired or tele.cancelled:
 			return
@@ -226,7 +224,8 @@ static func _parcel(tele: Telegraph, who: Enemy) -> Callable:
 		var tip := tele.pos + Vector2(9.0, -26.0 * beat)
 		Ink.disc(ci, tip, 4.0 + 2.0 * sin(tele.t * 40.0), Pal.DANGER)
 		var p := G.player
-		if p != null and not p.dead and is_instance_valid(who) and who.state == &"trick" and left < LEFT + LEAF:
+		var who := instance_from_id(fox_id) as Enemy if left < LEFT + LEAF else null
+		if who != null and who.state == &"trick" and p != null and not p.dead:
 			var k := clampf((LEFT + LEAF - left) / 0.25, 0.0, 1.0)
 			Brush.put(ci, A_LEAF, 0, 0, p.position + Vector2(0.0, -Rig.BODY_H - 26.0 * (1.0 - k) - p.z), Vector2.from_angle(0.5 * (1.0 - k) + 0.12 * sin(tele.t * 9.0)), Kit.PIC * 1.25, Kit.GREY_L, Brush.FOE)
 

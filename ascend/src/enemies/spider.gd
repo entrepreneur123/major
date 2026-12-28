@@ -76,10 +76,11 @@ func think(dt: float) -> void:
 		&"rush":
 			face_player()
 			var v := to_player()
-			if v.length() <= NEAR + 6.0 or st >= RUSH_MAX:
-				if v.length() > BITE_R or not _bite():
-					_bite_at = maxf(_bite_at, G.t + 0.5)
-					set_state(&"idle")
+			if (v.length() <= NEAR + 6.0 or st >= RUSH_MAX and v.length() <= BITE_R) and _bite():
+				return                                 # (it is not her turn yet: she stays at his heels and asks again)
+			if st >= RUSH_MAX:
+				_bite_at = maxf(_bite_at, G.t + 0.5)
+				set_state(&"idle")
 				return
 			position = Mx.clamp_to_rect(position.move_toward(world.player.position - v.normalized() * NEAR, RUSH * dt), Cfg.ARENA, Cfg.ARENA_PAD)
 		&"snap":

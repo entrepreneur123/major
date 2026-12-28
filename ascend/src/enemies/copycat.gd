@@ -1,5 +1,5 @@
 extends Enemy
-## 따라쟁이 (copycat) — a boy with a paper plate for a face. Whatever the hero does he does too, a little later, with a sparkler in his fist.
+## 쫄쫄이 (copycat) — a boy with a paper plate for a face. Whatever the hero does he does too, a little later, with a sparkler in his fist.
 ##
 ## Loop: stands about at some distance and faces the way the hero faces
 ##   LIGHT   0.6 s: he strikes the sparkler, a small circle round him fills; from then on its star burns whoever touches it,
@@ -55,11 +55,17 @@ func tick(dt: float) -> void:
 		_at = (_at + 1) % TRAIL
 		_trail[_at] = world.player.position
 	super.tick(dt)
+	_heat()
+
+
+## What of it burns now.
+func _heat() -> void:
 	if state == &"copy" and not dead:
 		thorn_r = STAR_R * draw_scale
 		thorn_at = Vector2(STAR_X, 0.0)
 	else:
 		thorn_r = 0.0
+		thorn_at = Vector2.ZERO
 		thorn_v = Vector2.ZERO
 
 
@@ -270,3 +276,4 @@ func take_back(d: Dictionary) -> void:
 			_trail[TRAIL - 1 - i] = Vector2(float(q[0]), Cfg.place_y(float(q[1])))
 	wind_back(d)
 	back_after(d)
+	_heat()

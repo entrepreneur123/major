@@ -2,7 +2,7 @@ class_name Snag
 extends Node2D
 ## WHAT AN ENEMY PUTS IN THE HERO'S WAY: something that stands or lies on the court for a while and hurts nobody by itself.
 ##   WALL  he cannot walk through it. He leans against it, and after `hold` seconds of pushing it falls over; a swing of his that reaches
-##         it is worth BLOW seconds of pushing. What carries him over the floor (a leap, a throw, a skill that moves him) carries him over it.
+##         it is worth BLOW seconds of pushing. Let alone for LET_GO seconds it straightens up again. What carries him over the floor (a leap, a throw, a skill that moves him) carries him over it.
 ##   WEB   it lets him in, but holds on to him: in it he walks at SLOW of his speed, and after `hold` seconds of walking it is torn.
 ##   WET   a slippery floor: his feet find only GRIP of the hold they have elsewhere, so he starts, turns and stops late (Player._tick_move).
 ## Its line is a straight piece a-b, or (r > 0) an arc round c from the angle a0 over `sweep` radians, `half` px thick to each side.
@@ -18,7 +18,8 @@ enum { WALL, WEB, WET }
 
 const BODY := 9.0                # his body against a wall: how far from its line's edge his feet stay
 const BLOW := 0.3                # a swing that reaches a wall is worth so many seconds of pushing
-const EASE := 0.6                # what he has pushed is forgotten this fast when he lets go (per second)
+const LET_GO := 0.9              # so long after his last push or swing it stays as it is ...
+const EASE := 1.2                # ... and then what he has pushed is forgotten this fast (per second)
 const SLOW := 0.42
 const CLING := 0.3               # ... and for so long after he is out of a web
 const WEB_COST := 0.35           # seconds a web costs a straight walk through it (for the law)
@@ -39,6 +40,7 @@ var hold: float = 0.7
 var from: float = 0.0
 var until: float = 0.0
 var leant: float = 0.0           # seconds of pushing (or of walking in it) so far
+var leant_at: float = -9.0       # when last
 var way: Vector2 = Vector2.ZERO  # which way it was pushed last: it falls that way
 var grow: float = 0.0            # the end of the arc that is still being laid: 1 the far one, -1 the one at a0, 0 it is finished
 var seed_id: int = 0
@@ -95,7 +97,7 @@ func tick(dt: float) -> void:
 	if G.t >= until:
 		go(Vector2.ZERO)
 		return
-	if leant > 0.0 and kind != WEB:
+	if leant > 0.0 and kind != WEB and G.t - leant_at > LET_GO:
 		leant = maxf(0.0, leant - EASE * dt)
 	if _shake > 0.0:
 		_shake -= dt
@@ -220,7 +222,8 @@ static func meet(p: Player, want: Vector2, dt: float) -> void:
 func lean_on(dir: Vector2, dt: float) -> void:
 	if dt <= 0.0:
 		return
-	leant += dt + (EASE * dt if kind != WEB else 0.0)
+	leant += dt
+	leant_at = G.t
 	way = dir.normalized()
 	_shake = 0.12
 	if leant < hold:
