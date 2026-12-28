@@ -1,124 +1,280 @@
 extends Node
-## Dev tool (--tool=cards_meter): what WOULD each rule card have been worth in this fight? The bot plays a
-## normal round; every damage / defence rule of Perks is asked about every hit, on the side, and its answer
-## is written down instead of applied (so one fight measures them all and no rule changes the fight).
-##   --headless -- --bot --nosave --fixed --fast=8 --stage=5 --stop-stage=5 --job=ninja --seed=3 --autopick=0.5
-##                 --tool=cards_meter --cm-out=/path/file.csv [--cm-tier=1]
-## The file (appended): one line per hit
-##   H,job,seed,stage,t,src,amount,dealt,echo,crit,big,standing,wounded,maxhp,cast,enemy,<rule>=<factor> ...
-##   U,job,seed,stage,t,amount,maxhp,shot,<rule>=<factor> ...    a hit the hero took
-##   K,job,seed,stage,t                                          a kill
-##   E,job,seed,stage,time,maxhp,taken,hits                      the round is over
-## "dealt" = amount without the part that went past zero health. Only rules that answered are listed.
+## Dev tool (--tool=cards_meter): WHAT IS EVERY CARD WORTH IN A REAL FIGHT? It deals one real round after another (the
+## stage's own formation, the bot as the player), each time to a hero who has what a run has by then and, on top, the
+## cards to be measured, and writes one line per card and round. Same seed = same hero, same formation, same dice.
+##   run.sh 3000 --headless -- --tool=cards_meter --play --nosave --bot --botui --fixed --fast=64 --stage=5 --job=chain
+##        --cm-list=/path/list.txt --cm-out=/path/out.csv
+## A line of the list:  <cards> <job> <stage> <seed>   e.g.  stat:near:1+stat:slow:1+prism:twin ninja 9 3
+##   `none` = without a card. Several cards are measured in ONE round: the damage of each is booked by itself (Tally), and
+##   so is what each takes off a blow. For what cannot be booked (speed, time won) the lists mix the cards at random, and
+##   tools/cards_audit.py, which writes the lists, runs them and makes the table, solves for each card's own part.
+##
+## A line of the output is key=value, comma separated. The card's own:
+##   mine = health the enemies lost booked under it (Tally)     on = his hits that it made harder     struck = its own hits
+##   saved = health it took off blows, in shares of his maximum     sat = blows it took something off     fired = prism_count
+## and of the whole round:
+##   with = everything that was measured in it     t = seconds the fight took     dead = 1: he fell or the time ran out
+##   dealt = health the enemies lost     basic skill own cards = ... under the basic attack, the skill, his trait and the rest
+##   lost = health blows took from him, shield included, in shares of his maximum      hits = blows that landed
+##   healed = health that came back (shares)     shield = what shields swallowed (shares)     asked = his hits
+##   casts = skills used     back = seconds of cooldown given back     wait = ... the casts cost
+##   foe = enemy-seconds on the field     held = ... of them stunned, staring or fooled     slow = ... slowed
+##   safe = seconds nothing could hurt him (the beat after a blow aside)     move = seconds he was running
 
-const HIT_RULES: Array[StringName] = [&"near", &"far", &"run", &"opener", &"bunch", &"last", &"windup", &"mark", &"rest", &"fifth", &"streak",
-	&"after", &"long", &"revenge", &"lone", &"ranged", &"wall", &"combo", &"follow", &"fresh", &"dodge", &"halt"]
-const HURT_RULES: Array[StringName] = [&"stand", &"shots", &"heavy", &"cover", &"hold", &"crowd", &"brace", &"rare"]
+const LIFE: Array[float] = [1.0, 0.75, 0.55]            # the health he comes in with, by seed (nobody is healed between rounds)
+const SKILL: Array[float] = [0.7, 0.35, 0.5]            # how good the player is, by seed
+const LOW := 0.22                                       # under this he is filled up to FILL: nobody dies in a measurement
+const FILL := 0.6
+## The prisms and plain cards a hero of the later stages already has.
+const HAS_PRISM: Array[StringName] = [&"twin", &"thunder", &"headstart", &"orbit", &"focus", &"bird", &"hammer", &"runup", &"rope"]
+const HAS_STAT: Array[StringName] = [&"atk", &"aspd", &"crit", &"skill", &"hp", &"proc", &"def", &"atk", &"wave", &"hunt"]
 
-var _pre: Dictionary = {}          # rule -> its pre_hit / pre_hurt closure
-var _said: PackedStringArray = PackedStringArray()
-var _said_hurt: PackedStringArray = PackedStringArray()
-var _wounded := false
+var _list: PackedStringArray
 var _out: FileAccess = null
-var _head := ""
-var _taken := 0.0
-var _hits := 0
+var _w: World
+var _p: Player
+var _d: Director
+var _on := false
+var _line := PackedStringArray()
+var _cards := PackedStringArray()       # what is measured in this round
+var _s := {}
+var _hp := 0.0
+var _sh := 0.0
+var _done := 0
+var _next := false
+
+
+class Tick extends Node2D:
+	var dead: bool = false
+	var host: Node
+
+	func tick(dt: float) -> void:
+		host.call(&"step", dt)
+
+
+## Counts what a cooldown is given back.
+class Spy extends Cooldown:
+	var back := 0.0
+	var spent := 0.0
+
+	func start(seconds: float, floor_sec: float = 0.0) -> void:
+		spent += seconds
+		super.start(seconds, floor_sec)
+
+	func refund(seconds: float) -> void:
+		var was := maxf(ready_at, G.t)
+		super.refund(seconds)
+		back += maxf(0.0, was - maxf(ready_at, G.t))
 
 
 func _ready() -> void:
-	await get_tree().process_frame
-	var p: Player = G.world.player
-	var tier := clampi(int(G.args.get("cm-tier", "1")), 0, 2)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = 100
+	var f := FileAccess.open(String(G.args.get("cm-list", "")), FileAccess.READ)
+	if f == null:
+		push_error("cards_meter: no list")
+		get_tree().quit(1)
+		return
+	_list = f.get_as_text().split("\n", false)
 	var path := String(G.args.get("cm-out", ""))
 	if path != "":
 		_out = FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
-		if _out == null:
-			push_error("cards_meter: cannot write %s" % path)
-			return
 		_out.seek_end()
-	Growth.attach(p)
-	for id in HIT_RULES + HURT_RULES:
-		_take(p, id, tier)
-	p.on(&"pre_hit", _on_pre_hit, &"meter")
-	p.on(&"hit", _on_hit, &"meter")
-	p.on(&"kill", func(_h: Hit, _e: Enemy) -> void: _line("K,%s,%.2f" % [_who(p), G.t]), &"meter")
-	p.on(&"pre_hurt", _on_pre_hurt, &"meter")
-	p.on(&"hurt", _on_hurt, &"meter")
-	p.on(&"stage_clear", func(_s: int) -> void:
-		_line("E,%s,%.1f,%.1f,%.1f,%d" % [_who(p), G.dir.stage_time, p.max_hp, _taken, _hits])
-		_taken = 0.0
-		_hits = 0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_next = true
+
+
+func _process(_dt: float) -> void:
+	if _next:
+		_next = false
+		_deal()
+
+
+func _deal() -> void:
+	if _done >= _list.size():
 		if _out != null:
-			_out.flush(), &"meter")
-	print("CARDS_METER on: %d rules" % _pre.size())
+			_out.close()
+		print("CARDS_METER %d rounds" % _done)
+		get_tree().quit()
+		return
+	_line = _list[_done].split(" ", false)
+	_done += 1
+	_cards = PackedStringArray() if _line[0] == "none" else _line[0].split("+")
+	var stage := int(_line[2])
+	var sd := int(_line[3])
+	_w = G.world
+	_d = G.dir
+	_p = _w.player
+	_s = {}
+	G.args["seed"] = str(sd)
+	G.seed_base = sd * 7919 + stage * 131 + hash(_line[1]) % 1000
+	G.rng.seed = G.seed_base + 7
+	_d._reset()
+	_p.cd_skill = Spy.new()
+	_p.cd_sub = Spy.new()
+	_build(StringName(_line[1]), stage)
+	for card in _cards:
+		var was := {}
+		for ev: StringName in _p._hooks:
+			was[ev] = (_p._hooks[ev] as Array).duplicate()
+		_give(card, stage)
+		_listen(was, card)
+	_p.on(&"pre_hit", func(_h: Hit, _e: Enemy) -> void: _add("asked", 1.0), &"meter")
+	_p.on(&"hit", func(h: Hit, _e: Enemy) -> void: _add("struck:" + String(h.tag), 1.0), &"meter")
+	_p.hp = _p.max_hp * LIFE[sd % LIFE.size()]
+	_hp = _p.hp
+	_sh = _p.shield
+	G.args["bot-skill"] = str(SKILL[sd % SKILL.size()])
+	G.bot_node.call(&"_init_skill")
+	G.bot_node.call(&"rewind")
+	_p.on(&"hurt", _on_hurt, &"meter")
+	_p.on(&"skill", func(_k: StringName) -> void: _add("casts", 1.0), &"meter")
+	_p.on(&"stage_clear", func(_n: int) -> void: _finish(false), &"meter")
+	_p.on(&"fatal", func(_h: Hit) -> bool: return true, &"meter")       # (step() fills him up again)
+	_on = true
+	_d._resume = {"picked": true}
+	_d._begin_stage(stage)
+	var t := Tick.new()
+	t.host = self
+	_w.add_extra(t)
 
 
-## Switch the rule on, then take its answering hook out of the player's list: it is only asked from here on.
-func _take(p: Player, id: StringName, tier: int) -> void:
-	for c in Perks.CARDS:
-		if c.get("perk", &"") == id:
-			for m: Array in c.mods:
-				# (a copy the run really took counts with the same strength, not on top of it)
-				for i in range(p.stats.mods.size() - 1, -1, -1):
-					if p.stats.mods[i].stat == m[0]:
-						p.stats.mods.remove_at(i)
-				p.stats.add(&"meter", m[0], float(m[1 + tier]), "card")
-	(p.vars.get_or_add(&"perks", {}) as Dictionary).erase(id)
-	var ev := &"pre_hurt" if id in HURT_RULES else &"pre_hit"
-	Perks.start(id, p)
-	var list: Array = p._hooks[ev]
-	var last: Array = list.pop_back()
-	assert(last[0] == Perks.OWNER)
-	_pre[id] = last[1]
+## What a run has by this stage: the job, a legacy, an own augment every 8 stages, the awakening, plain cards, prisms. The choice
+## hangs on the seed alone, never on the card that is measured.
+func _build(job: StringName, stage: int) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = G.seed_base + 11
+	_give("job:%s" % job, 1)
+	var jobs := JobDB.playable().filter(func(j: StringName) -> bool: return j != job)
+	var from: StringName = jobs[r.randi() % jobs.size()]
+	var legs := _d.deck._legacies_of(from, _p)
+	_give(String(legs[r.randi() % legs.size()].id), 3)
+	var n_trait := (stage + 1) / 8
+	for i in n_trait:
+		var own := _d.deck._trait_cards(_p)
+		if not own.is_empty():
+			_give(String(own[r.randi() % own.size()].id), 7 + i * 8)
+	if stage >= 13:
+		_d._set_form(_p, "")
+		_p.job.awaken(_p)
+		_p.awakened = true
+		_p.refresh_stats()
+	var n_stat := {8: 1, 9: 1, 10: 2}.get(stage, 2 if stage < 17 else 3 if stage < 21 else 8) as int
+	for i in n_stat:
+		_give("stat:%s:%d" % [HAS_STAT[(i + r.randi() % 2) % HAS_STAT.size()], 1 if stage < 30 else 2 - i % 2], 5)
+	var at := r.randi() % HAS_PRISM.size()
+	var n_prism := 0 if stage < 11 else 1 if stage < 25 else 3
+	for card in _cards:
+		n_prism -= int(card.begins_with("prism:"))      # (what is measured takes the place of what he would have)
+	for i in HAS_PRISM.size():
+		var id := "prism:%s" % HAS_PRISM[(at + i * 2) % HAS_PRISM.size()]
+		if n_prism > 0 and not id in _cards:
+			n_prism -= 1
+			_give(id, 11)
 
 
-func _who(p: Player) -> String:
-	return "%s,%d,%d" % [p.job.id, G.seed_base, G.dir.stage]
+func _give(id: String, at: int) -> void:
+	var c := _d.deck.debug_card(id, _p)
+	if c.is_empty():
+		push_error("cards_meter: unknown card '%s'" % id)
+		return
+	_d._apply_card(c, at)
 
 
-func _line(s: String) -> void:
-	if _out != null:
-		_out.store_line(s)
+## Puts an ear on every hook the card has just hung up: how often it changes a hit, and by how much it softens a blow.
+func _listen(was: Dictionary, card: String) -> void:
+	for ev: StringName in [&"pre_hit", &"pre_hurt"]:
+		var old: Array = was.get(ev, [])
+		for row: Array in _p._hooks.get(ev, []):
+			if row in old:
+				continue
+			var fn: Callable = row[1]
+			if ev == &"pre_hit":
+				row[1] = func(h: Hit, e: Enemy) -> void:
+					var m := h.mult
+					var f := h.flat
+					var c := h.force_crit
+					fn.call(h, e)
+					_add("on:" + card, 1.0 if h.mult != m or h.flat != f or h.force_crit != c else 0.0)
+			else:
+				row[1] = func(h: Hit) -> void:
+					var a := h.amount
+					fn.call(h)
+					_add("saved:" + card, (a - h.amount) / _p.max_hp)
+					_add("sat:" + card, 1.0 if h.amount < a else 0.0)
 
 
-func _on_pre_hit(h: Hit, e: Enemy) -> void:
-	_said.clear()
-	_wounded = e.hp < e.max_hp * Perks.HALF
-	var m := h.mult
-	var f := h.flat
-	for id in HIT_RULES:
-		h.mult = 1.0
-		h.flat = 1.0
-		var fn: Callable = _pre[id]
-		fn.call(h, e)
-		if h.mult != 1.0:
-			_said.append("%s=%.4f" % [id, h.mult])
-	h.mult = m
-	h.flat = f
-
-
-func _on_hit(h: Hit, e: Enemy) -> void:
-	var p: Player = G.world.player
-	var dealt := h.amount - (e.overkill * e.max_hp if h.killed else 0.0)
-	_line("H,%s,%.2f,%s,%.2f,%.2f,%d,%d,%d,%d,%d,%.1f,%d,%d,%s" % [_who(p), G.t, h.src, h.amount, dealt, int(h.echo), int(h.crit),
-		int(e.is_boss or e.is_elite), int(p.vel.length_squared() < Perks.STAND_SPEED * Perks.STAND_SPEED), int(_wounded), p.max_hp, h.cast_id,
-		e.seed_id, ",".join(_said)])
-
-
-func _on_pre_hurt(h: Hit) -> void:
-	_said_hurt.clear()
-	var a := h.amount
-	for id in HURT_RULES:
-		h.amount = a
-		var fn: Callable = _pre[id]
-		fn.call(h)
-		if h.amount != a:
-			_said_hurt.append("%s=%.4f" % [id, h.amount / a])
-	h.amount = a
+func _add(k: String, v: float) -> void:
+	_s[k] = float(_s.get(k, 0.0)) + v
 
 
 func _on_hurt(h: Hit) -> void:
-	var p: Player = G.world.player
-	_taken += h.amount
-	_hits += 1
-	_line("U,%s,%.2f,%.2f,%.1f,%d,%s" % [_who(p), G.t, h.amount, p.max_hp, int(h.dir != Vector2.ZERO), ",".join(_said_hurt)])
+	_add("lost", h.amount / _p.max_hp)
+	_add("hits", 1.0)
+
+
+func step(dt: float) -> void:
+	if not _on:
+		return
+	if _p.hp > _hp + 0.001:
+		_add("healed", (_p.hp - _hp) / _p.max_hp)
+	if _p.shield < _sh:
+		_add("shield", (_sh - _p.shield) / _p.max_hp)
+	_sh = _p.shield
+	if _d.phase == Director.Phase.FIGHT:
+		if _p.is_invuln() and G.t > _p.mercy_until:
+			_add("safe", dt)
+		if _p.vel.length_squared() > Perks.RUN_SPEED * Perks.RUN_SPEED:
+			_add("move", dt)
+		for e in _w.enemies:
+			if e.dead or not e.targetable:
+				continue
+			_add("foe", dt)
+			if e.stun_t > 0.0 or G.t < e.stare_until or _w.lure_for(e) != null:
+				_add("held", dt)
+			elif G.t < e.slow_until:
+				_add("slow", dt)
+	if not _p.dead and _p.hp < _p.max_hp * LOW:
+		_p.hp = _p.max_hp * FILL
+	_hp = _p.hp
+	if _p.dead or _d.stage_time > Director.ROUND_LIMIT - 1.0:
+		_finish(true)
+
+
+func _finish(dead: bool) -> void:
+	if not _on:
+		return
+	_on = false
+	var g := func(k: String) -> float: return float(_s.get(k, 0.0))
+	var now := Tally.now
+	var all := Tally.total(now)
+	var t := maxf(_d.stage_time, 0.1)
+	var rest := all
+	for k: StringName in [Tally.BASIC, Tally.SKILL, Tally.OWN]:
+		rest -= float(now.get(k, 0.0))
+	var cd := _p.cd_skill as Spy
+	var cs := _p.cd_sub as Spy
+	var row := "with=%s,job=%s,stage=%s,seed=%s,t=%.2f,dead=%d,dealt=%.1f,basic=%.1f,skill=%.1f,own=%.1f,cards=%.1f" % [
+		_line[0], _line[1], _line[2], _line[3], t, int(dead), all,
+		float(now.get(Tally.BASIC, 0.0)), float(now.get(Tally.SKILL, 0.0)), float(now.get(Tally.OWN, 0.0)), rest]
+	for k: String in ["lost", "hits", "healed", "shield", "asked", "casts", "foe", "held", "slow", "safe", "move"]:
+		row += ",%s=%.3f" % [k, g.call(k)]
+	row += ",back=%.2f,wait=%.2f" % [cd.back + cs.back, cd.spent + cs.spent]
+	var many: Dictionary = _p.vars.get(&"prism_count", {})
+	for card in (_cards if not _cards.is_empty() else PackedStringArray(["none"])):
+		var id := card.get_slice(":", 1)
+		var struck := 0.0
+		for from: String in ["toy_", "perk_", "prism_"]:
+			struck += float(g.call("struck:" + from + id))
+		var line := "card=%s,mine=%.1f,struck=%d,fired=%d" % [card, float(now.get(StringName(card.get_slice(":", 0) + ":" + id), 0.0)), int(struck), int(many.get(StringName(id), 0))]
+		for k: String in ["on", "saved", "sat"]:
+			line += ",%s=%.3f" % [k, g.call(k + ":" + card)]
+		line += "," + row
+		if _out != null:
+			_out.store_line(line)
+		else:
+			print(line)
+	if _out != null and _done % 10 == 0:
+		_out.flush()
+	_next = true
