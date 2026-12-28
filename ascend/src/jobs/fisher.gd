@@ -98,17 +98,18 @@ const CINE_T_SLAP := 0.73
 
 # --- job-only augments ---
 const TR_OFTEN := 4
-const TR_HOLD := 0.6
+const TR_HOLD := 1.0
 const TR_SHARP := 0.15
 const TR_SHARP_T := 2.0
 const TR_SECOND := 0.7
 const TR_SECOND_R := 170.0
-const TR_INSIDE := 0.2
+const TR_INSIDE := 0.35
 const TR_MANY := 0.4
 const TR_MANY_MAX := 3.0          # s one throw gives back at most, both nets together
-const TR_HIDE := 0.4
+const TR_HIDE := 0.5
 const TR_FLOP_STUN := 0.9
 const TR_FLOP_PUSH := 90.0
+const TR_FLOP_DMG := 0.3
 
 # --- handed down to another job ---
 const LEG_FISH_EVERY := 10
@@ -600,7 +601,9 @@ func _jump(p: Player, from: Vector2, to: Vector2, sec: float, src: StringName, m
 
 
 func _fish_hit(f: Node2D, mult: float) -> Hit:
-	var h := Hit.make(f.src, mult, &"heavy").with_tag(&"fisher_fish").with_accent(Pal.FISHER).with_origin(f.position)
+	var more := 1.0 + (TR_FLOP_DMG if has_trait(&"flop") else 0.0)
+	var h := Hit.make(f.src, mult * more, &"heavy").with_tag(&"fisher_fish").with_accent(Pal.FISHER).with_origin(f.position)
+	Tally.made(h, &"trait:fisher:flop", more)
 	h.swing_id = f.sid
 	h.melee = false
 	return h
@@ -1158,11 +1161,11 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"hide", "name": "그물 치고 버티기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "그물이 펴져 있으면 받는 피해 -%s" % pct(TR_HIDE),
-			"detail": "던지기 시작할 때부터 2초쯤이고, 특성 '안 풀리는 그물'이 있으면 2.7초쯤이다. 아무도 안 걸려도 같다.",
+			"detail": "던지기 시작할 때부터 2초쯤이고, 특성 '안 풀리는 그물'이 있으면 3초쯤이다. 아무도 안 걸려도 같다.",
 		},
 		{
 			"id": &"flop", "name": "힘센 물고기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "큰 물고기가 적을 밀치고 %s 기절" % sec(TR_FLOP_STUN),
+			"desc": "큰 물고기 피해 +%s, %s 기절시킨다" % [pct(TR_FLOP_DMG), sec(TR_FLOP_STUN)],
 			"detail": "깔린 적이 화면 폭의 1/7쯤 밀려난다. 원래는 %s 기절한다. 정예는 %s를 다 기절한다." % [sec(FISH_STUN), sec(TR_FLOP_STUN)],
 		},
 	]

@@ -100,13 +100,13 @@ const TR_SPLIT := 0.5                # 세 갈래 마법: what each side bolt ca
 const TR_SPLIT_A := 0.38             # ... and how far to the side it leaves (radians)
 const TR_HOP_R := 260.0              # 이어서 맞히기: how far the next body may be from the one that fell
 const TR_AGAIN := 0.6                # 마법 한 번 더: the share of itself the skill comes back with
-const TR_SHIELD := 0.04              # 메아리 보호막: share of max health a 메아리 gives ...
-const TR_SHIELD_MAX := 0.16          # ... up to this much
-const TR_PUSH_EVERY := 6.0           # 가까운 적 밀치기: seconds between two
+const TR_SHIELD := 0.015              # 메아리 보호막: share of max health a 메아리 gives ...
+const TR_SHIELD_MAX := 0.08          # ... up to this much
+const TR_PUSH_EVERY := 4.0           # 가까운 적 밀치기: seconds between two
 const TR_PUSH_NEAR := 70.0           # ... an enemy this close (edge) sets it off ...
 const TR_PUSH_R := 130.0             # ... and it reaches this far (× area)
 const TR_PUSH_KNOCK := 190.0
-const TR_PUSH_MULT := 0.8
+const TR_PUSH_MULT := 1.4
 const TR_WALK := 0.65                # 걸으면서 스킬: the share of his speed he keeps while he casts
 const TR_CD := 1.0                   # 메아리 충전: seconds a 메아리 takes off the skill's cooldown
 # ---- handed down (sub job) ----------------------------------------------------------------------------------

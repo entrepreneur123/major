@@ -575,8 +575,8 @@ func _ninja_smoke(awake: bool) -> void:
 		for e: Enemy in [near, far, boss]:
 			e.stun_t = 0.0
 		_hurt(5.0)
-		_check("stun of a near body, %s" % ("with" if on else "without") + _tag(awake), 1.0 if on else 0.0, near.stun_t, 0.02)
-		_check("stun of a boss, %s" % ("with" if on else "without") + _tag(awake), 0.3 if on else 0.0, boss.stun_t, 0.02)
+		_check("stun of a near body, %s" % ("with" if on else "without") + _tag(awake), Ninja.TR_SMOKE_STUN if on else 0.0, near.stun_t, 0.02)
+		_check("stun of a boss, %s" % ("with" if on else "without") + _tag(awake), Ninja.TR_SMOKE_STUN * 0.3 if on else 0.0, boss.stun_t, 0.02)
 		_check("stun beyond 120 px, %s" % ("with" if on else "without") + _tag(awake), 0.0, far.stun_t, 0.02)
 		near.stun_t = 999.0
 		far.stun_t = 999.0
@@ -594,13 +594,13 @@ func _ninja_smoke(awake: bool) -> void:
 		if on:
 			near.stun_t = 0.0
 			_hurt(5.0)
-			_check("again inside 5 s: nothing" + _tag(awake), 0.0, near.stun_t, 0.02)
+			_check("again too soon: nothing" + _tag(awake), 0.0, near.stun_t, 0.02)
 			near.stun_t = 999.0
-			await _wait(5.0)
+			await _wait(Ninja.TR_SMOKE_CD)
 			near.stun_t = 0.0
 			near.position = p.position + Vector2(60.0, 0.0)
 			_hurt(5.0)
-			_check("after 5 s: again" + _tag(awake), 1.0, near.stun_t, 0.02)
+			_check("after its wait: again" + _tag(awake), Ninja.TR_SMOKE_STUN, near.stun_t, 0.02)
 
 
 func _ninja_mend(awake: bool) -> void:
@@ -613,7 +613,7 @@ func _ninja_mend(awake: bool) -> void:
 		var hp0 := p.hp
 		_marks(e, 3)
 		await _wait(0.3)
-		_check("one pop, %% of max HP, %s" % ("with" if on else "without") + _tag(awake), 0.2 if on else 0.0, (p.hp - hp0) / p.max_hp * 100.0, 0.01)
+		_check("one pop, %% of max HP, %s" % ("with" if on else "without") + _tag(awake), Ninja.TR_MEND * 100.0 if on else 0.0, (p.hp - hp0) / p.max_hp * 100.0, 0.01)
 		while fmod(G.t, 1.0) > 0.1:
 			await get_tree().process_frame
 		hp0 = p.hp
@@ -621,7 +621,7 @@ func _ninja_mend(awake: bool) -> void:
 			_marks(e, 3)
 			await _wait(0.05)
 		await _wait(0.2)
-		_check("seven pops in one second, %% of max HP, %s" % ("with" if on else "without") + _tag(awake), 0.6 if on else 0.0, (p.hp - hp0) / p.max_hp * 100.0, 0.01)
+		_check("seven pops in one second, %% of max HP, %s" % ("with" if on else "without") + _tag(awake), Ninja.TR_MEND_SEC * 100.0 if on else 0.0, (p.hp - hp0) / p.max_hp * 100.0, 0.01)
 
 
 func _marks(e: Enemy, n: int) -> void:

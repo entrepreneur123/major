@@ -193,13 +193,13 @@ func _ring() -> void:
 
 func _elite() -> void:
 	fresh(["elite"])
-	yes("elite", "an elite at 8.05 % falls", await falls(0.0805, true))
+	yes("elite", "an elite just above its line falls", await falls(A.TR_ELITE + 0.0005, true))
 	fresh(["elite"])
-	yes("elite", "an elite at 9 % stands", not await falls(0.09, true))
+	yes("elite", "an elite a little above it stands", not await falls(A.TR_ELITE + 0.01, true))
 	fresh(["elite"])
 	yes("elite", "a boss at 3 % stands", not await falls(0.03, true, true))
 	fresh(["elite"])
-	yes("elite", "the leader of a boss round at 8.05 % stands", not await falls(0.0805, false, false, 0, true))
+	yes("elite", "the leader of a boss round at the same stands", not await falls(A.TR_ELITE + 0.0005, false, false, 0, true))
 	fresh(["elite"])
 	yes("elite", "and at 3 % too", not await falls(0.03, false, false, 0, true))
 	fresh(["elite"])
@@ -264,18 +264,18 @@ func _weak() -> void:
 	for on: bool in [false, true]:
 		fresh(["weak"] if on else [])
 		await falls(0.49)
-		check("weak", "basic at 49 %%, %s" % ("with it" if on else "without"), CHOP * (1.15 if on else 1.0), dealt(&"axe_1"), 0.02)
+		check("weak", "basic at 49 %%, %s" % ("with it" if on else "without"), CHOP * (1.0 + A.TR_WEAK if on else 1.0), dealt(&"axe_1"), 0.02)
 	fresh(["weak"])
 	await falls(0.6)
 	check("weak", "basic at 60 %", CHOP, dealt(&"axe_1"), 0.02)
 	fresh(["weak"])
 	await falls(0.49, false, true)
-	check("weak", "a boss at 49 %", CHOP * 1.15, dealt(&"axe_1"), 0.02)
+	check("weak", "a boss at 49 %", CHOP * (1.0 + A.TR_WEAK), dealt(&"axe_1"), 0.02)
 	fresh(["weak"])
 	worn(0.49, HOME + Vector2(150.0, 0.0))
 	await cast()
 	await run(0.7)
-	check("weak", "the skill at 49 %", 3.8 * 1.15, dealt(&"axe_slam"), 0.02)
+	check("weak", "the skill at 49 %", 3.8 * (1.0 + A.TR_WEAK), dealt(&"axe_slam"), 0.02)
 
 
 # --- awakened ------------------------------------------------------------------------------------------------------------------

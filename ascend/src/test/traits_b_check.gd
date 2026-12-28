@@ -609,14 +609,14 @@ func _p_rum(late: bool) -> void:
 				dummy(p.position + Vector2(200.0, 0.0) + Vector2.from_angle(TAU * float(k) / maxf(float(n), 1.0)) * 40.0)
 			await cast()
 			await run(3.0)
-			check("rum", "%s: %d bodies hit: health back (%% of the maximum)" % [on, n], minf(float(n), 5.0) * 0.6 if on else 0.0, (p.hp / p.max_hp - 0.5) * 100.0)
+			check("rum", "%s: %d bodies hit: health back (%% of the maximum)" % [on, n], minf(float(n), 5.0) * 100.0 * Pirate.TR_RUM if on else 0.0, (p.hp / p.max_hp - 0.5) * 100.0)
 	fresh(["rum", "twin_keg"], late)
 	p.hp = p.max_hp * 0.5
 	for k in 6:
 		dummy(p.position + Vector2(200.0, 0.0) + Vector2.from_angle(TAU * float(k) / 6.0) * 40.0)
 	await cast()
 	await run(3.0)
-	check("rum", "with two kegs: still five bodies a cast", 3.0, (p.hp / p.max_hp - 0.5) * 100.0)
+	check("rum", "with two kegs: still five bodies a cast", 500.0 * Pirate.TR_RUM, (p.hp / p.max_hp - 0.5) * 100.0)
 
 
 func _p_bait_keg(late: bool) -> void:
@@ -997,9 +997,9 @@ func _m_echo_shield(late: bool) -> void:
 		check("echo_shield", "%s: three throws: shield (%% of the maximum)" % on, 0.0, p.shield / p.max_hp * 100.0)
 		await throws(1)
 		await run(0.2)
-		check("echo_shield", "%s: four throws" % on, 4.0 if on else 0.0, p.shield / p.max_hp * 100.0)
+		check("echo_shield", "%s: four throws" % on, 100.0 * Mage.TR_SHIELD if on else 0.0, p.shield / p.max_hp * 100.0)
 		await throws(20)
-		check("echo_shield", "%s: twenty more" % on, 16.0 if on else 0.0, p.shield / p.max_hp * 100.0)
+		check("echo_shield", "%s: twenty more" % on, 100.0 * minf(6.0 * Mage.TR_SHIELD, Mage.TR_SHIELD_MAX) if on else 0.0, p.shield / p.max_hp * 100.0)
 	fresh(["echo_shield"], late)
 	dummy(p.position + Vector2(0.0, -200.0))
 	p.shield = p.max_hp * 0.3
@@ -1021,7 +1021,7 @@ func _m_push(late: bool) -> void:
 		var cold := a.stack_n(&"mage_chill")
 		await run(0.40)
 		check("push", "%s: both near bodies are hit once" % on, 2 if on else 0, count(&"mage_push"))
-		check("push", "%s: ... for" % on, 0.8 if on else 0.0, mult_of(&"mage_push"))
+		check("push", "%s: ... for" % on, Mage.TR_PUSH_MULT if on else 0.0, mult_of(&"mage_push"))
 		check("push", "%s: ... and end up at least 120 px further out" % on, 1 if on else 0, 1 if a.position.distance_to(p.position) > 195.0 and b.position.distance_to(p.position) > 210.0 else 0)
 		check("push", "%s: ... the far one stays" % on, 0, count(&"mage_push", far.seed_id))
 		if form == "fire":
@@ -1031,10 +1031,10 @@ func _m_push(late: bool) -> void:
 		elif form == "bolt":
 			check("push", "%s: lightning: an arc runs on" % on, 1 if on else 0, mini(1, count(&"mage_bolt_jump")))
 		a.position = p.position + Vector2(75.0, 0.0)
-		await run(5.2)
-		check("push", "%s: near again within six seconds: not yet" % on, 2 if on else 0, count(&"mage_push"))
+		await run(Mage.TR_PUSH_EVERY - 0.8)
+		check("push", "%s: near again before its time: not yet" % on, 2 if on else 0, count(&"mage_push"))
 		await run(0.8)
-		check("push", "%s: ... after six seconds" % on, 3 if on else 0, count(&"mage_push"))
+		check("push", "%s: ... when it is over" % on, 3 if on else 0, count(&"mage_push"))
 
 
 func _m_walk_cast(late: bool) -> void:

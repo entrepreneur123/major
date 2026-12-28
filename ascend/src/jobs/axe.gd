@@ -71,13 +71,13 @@ const TR_EARLY := 0.05
 const TR_REFUND := 1.0
 const TR_RING_R := 95.0
 const TR_RING := 0.6
-const TR_ELITE := 0.08
+const TR_ELITE := 0.12
 const TR_RUSH := 0.20
 const TR_RUSH_T := 1.5
 const TR_WIDE := 0.20
 const TR_WIDE_STUN := 0.4
 const TR_GUARD := 0.5
-const TR_WEAK := 0.15
+const TR_WEAK := 0.22
 
 # --- handed down to another job ---
 const LEG_LINE := 0.08

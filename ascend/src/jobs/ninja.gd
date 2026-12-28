@@ -99,10 +99,10 @@ const TR_STAR_REACH := 380.0
 const TR_STAR_SPEED := 860.0
 const TR_RECHARGE := 3.0          # 베고 바로 채우기: seconds per kill
 const TR_SMOKE_R := 120.0         # 연막
-const TR_SMOKE_STUN := 1.0
-const TR_SMOKE_CD := 5.0
+const TR_SMOKE_STUN := 1.5
+const TR_SMOKE_CD := 4.0
 const TR_MEND := 0.002            # 표식 회복: share of max HP per pop ...
-const TR_MEND_SEC := 0.006        # ... and at most this much in one second (and out of the life-steal budget of the round)
+const TR_MEND_SEC := 0.004        # ... and at most this much in one second (and out of the life-steal budget of the round)
 const STAR_POSE := 0.16           # the off hand's throw
 
 const CINE_DUR := 1.8

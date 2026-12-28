@@ -395,7 +395,7 @@ func _t_soak() -> void:
 	fresh(["soak"])
 	var e := post(HOME + Vector2(110.0, 0.0))
 	await swing(0)
-	check("soak", "25 % slower", 0.75, e.speed_mul())
+	check("soak", "slower by its share", 1.0 - F.TR_SOAK, e.speed_mul())
 	check("soak", "for 7 s", 7.0, e.slow_until - float(hits[0].t))
 
 
@@ -406,7 +406,10 @@ func _t_wipe() -> void:
 		post(HOME + Vector2(150.0, 0.0))
 		var a := w.shoot({"team": 1, "pos": HOME + Vector2(120.0, -60.0), "vel": Vector2(1.0, 0.0), "radius": 9.0, "amount": 1.0, "range": 600.0})
 		var b := w.shoot({"team": 1, "pos": HOME + Vector2(-120.0, 0.0), "vel": Vector2(-1.0, 0.0), "radius": 9.0, "amount": 1.0, "range": 600.0})
+		p.cd_skill.start(9.0, 0.0)
+		var was := p.cd_skill.left() + G.t
 		await swing(1)
+		check("wipe", "s off the skill for one stone, %s" % ("with it" if on else "without it"), F.TR_WIPE if on else 0.0, was - p.cd_skill.left() - G.t, 0.02)
 		yes("wipe", "a stone in the sweep is %s" % ("gone" if on else "still there"), gone(a) == on)
 		yes("wipe", "one behind him is still there", not gone(b))
 

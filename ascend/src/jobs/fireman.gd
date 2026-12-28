@@ -79,7 +79,8 @@ const TR_FAR := 1.5
 const TR_REFUND := 0.5
 const TR_REFUND_MAX := 3.0
 const TR_SOAK_T := 7.0
-const TR_SOAK := 0.25
+const TR_SOAK := 0.35
+const TR_WIPE := 0.5                # s off the skill for every shot the second blow washes away
 const TR_WETDMG := 0.15
 
 # --- handed down to another job ---
@@ -775,6 +776,7 @@ func _wipe_fan(p: Player, dir: Vector2, half: float) -> void:
 	for pr: Projectile in p.world.projectiles:
 		if _can_wipe(pr) and Mx.in_sector(pr.position, p.position, B2_LEN * p.area(), dir, half, pr.radius + 4.0):
 			_wipe(pr)
+			p.cd_skill.refund(TR_WIPE)
 
 
 func _wipe_line(p: Player, a: Vector2, b: Vector2, r: float) -> void:
@@ -1020,8 +1022,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"wipe", "name": "물로 씻어내기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "두 번째 평타가 적의 탄도 지운다",
-			"detail": "넓게 뿌리는 물이 지나가는 곳, 화면 폭의 1/3쯤 안에 있는 적의 탄을 지운다.",
+			"desc": "두 번째 평타가 탄을 지우고, 쿨타임 -%s" % sec(TR_WIPE),
+			"detail": "넓게 뿌리는 물이 지나가는 곳, 화면 폭의 1/3쯤 안에 있는 적의 탄을 지운다. 하나 지울 때마다 물대포의 쿨타임이 %s 줄어든다." % sec(TR_WIPE),
 		},
 		{
 			"id": &"wetdmg", "name": "젖은 적 노리기", "group": "공", "build": "강적", "rarity": Rarity.RARE,
