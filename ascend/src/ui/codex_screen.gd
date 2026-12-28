@@ -732,9 +732,9 @@ func _draw_jobs() -> void:
 			var cw := Rarity.chip_w(grade, 18)
 			Rarity.chip(self, r.get_center().x + cw * 0.5, r.end.y - 38.0, grade, 18, true)
 			if not _owned[at]:
-				UiKit.lock(self, Vector2(r.end.x - 26.0, r.position.y + 28.0), 1.3, UiKit.INK)
+				UiKit.lock(self, Vector2(r.position.x + 28.0, r.position.y + 28.0), 1.3, UiKit.INK)
 			elif Save.job_seen(jid):
-				UiKit.check(self, Vector2(r.end.x - 24.0, r.position.y + 24.0), 11.0, UiKit.INK)
+				UiKit.check(self, Vector2(r.position.x + 26.0, r.position.y + 24.0), 11.0, UiKit.INK)
 		else:
 			var e: Dictionary = _extra[at - _jobs.size()]
 			UiKit.tile(self, r, UiKit.SOFT, UiKit.RADIUS_S)
