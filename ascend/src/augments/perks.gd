@@ -39,6 +39,7 @@ const CAPS := {
 	&"fx_leech_skill": 0.09, &"fx_leech_low": 0.054, &"fx_leech_big": 0.135,
 	&"fx_crowd": 0.45, &"fx_brace": 0.50, &"fx_rare": 0.50, &"fx_hold": 0.40, &"fx_escape": 0.90,
 	&"fx_dodge": 0.35, &"fx_halt": 0.50, &"fx_combo": 3.20, &"fx_prompt": 5.00, &"fx_follow": 1.30, &"fx_fresh": 1.50,
+	&"fx_mercy": 0.90, &"fx_timeout": 3.50, &"fx_hush": 0.80,
 	&"fx_lone": 0.40, &"fx_ranged": 1.40, &"fx_wall": 0.60,
 	# the playthings (PerksToys)
 	&"fx_slip": 0.50, &"fx_splash": 3.80, &"fx_snow": 4.00, &"fx_coins": 0.50, &"fx_rps": 0.50, &"fx_scare": 4.00,
@@ -134,6 +135,13 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_rare", 0.08, 0.12, 0.17]], "lines": ["10초 동안 안 맞으면 다음에 맞는 피해 -{0}%"], "perk": &"rare"},
 	{"id": &"push", "name": "밀어내기", "group": "방", "build": "평타", "weight": 7.0, "glyph": "밀",
 		"mods": [[&"fx_push", 0.40, 0.60, 0.90]], "lines": ["평타가 적을 {0}% 더 멀리 밀어낸다"], "perk": &"push"},
+	# --- a moment in which nothing hurts him (Untouchable: what it looks like) ---
+	{"id": &"mercy", "name": "한 대면 됐지", "group": "방", "build": "생존", "weight": 8.0, "glyph": "됐",
+		"mods": [[&"fx_mercy", 0.30, 0.45, 0.70]], "units": ["n"], "lines": ["맞고 나서 무적인 시간이 {0}초 길어진다"], "perk": &"mercy"},
+	{"id": &"timeout", "name": "타임!", "group": "방", "build": "생존", "weight": 8.0, "glyph": "타",
+		"mods": [[&"fx_timeout", 1.0, 1.5, 2.2]], "units": ["n"], "lines": ["체력 30% 아래에서 맞으면 {0}초 무적, 스테이지마다 한 번"], "perk": &"timeout"},
+	{"id": &"hush", "name": "방해 금지", "group": "방", "build": "스킬", "weight": 8.0, "glyph": "금", "needs": "skill",
+		"mods": [[&"fx_hush", 0.30, 0.40, 0.60]], "units": ["n"], "lines": ["스킬을 쓰면 {0}초 동안 무적, 4초에 한 번"], "perk": &"hush"},
 	# --- moving and casting ---
 	{"id": &"recast", "name": "적중 충전", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "충", "needs": "skill",
 		"mods": [[&"fx_recast", 0.20, 0.30, 0.45]], "units": ["n"], "lines": ["스킬에 맞은 적마다 쿨타임 -{0}초, 5명까지"], "perk": &"recast"},
@@ -220,6 +228,8 @@ const BRACE_TIME := 3.0
 const RARE_TIME := 10.0
 const PROMPT_TIME := 1.0
 const PROC_SHARE := 0.04            # share of his damage that must come from procs for a "proc" card
+const TIMEOUT_AT := 0.30             # share of his health: a blow that leaves him less than this
+const HUSH_GAP := 4.0               # s from one to the next, however fast his skills come back
 const CUE_GAP := 0.6                # seconds between two cues, whichever rules they belong to
 const M_MARK := &"perk_mark"        # enemy meta: marked by the trait until this world time
 const M_TAP := &"perk_tap"          # ... struck by a basic attack: a skill hits it harder until this world time
@@ -290,6 +300,9 @@ static func start(id: StringName, p: Player) -> void:
 		&"crowd": _crowd(p)
 		&"brace": _brace(p)
 		&"rare": _rare(p)
+		&"mercy": _mercy(p)
+		&"timeout": _timeout(p)
+		&"hush": _hush(p)
 		&"escape": _escape(p)
 		&"prompt": _prompt(p)
 		_:
@@ -700,7 +713,7 @@ static func _shell(p: Player) -> void:
 				return
 			var n := p.max_hp * p.stats.get_stat(&"fx_shell")
 			# (the prism only filled up to its own mark, last round's rest of this card included: that rest goes, the mark stays)
-			p.shield = maxf(p.shield - float(mine[0]), Prisms.barrier_up(p)) + n
+			p.shield = maxf(p.shield - float(mine[0]), 0.0) + n
 			mine[0] = n), OWNER)
 	p.on(&"hurt", func(_h: Hit) -> void: mine[0] = minf(float(mine[0]), p.shield), OWNER)
 
@@ -737,6 +750,40 @@ static func _cover(p: Player) -> void:
 	p.on(&"pre_hurt", func(h: Hit) -> void:
 		if G.t < float(until[0]):
 			h.amount *= 1.0 - p.stats.get_stat(&"fx_cover"), OWNER)
+
+
+# --- a moment in which nothing hurts him --------------------------------------------------------------------
+
+## Everybody is left alone for Cfg.MERCY_TIME after a blow: he for longer. (A puddle that only stings gives none of it.)
+static func _mercy(p: Player) -> void:
+	Untouchable.wear(p)
+	p.on(&"hurt", func(h: Hit) -> void:
+		if h.tag != Player.STING and p.hp > 0.0:
+			Untouchable.give(p, Cfg.MERCY_TIME + p.stats.get_stat(&"fx_mercy")), OWNER)
+
+
+static func _timeout(p: Player) -> void:
+	var spent := [false]
+	p.keep_vars(&"perk_timeout", spent, [0])
+	Untouchable.wear(p)
+	p.on(&"stage_start", func(_stage: int) -> void: spent[0] = false, OWNER)
+	p.on(&"hurt", func(_h: Hit) -> void:
+		if spent[0] or p.hp <= 0.0 or p.hp >= p.max_hp * TIMEOUT_AT:
+			return
+		spent[0] = true
+		Untouchable.give(p, p.stats.get_stat(&"fx_timeout"))
+		G.fx.text(p.position + Vector2(0.0, -138.0), "타임!", Pal.DARK, 30, 0.7), OWNER)
+
+
+static func _hush(p: Player) -> void:
+	var next := [0.0]
+	p.keep_vars(&"perk_hush", next, [], [0])
+	Untouchable.wear(p)
+	p.on(&"skill", func(_kind: StringName) -> void:
+		if G.t < float(next[0]):
+			return
+		next[0] = G.t + HUSH_GAP
+		Untouchable.give(p, p.stats.get_stat(&"fx_hush")), OWNER)
 
 
 static func _hold(p: Player) -> void:

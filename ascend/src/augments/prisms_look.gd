@@ -344,7 +344,7 @@ static func fx_charge_tick(p: Player, _n: int) -> void:
 	G.fx.play(A_KEY, p.position + Vector2(-9.0 * f, -60.0), Vector2(f, 0.12 * f), 25.0, 0.24, {"col": p.job_accent(), "flip": f < 0.0, "follow": p, "under": true})
 
 
-# --- 보호막: 비눗방울 (its skin is an outline: ink, whatever his job is; only the rags of the burst have his colour, inside their own ink) ---
+# --- 비눗방울 (its skin is an outline: ink, whatever his job is; only the rags of the burst have his colour, inside their own ink) ---
 
 ## Small bubbles go up behind him while the big one closes round him.
 static func fx_barrier_up(p: Player) -> void:
@@ -357,13 +357,11 @@ static func fx_barrier_break(p: Player) -> void:
 	G.fx.shake(0.45)
 
 
-## The bubble round the hero while the shield holds; worn down it trembles and gets smaller. Figure space, which
-## turns with his `face`: the light on it stays on its side all the same.
-static func draw_barrier(ci: CanvasItem, frac: float, age: float, face: float) -> void:
-	var low := 1.0 - clampf(frac * 1.6, 0.0, 1.0)
-	var r := 42.5 * (1.0 + 0.28 * maxf(0.0, 1.0 - age / 0.12)) * (1.0 - 0.07 * low)
-	var c := Vector2(sin(G.t * 47.0) * 1.4 * low, -53.0 + sin(G.t * 2.6) * 1.2)
-	Brush.put(ci, A_BUBBLE, int(G.t * (5.0 + 5.0 * low)) % 3, 0, c, Vector2(face, 0.0), r, Pal.DARK, Brush.PLAIN, 1.0, face < 0.0)
+## The bubble round the hero while it is whole: it wobbles. Figure space, which turns with his `face`: the light on it
+## stays on its side all the same.
+static func draw_barrier(ci: CanvasItem, age: float, face: float) -> void:
+	var r := 42.5 * (1.0 + 0.28 * maxf(0.0, 1.0 - age / 0.12))
+	Brush.put(ci, A_BUBBLE, int(G.t * 5.0) % 3, 0, Vector2(0.0, -53.0 + sin(G.t * 2.6) * 1.2), Vector2(face, 0.0), r, Pal.DARK, Brush.PLAIN, 1.0, face < 0.0)
 
 
 # --- 오뚝이 ---

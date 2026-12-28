@@ -160,14 +160,6 @@ const FRENZY_MAX := 5
 const FRENZY_TIME := 4.0
 # 스킬 충전
 const CHARGE_REFUND := 1.0
-# 보호막
-const BARRIER_WAIT := 7.0
-const BARRIER_FRAC := 0.08
-const BARRIER_R := 150.0            # × area
-const BARRIER_MULT := 2.0
-const BARRIER_STUN := 0.5
-const BARRIER_ARMOR := 0.3
-const BARRIER_KNOCK := 60.0
 # 오뚝이
 const UNDYING_HP := 0.30
 const UNDYING_INVULN := 2.0
@@ -292,9 +284,15 @@ const LIST: Array[Dictionary] = [
 	{"id": &"rope", "name": "한 줄로 묶기", "group": "공", "glyph": "줄", "build": "스킬", "chip": "스킬 사용",
 		"text": "스킬을 쓰면 적 넷을 밧줄로 묶는다\n하나를 때리면 나머지도 아프다",
 		"detail": "유산 스킬도 된다. 평타, 스킬, 유산 스킬, 달리며 베기에 맞으면 나머지도 그 피해의 50%를 받는다. 서로 멀어지지 못하고, 끝나면 끌려가 부딪혀 공격력 500% 피해와 0.6초 기절을 받는다."},
-	{"id": &"barrier", "name": "보호막", "group": "방", "glyph": "막", "build": "생존", "chip": "7초간 안 맞음",
-		"text": "7초간 안 맞으면 보호막이 생긴다\n깨질 때 주변을 친다",
-		"detail": "스테이지가 시작될 때도 생긴다. 깨지면 화면 폭의 1/4 안의 적을 밀어내고 공격력 200% 피해와 0.5초 기절을 준다."},
+	{"id": &"barrier", "name": "비눗방울", "group": "방", "glyph": "방", "build": "생존", "chip": "7초간 안 맞음",
+		"text": "비눗방울이 공격 한 번을 막고 터진다\n터진 뒤 1초 동안 무적이다",
+		"detail": "스테이지가 시작될 때 생기고, 터진 뒤에는 7초간 안 맞으면 다시 생긴다. 한 번에 하나뿐이다. 터질 때 화면 폭의 1/4 안의 적을 밀어내고 공격력 200% 피해와 0.5초 기절을 준다."},
+	{"id": &"ram", "name": "지금은 무적", "group": "방", "glyph": "무", "build": "기동", "chip": "9초마다",
+		"text": "9초마다 2초 동안 무적이 된다\n그동안 부딪힌 적은 튕겨 나간다",
+		"detail": "적이 화면 폭의 1/3 안에 있을 때 시작한다. 그동안 이동 속도가 30% 빠르고, 부딪힌 적은 공격력 150% 피해를 받으며 날아간다. 같은 적은 0.5초에 한 번만 친다. 무적은 2초를 넘지 않는다."},
+	{"id": &"possum", "name": "죽은 척", "group": "방", "glyph": "척", "build": "생존", "chip": "피격",
+		"text": "맞으면 벌렁 누워 죽은 척한다\n벌떡 일어나며 주변을 놀래킨다",
+		"detail": "10초에 한 번, 2.5초까지 누워 있고 그동안 무적이다. 가까운 적은 멍하니 쳐다본다. 움직이면 일어나며 화면 폭의 1/4쯤 안에 공격력 400% 피해와 0.7초 기절을 준다. 스킬을 쓰는 중에 맞으면 눕지 않는다."},
 	{"id": &"umbrella", "name": "우산", "group": "방", "glyph": "우", "build": "생존", "chip": "등 뒤 공격",
 		"text": "안 보는 쪽에서 온 공격은 우산이 막는다\n날아온 것은 쏜 적에게 되돌아간다",
 		"detail": "옆과 뒤에서 온 공격은 땅에서 터지는 것까지 몇 번이든 막는다. 튕긴 탄은 공격력 150% 피해를 준다. 직접 때린 적은 공격력 50% 피해를 입고 튕겨 나가고, 나는 0.6초 동안 맞지 않는다."},
@@ -361,7 +359,11 @@ static func apply(id: StringName, p: Player) -> void:
 		&"charge":
 			_charge(p)
 		&"barrier":
-			_barrier(p)
+			PrismsSafe.bubble(p)
+		&"ram":
+			PrismsSafe.ram(p)
+		&"possum":
+			PrismsSafe.possum(p)
 		&"undying":
 			_undying(p)
 		&"retaliate":
@@ -1174,82 +1176,22 @@ static func _charge(p: Player) -> void:
 	p.on(&"update", on_update, &"prism")
 
 
-# --- 보호막: a shield that returns after 7 quiet seconds and bursts when it breaks ---------------------------
+# --- 비눗방울 (its rule is in PrismsSafe) ------------------------------------------------------------------------------
 
-class BarrierState:
-	var last_hurt: float = -99.0
-	var mine: bool = false           # the shield now on the player was raised by this prism
-	var up_at: float = -9.0
-
-
-## Quiet seconds the 결정 방벽 has counted so far (FightSave: a broken shield must not come back because the
-## run was left and resumed).
+## Quiet seconds the bubble has counted so far (FightSave: one that burst must not be back because the run was left and
+## taken up again).
 static func barrier_calm(p: Player) -> float:
 	var st: Variant = p.vars.get(&"barrier_state")
-	return clampf(G.t - (st as BarrierState).last_hurt, 0.0, BARRIER_WAIT) if st is BarrierState else 0.0
-
-
-## What this prism's shield is worth while it stands (0 = he has none up): 시작 보호막 goes on top of it.
-static func barrier_up(p: Player) -> float:
-	var st: Variant = p.vars.get(&"barrier_state")
-	return p.max_hp * BARRIER_FRAC if st is BarrierState and (st as BarrierState).mine else 0.0
+	return clampf(G.t - (st as PrismsSafe.Bubble).last_hurt, 0.0, PrismsSafe.BUBBLE_WAIT) if st is PrismsSafe.Bubble else 0.0
 
 
 static func set_barrier_calm(p: Player, calm: float) -> void:
 	var st: Variant = p.vars.get(&"barrier_state")
-	if not (st is BarrierState):
+	if not (st is PrismsSafe.Bubble):
 		return
-	(st as BarrierState).last_hurt = G.t - calm
-	if p.shield <= 0.0:
-		(st as BarrierState).mine = false
-		p.set_buff(&"prism_barrier", glyph_of(&"barrier"), maxf(BARRIER_WAIT - calm, 0.0), 0)
-
-
-static func _barrier(p: Player) -> void:
-	var st := BarrierState.new()
-	p.vars[&"barrier_state"] = st
-	p.keep_vars(&"barrier", st, [&"mine"])
-	var g := glyph_of(&"barrier")
-	var raise_it := func() -> void:
-		if p.dead:
-			return
-		var had := p.shield
-		p.add_shield(p.max_hp * BARRIER_FRAC)
-		st.mine = true
-		p.set_buff(&"prism_barrier", g, HOLD, 1)
-		if p.shield > had + 0.5:
-			st.up_at = G.t
-			_sfx(p, &"shield_up", 0.8, 1.0, true)
-			PrismLook.fx_barrier_up(p)
-			_pulse(p, &"barrier")
-	var on_stage := func(_stage: int) -> void:
-		raise_it.call()
-	var on_update := func(_dt: float) -> void:
-		if G.t - st.last_hurt >= BARRIER_WAIT and p.shield < p.max_hp * BARRIER_FRAC - 0.5:
-			raise_it.call()
-	var on_hurt := func(_h: Hit) -> void:
-		st.last_hurt = G.t
-		if p.shield <= 0.0:
-			p.set_buff(&"prism_barrier", g, BARRIER_WAIT, 0)      # recharge timer
-	var on_break := func(_h: Hit) -> void:
-		if not st.mine:
-			return
-		st.mine = false
-		p.set_buff(&"prism_barrier", g, maxf(BARRIER_WAIT - (G.t - st.last_hurt), 0.0), 0)
-		p.armor_until = maxf(p.armor_until, G.t + BARRIER_ARMOR)  # super armor, the breaking hit included
-		G.haptic(2)
-		_sfx(p, &"shield_break", 0.9, 1.0, true)
-		PrismLook.fx_barrier_break(p)
-		_pulse(p, &"barrier")
-		_nova(p, BARRIER_R, BARRIER_MULT, BARRIER_STUN, BARRIER_KNOCK, &"prism_barrier")
-	var on_draw := func(ci: CanvasItem, _fig: Rig.Joints) -> void:       # behind him: his hands and his weapon stay in sight
-		if st.mine and p.shield > 0.0 and not p.cloaked and not p.dead:
-			PrismLook.draw_barrier(ci, p.shield / maxf(p.max_hp * BARRIER_FRAC, 1.0), G.t - st.up_at, p.draw_face())
-	p.on(&"stage_start", on_stage, &"prism")
-	p.on(&"update", on_update, &"prism")
-	p.on(&"hurt", on_hurt, &"prism")
-	p.on(&"shield_break", on_break, &"prism")
-	p.on(&"draw_back", on_draw, &"prism")
+	(st as PrismsSafe.Bubble).last_hurt = G.t - calm
+	if not (st as PrismsSafe.Bubble).up:
+		p.set_buff(&"prism_barrier", glyph_of(&"barrier"), maxf(PrismsSafe.BUBBLE_WAIT - calm, 0.0), 0)
 
 
 # --- 오뚝이: death is refused once; beating a boss readies it again -------------------------------------------------------------------
@@ -1260,6 +1202,7 @@ class OnceState:
 
 static func _undying(p: Player) -> void:
 	var st := OnceState.new()
+	Untouchable.wear(p)
 	p.vars[&"undying_once"] = st         # the Director stores whether it is spent (a resumed run must not get it back)
 	var g := glyph_of(&"undying")
 	p.set_buff(&"prism_undying", g, HOLD, 1)
@@ -1274,7 +1217,7 @@ static func _undying(p: Player) -> void:
 			return false
 		st.armed = false
 		p.hp = p.max_hp * UNDYING_HP
-		p.set_invuln(UNDYING_INVULN)
+		Untouchable.give(p, UNDYING_INVULN)
 		p.set_buff(&"prism_undying", g, HOLD, 0)
 		p.world.add_slowmo(0.25, UNDYING_SLOW)
 		G.haptic(3)

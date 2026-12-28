@@ -1,6 +1,6 @@
 extends Node
-## Dev tool (--tool=prisms_check): EVERY NUMBER ON A PRISM CARD AGAINST THE ENGINE. Takes each of the forty-six
-## cards through Deck.debug_card(), stages the situation its text describes with real enemies and real hits
+## Dev tool (--tool=prisms_check): EVERY NUMBER ON A PRISM CARD AGAINST THE ENGINE. Takes every one
+## of them through Deck.debug_card(), stages the situation its text describes with real enemies and real hits
 ## (World.strike_*, Player.take_hit, the hero's own swings and skill), and compares what happened with the
 ## number written on the card: with the card, without it, and with its condition not met.
 ##   PROJ=<proj> run.sh 100 --headless -- --tool=prisms_check --play --nosave --noui --stage=5 --job=chain
@@ -588,23 +588,101 @@ func _t_charge() -> void:
 	_ck("without the card", p.cd_skill.left(), 10.0)
 
 
+## Would a blow of 5 % get through to him right now? (Unlike _hurt this asks everything that may protect him.)
+func _open() -> bool:
+	var had := p.hp + p.shield
+	w.hurt_player(p.max_hp * 0.05, p.position + Vector2(0, 40))
+	return p.hp + p.shield < had - 0.001
+
+
 func _t_barrier() -> void:
 	_with()
-	_ck("shield at the start of a round, of max health", p.shield / p.max_hp, 0.08)
 	var a := _foe(Vector2(0, -140))
 	var b := _foe(Vector2(0, -260))
-	_hurt(0.05)
-	_ck("it takes the blow", p.shield / p.max_hp, 0.03, 0.002)
-	_ck("health is whole", p.hp / p.max_hp, 1.0)
-	_hurt(0.05)
+	_ck("no shield: it is a bubble", p.shield, 0.0)
+	_hurt(0.35)
+	_ck("it takes the whole blow", p.hp / p.max_hp, 1.0)
+	_ck("and he is seen in gold", 1.0 if Untouchable.on(p) else 0.0, 1.0)
 	_go(2 * DT)
-	_ck("it broke: the blow in ATK", _sum("tag", &"prism_barrier", a) / p.atk(), 2.0)
+	_ck("it burst: the blow in ATK", _sum("tag", &"prism_barrier", a) / p.atk(), 2.0)
 	_ck("stun", a.stun_t, 0.5, 0.05)
 	_ck("260 away: none", _n("tag", &"prism_barrier", b), 0)
+	_go(0.93)
+	_ck("0.97 s later nothing hurts him", 1.0 if _open() else 0.0, 0.0)
+	_go(0.08)
+	_ck("1.05 s later he can be struck", 1.0 if _open() else 0.0, 1.0)
 	_go(6.8)
-	_ck("6.8 s later", p.shield / p.max_hp, 0.0)
+	_ck("6.8 s after the last blow there is none", 1.0 if _open() else 0.0, 1.0)
+	_go(7.1)
+	_ck("after 7.1 quiet s it takes one again", 1.0 if _open() else 0.0, 0.0)
+	_with()
+	p.emit1(&"stage_start", 6)
+	_hurt(0.05)
+	_go(1.1)
+	_ck("never two of them", 1.0 if _open() else 0.0, 1.0)
+
+
+func _t_ram() -> void:
+	_with()
+	p.input_locked = false
+	var far := _foe(Vector2(0, -PrismsSafe.RAM_NEAR - 60.0))
+	_go(0.2)
+	_ck("nobody near: it waits", 1.0 if Untouchable.on(p) else 0.0, 0.0)
+	var slow := p.stats.get_stat(&"move")
+	_homes[far] = p.position + Vector2(0, -100)
+	_go(2 * DT)
+	var from := G.t
+	_ck("somebody near: it begins", 1.0 if Untouchable.on(p) else 0.0, 1.0)
+	_ck("he runs faster", p.stats.get_stat(&"move") / slow - 1.0, minf(PrismsSafe.RAM_RUN, float(Stats.CAPS[&"move"]) / slow - 1.0), 0.002)
+	_ck("not touched: not hurt", _n("tag", &"prism_ram"), 0)
+	_homes[far] = p.position + Vector2(20, 0)
 	_go(0.3)
-	_ck("7.1 s later", p.shield / p.max_hp, 0.08)
+	_ck("run over: in ATK", _sum("tag", &"prism_ram", far) / p.atk(), PrismsSafe.RAM_MULT)
+	_go(0.3)
+	_ck("again after 0.5 s", _n("tag", &"prism_ram", far), 2)
+	_homes[far] = p.position + Vector2(0, -100)
+	_go(from + 1.9 - G.t)
+	_ck("1.9 s: nothing hurts him", 1.0 if _open() else 0.0, 0.0)
+	_go(from + 2.1 - G.t)
+	_ck("2.1 s: he can be struck", 1.0 if _open() else 0.0, 1.0)
+	_go(from + 8.8 - G.t)
+	_ck("8.8 s: not yet", 1.0 if Untouchable.on(p) else 0.0, 0.0)
+	_go(from + 9.1 - G.t)
+	_ck("9.1 s: again", 1.0 if Untouchable.on(p) else 0.0, 1.0)
+	p.position = Cfg.ARENA.get_center()
+	p.time_up()
+	_ck("the end of the round's time asks nothing", 1.0 if p.dead else 0.0, 1.0)
+
+
+func _t_possum() -> void:
+	_with()
+	var a := _foe(Vector2(0, -120))
+	var b := _foe(Vector2(0, -260))
+	_hurt(0.05)
+	var from := G.t
+	Pad.stick = Vector2.RIGHT
+	_go(0.6)
+	_ck("he lies whatever the thumb does", 1.0 if p.stun_t > 1.0 else 0.0, 1.0)
+	_ck("nothing hurts him there", 1.0 if _open() else 0.0, 0.0)
+	_ck("who is near gapes", 1.0 if a.stare_until > G.t else 0.0, 1.0)
+	_ck("nobody is struck yet", _n("tag", &"prism_possum"), 0)
+	_go(0.2)
+	_ck("up again: the blow in ATK", _sum("tag", &"prism_possum", a) / p.atk(), PrismsSafe.POSSUM_MULT)
+	_ck("stun", a.stun_t, PrismsSafe.POSSUM_STUN, 0.12)
+	_ck("260 away: none", _n("tag", &"prism_possum", b), 0)
+	_go(0.6)
+	Pad.stick = Vector2.ZERO
+	_ck("on his feet he can be struck", 1.0 if _open() else 0.0, 1.0)
+	_ck("not twice in 10 s", 1.0 if Untouchable.on(p) else 0.0, 0.0)
+	_go(from + 10.1 - G.t)
+	_hurt(0.05)
+	from = G.t
+	log_.clear()
+	_go(2.4)
+	_ck("he may lie for 2.4 s", _n("tag", &"prism_possum"), 0)
+	_ck("... and nothing hurts him", 1.0 if _open() else 0.0, 0.0)
+	_go(0.2)
+	_ck("then he gets up by himself", _n("tag", &"prism_possum", a), 1)
 
 
 func _t_undying() -> void:
@@ -994,10 +1072,9 @@ func _t_tab() -> void:
 	_uncared(5.2)
 	_ck("the debt never kills", 1.0 if not p.dead and p.hp > 0.0 else 0.0, 1.0)
 	_new(["prism:barrier", "prism:tab"] as Array[String])
-	var near := _foe(Vector2(0, -90))
-	_hurt(0.09)                              # half of it now, half on the slate: together more than the shield of 8 %
+	_hurt(0.2)
 	_uncared(5.2)
-	_ck("the debt wears a shield off: it bursts as if struck off", _n("tag", &"prism_barrier", near), 1)
+	_ck("what the bubble took is not on the slate", p.hp / p.max_hp, 1.0)
 
 
 func _t_guards() -> void:
