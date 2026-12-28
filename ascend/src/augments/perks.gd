@@ -160,7 +160,7 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_balloon", 0.18, 0.25, 0.36]], "lines": ["스테이지마다 처음 맞을 때 풍선이 대신 터져 피해 -{0}%, 가까운 적은 밀려난다"], "perk": &"balloon"},
 	{"id": &"spring", "name": "용수철 신발", "group": "유", "build": "기동", "weight": 12.0, "glyph": "용",
 		"mods": [[&"fx_spring", 0.26, 0.36, 0.50], [&"fx_spring_dmg", 2.5, 3.5, 5.0]],
-		"lines": ["벽으로 달려가면 튕겨 난다. 내려선 뒤 1초까지 이동 속도 +{0}%, 받는 피해도 그만큼 감소", "내려선 곳의 적을 밟아 피해 {1}%"], "perk": &"spring"},
+		"lines": ["벽으로 달려가면 튕겨 나와 1초 동안 이동 속도 +{0}%, 받는 피해 -{0}%", "내려선 곳의 적을 밟아 피해 {1}%"], "perk": &"spring"},
 	{"id": &"star", "name": "별 줍기", "group": "공", "build": "", "weight": 12.0, "glyph": "별",
 		"mods": [[&"fx_star", 0.09, 0.13, 0.18]], "lines": ["스테이지마다 별이 하나 떨어진다. 8초 안에 주우면 스테이지 끝까지 피해 +{0}%"], "perk": &"star"},
 	{"id": &"flick", "name": "딱밤", "group": "방", "build": "생존", "weight": 12.0, "glyph": "딱",

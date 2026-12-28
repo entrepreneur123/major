@@ -1679,7 +1679,8 @@ func _t_copycat() -> void:
 	for r in log_:
 		if r.src == &"basic":
 			own += float(r.amt)
-	_ck("the job's own swings: the share", _sum("tag", &"prism_copycat") / maxf(own, 0.01), 0.55, 0.02)
+	# (a swing whose enemies are all gone a second later is copied into the air: up to a seventeenth of them, as ever)
+	_ck("the job's own swings: of what they are worth", _sum("tag", &"prism_copycat") / maxf(own, 0.01) / PrismsToys.COPY_SHARE, 1.0, 0.057)
 
 
 func _t_giant() -> void:

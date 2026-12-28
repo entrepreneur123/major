@@ -326,5 +326,6 @@ func _g_toys() -> void:
 		if tag.begins_with("toy_"):
 			seen[tag] = int(seen.get(tag, 0)) + 1
 			echoes += int(r.echo)
+	seen.erase("toy_spring")                 # (only a job that runs at a wall in here is flung)
 	_ck("toys: all six that hit did (%s)" % str(seen), seen.size(), 6.0)
 	_ck("toys: no plaything is repeated", echoes, 0.0)
