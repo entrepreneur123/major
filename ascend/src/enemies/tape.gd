@@ -336,7 +336,7 @@ const KEPT_T: Array[StringName] = [&"_lay_at", &"_hit_at"]            # (moments
 func keep() -> Dictionary:
 	var d := FightSave.take(self, KEPT, KEPT_T)
 	d["c"] = [_c.x, Cfg.unplace_y(_c.y)]
-	d["wall"] = world.snags.filter(func(s: Snag) -> bool: return s.gone_at < 0.0).find(_wall)
+	d["wall"] = world.snags.filter(func(s: Snag) -> bool: return s.gone_at < 0.0).find(_wall) if is_instance_valid(_wall) else -1
 	keep_wind(d, [&"wind"])
 	keep_after(d, [&"rest"])
 	return d
