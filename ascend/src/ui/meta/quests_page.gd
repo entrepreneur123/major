@@ -10,7 +10,7 @@ extends UiScreen
 ##     ╰─────────────────────────────────────╯
 ##     (  닫기  ) (        모두 받기        )       everything that waits under the open tab
 ##
-## A row of 직업 opens the page of that character (jobs_page), one whose quest is done takes him there. What is taken flies up to
+## A row of 직업 says who it gives; it opens the page of that character (jobs_page), one whose quest is done takes him there. What is taken flies up to
 ## what he has, and that counts up: half a second, one sound.
 
 const GAP := 10.0
@@ -22,6 +22,7 @@ const FLY := 0.42                  # s a coin is under way ...
 const EACH := 0.045                # ... and so much later the next one leaves
 const FLOCK := 5
 const COUNT := 0.5
+const TAKE_W := 150.0              # 받기 on a row
 const SHIRT := 34.0                # the little shirt before the name of a skin
 const LEAN := {&"fisher": -20.0, &"medic": -14.0, &"cook": -6.0, &"axe": 10.0}       # what he holds out needs room in his corner
 
@@ -34,6 +35,7 @@ class Air extends Control:
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		material = Ink.mat()
 
 	func _draw() -> void:
 		page.call(&"_draw_fly", self)
@@ -60,8 +62,12 @@ var _air: Air
 var _home := {}                    # currency -> where it stands in the header
 
 
+## `args`: {"tab"} opens that one, {"ready": true} the first in which something waits, the characters before all others.
 func setup(args: Dictionary = {}) -> void:
 	_tab = clampi(int(args.get("tab", _tab)), TODAY, FEATS)
+	if args.has("ready"):
+		for i: int in [FEATS, WEEK, TODAY, JOBS]:
+			_tab = i if waiting(i) > 0 else _tab
 	for i in TABS.size():
 		var b := add_button(StringName("tab%d" % i), TABS[i])
 		b.fs = UiKit.T_BODY
@@ -129,7 +135,7 @@ func layout() -> void:
 func _read() -> void:
 	_rows = rows_of(_tab)
 	for q in _rows:
-		q["fs"] = UiKit.fit(String(q.text), UiKit.T_BODY, _text_w(q), false, 18)
+		q["fs"] = UiKit.fit(String(q.text), UiKit.T_CAP if _tab == JOBS else UiKit.T_BODY, _text_w(q), false, 18)
 	for i in _b_tabs.size():
 		var n := waiting(i)
 		_b_tabs[i].set_label(TABS[i] if n == 0 else "%s %d" % [TABS[i], n])
@@ -153,9 +159,9 @@ func _say_left() -> void:
 			_left = "단계마다 한 번씩 받습니다"
 
 
-## The room a row's text has: what it pays stands beside it.
+## The room a row's text has: what it pays stands beside it, or (직업) the button that takes him, or the tick.
 func _text_w(q: Dictionary) -> float:
-	return _col.y - PAD * 2.0 - _lead() - _pay_w(q.pay) - 24.0
+	return _col.y - PAD * 2.0 - _lead() - (_pay_w(q.pay) + 24.0 if _tab != JOBS else TAKE_W + 20.0 if q.done and not q.got else 48.0 if q.got else 0.0)
 
 
 func _lead() -> float:
@@ -210,9 +216,11 @@ func tick(dt: float) -> void:
 
 # --- taking -----------------------------------------------------------------------------------------------------
 
-func _take(rows: Array[Dictionary]) -> void:
+## `all`: every step of a feat that is ready, not only the one that is open.
+func _take(rows: Array[Dictionary], all: bool = false) -> void:
 	if rows.is_empty():
 		return
+	var skins: Array[StringName] = []
 	var before := {Acct.COIN: Acct.have(Acct.COIN), Acct.GEM: Acct.have(Acct.GEM)}
 	_fly.clear()
 	for q in rows:
@@ -226,7 +234,12 @@ func _take(rows: Array[Dictionary]) -> void:
 			JOBS:
 				Chars.claim(q.id)
 			FEATS:
-				pay = Quests.claim_feat(q.id)
+				var step := Quests.claim_feat(q.id)
+				while not step.is_empty():
+					if step.has("skin"):
+						skins.append(step.skin)
+					pay.merge(step)
+					step = Quests.claim_feat(q.id) if all else {}
 		for cur: StringName in [Acct.COIN, Acct.GEM]:
 			if pay.has(String(cur)):
 				for i in FLOCK:
@@ -238,6 +251,20 @@ func _take(rows: Array[Dictionary]) -> void:
 	G.haptic(1)
 	_read()
 	touch_anim(FLY + EACH * FLOCK + COUNT)
+	_show_skins(skins)
+
+
+## A skin came with it: what it is, and whether he puts it on now. One after the other.
+func _show_skins(ids: Array[StringName]) -> void:
+	if ids.is_empty():
+		return
+	var id: StringName = ids.pop_front()
+	BuySheet.open(ui, {"skin": id, "title": "%s: 받았습니다" % Skins.name_of(id), "chip": Skins.grade_of(id), "yes": "입기", "no": "닫기",
+		"lines": ["업적으로 받은 꾸미기입니다. 꾸미기에서 언제든 입을 수 있습니다."]}, func(yes: bool) -> void:
+			if yes:
+				Skins.wear(int(Skins.row(id).slot), id)
+				Sfx.play(&"ui_confirm")
+			_show_skins(ids))
 
 
 func _tap_row(y: float) -> void:
@@ -284,10 +311,10 @@ func tapped(pos: Vector2) -> void:
 func pressed_button(id: StringName) -> void:
 	match id:
 		&"close":
-			ui.open_title()
+			ui.leave_page()
 			return
 		&"all":
-			_take(_rows.filter(func(q: Dictionary) -> bool: return q.done and not q.got))
+			_take(_rows.filter(func(q: Dictionary) -> bool: return q.done and not q.got), true)
 		_:
 			_tab = int(String(id).substr(3))
 			_list.to_top()
@@ -301,7 +328,7 @@ func key(code: int) -> void:
 
 
 func back() -> bool:
-	ui.open_title()
+	ui.leave_page()
 	return true
 
 
@@ -354,24 +381,24 @@ func _draw_row(ci: CanvasItem, r: Rect2, q: Dictionary) -> void:
 		if JobDB.known(q.id):
 			CardArt.figure(ci, q.id, Vector2(x + 34.0 + float(LEAN.get(q.id, 0.0)), r.end.y - 22.0), 0.7, 0.0)
 		x += _lead()
+		var who := JobDB.name_of(q.id)
+		UiKit.text(ci, x, y - 6.0, who, UiKit.T_BODY, ink, false)
+		Rarity.chip(ci, x + UiKit.tw(who, UiKit.T_BODY, false) + 14.0, y - 7.0, JobDB.rarity(q.id), 18)
+		y += 30.0
 	UiKit.text(ci, x, y + float(UiKit.T_BODY - int(q.fs)) * 0.5, String(q.text), int(q.fs), ink, false)
 	var by := r.end.y - 38.0
 	if wait:
-		var slab := Rect2(right - 150.0, r.get_center().y - 34.0, 150.0, 68.0)
+		var slab := Rect2(right - TAKE_W, r.get_center().y - 34.0, TAKE_W, 68.0)
 		UiKit.slab(ci, slab, UiKit.DONE)
 		UiKit.text(ci, slab.get_center().x - 6.0, slab.get_center().y - float(UiKit.T_BODY) * 0.5, "받기", UiKit.T_BODY, UiKit.PAPER, false, UiKit.C)
 		right = slab.position.x - 20.0
 		_draw_pay(ci, x, by - 8.0, q.pay, UiKit.L)
-		if _tab == JOBS:
-			UiKit.text(ci, x, by - 6.0, JobDB.name_of(q.id), UiKit.T_BODY, UiKit.INK, false)
 		return
 	if got:
 		UiKit.check(ci, Vector2(right - 16.0, r.get_center().y), 15.0, UiKit.DONE)
-		UiKit.text(ci, x, by - 6.0, "%s · 내 직업" % JobDB.name_of(q.id) if _tab == JOBS else "모두 달성" if _tab == FEATS else "받음", UiKit.T_CAP, UiKit.GREY, false)
+		UiKit.text(ci, x, by - 6.0, "내 직업" if _tab == JOBS else "모두 달성" if _tab == FEATS else "받음", UiKit.T_CAP, UiKit.GREY, false)
 		return
 	_draw_pay(ci, right, y, q.pay, UiKit.R)
-	if _tab == JOBS:
-		Rarity.chip(ci, right, y - 2.0, JobDB.rarity(q.id), 18, true)
 	var count := "%s / %s" % [TallyRows.num(q.at), TallyRows.num(q.of)]
 	var cw := UiKit.tw(count, UiKit.T_CAP, false)
 	UiKit.bar(ci, Rect2(x, by, right - x - cw - 18.0, 14.0), float(q.at) / maxf(float(q.of), 1.0), UiKit.INK)

@@ -10,10 +10,11 @@ extends UiScreen
 ##
 ## A tile opens the PAGE of the job: the hero himself, who stands, strikes his combo and casts his skill in turn; what he is good
 ## and bad at and everything he can do, in numbers; how far he was got in each land. Under it the ONE thing that can be done with
-## him: 이 직업으로 (he is taken, and the home page comes back with him on it) / 받기 / buy him / to the shop.
+## him: 이 직업으로 하기 (he is taken, and the home page comes back with him on it) / 받기 / buy him / to the shop.
 ##
 ## args: {"id"} opens that job's page at once, {"take": true} takes him if his quest is done (from the page of the quests).
-## Android back: page → list → home.
+## Android back: page → list → where one came from. A page that was opened by its {"id"} leads back at once, unless {"list": true} says
+## that he had come to it from the list.
 
 const GAP := 10.0
 const COLS := 3
@@ -56,6 +57,7 @@ var _list: DragSheet
 var _sheet: DragSheet
 var _touch := 0
 var _take := false                     # he was called to be taken: as soon as the page is there
+var _alone := false                    # the page was opened by itself, not from the list
 var _tile_w := 0.0
 var _said: Array[PackedStringArray] = []   # by job: its quest, broken into lines as wide as a tile
 var _rows: Array[Dictionary] = []      # the open page's words, laid out
@@ -102,6 +104,11 @@ func setup(args: Dictionary = {}) -> void:
 		_page = _ids.find(id)
 		_meet()
 		_take = bool(args.get("take", false))
+		_alone = not bool(args.get("list", false))
+
+
+func place() -> Dictionary:
+	return {"id": _ids[_page], "list": not _alone} if _page >= 0 else {}
 
 
 static func state(id: StringName) -> int:
@@ -154,16 +161,13 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 	match st:
 		HIS:
 			var on := id == Chars.chosen()
-			_b_act.set_label("고른 직업" if on else "이 직업으로")
+			_b_act.set_label("이 직업으로 하는 중" if on else "이 직업으로 하기")
 			_b_act.enabled = not on
 		WON:
 			_b_act.set_label("받기")
 			_b_act.accent = UiKit.DONE
 		QUEST:
-			var p := Chars.price(id)
-			var short: int = int(p[1]) - Acct.have(p[0])
-			_b_act.enabled = short <= 0
-			_b_act.set_label("%s으로 바로 사기" % Chars.price_word(id) if short <= 0 else "%s · %s 모자람" % [Chars.price_word(id), TallyRows.num(short)])
+			_b_act.set_label("%s으로 바로 사기" % Chars.price_word(id))
 		SHOP_ONLY:
 			_b_act.set_label("상점으로 · %s" % Chars.price_word(id))
 	_need_h = 78.0 if st == QUEST or st == WON else 0.0
@@ -244,7 +248,7 @@ func _write(id: StringName, inner: float) -> float:
 			_add("num", y, {"s": Land.label(n), "v": "%s %d" % [UiKit.ROUND_WORD, far]})
 			y += LINE_H
 	if not been:
-		y = _lines(y, "아직 이 직업으로 싸운 적이 없다", inner, UiKit.GREY)
+		y = _lines(y, "이 직업의 기록 없음", inner, UiKit.GREY)
 	return y
 
 
@@ -366,7 +370,7 @@ func _greet() -> void:
 	_move = 0
 	_move_t = 0.0
 	var n := _moves.size()
-	_learn(_hero.win_clip(), "내 직업이 되었다", 0.0)
+	_learn(_hero.win_clip(), "이제 내 직업입니다", 0.0)
 	if _moves.size() > n:
 		_moves.push_front(_moves.pop_back())      # (he is glad, once: then he goes on with his combo)
 		_moves[0]["once"] = true
@@ -388,10 +392,11 @@ func _act() -> void:
 			if Chars.claim(id):
 				_greet()
 		QUEST:
-			if not Chars.can_buy(id):
-				return
 			var p := Chars.price(id)
-			AskSheet.ask(ui, "%s · 바로 사기" % JobDB.name_of(id), ["%s을 씁니다. 남는 코인은 %s입니다." % [Chars.price_word(id), TallyRows.num(Acct.have(p[0]) - int(p[1]))]], "사기", _buy.bind(id))
+			if not Chars.can_buy(id):
+				BuySheet.short(ui, p[0], int(p[1]) - Acct.have(p[0]))
+				return
+			AskSheet.ask(ui, "%s · 바로 사기" % JobDB.name_of(id), ["%s을 씁니다. 남는 코인은 %s입니다." % [Chars.price_word(id), MetaArt.num(Acct.have(p[0]) - int(p[1]))]], "사기", _buy.bind(id))
 		SHOP_ONLY:
 			if not ui.open_page(SHOP, {"tab": &"chars"}):
 				_b_act.deny()
@@ -438,15 +443,18 @@ func _tap_tile(at: Vector2) -> void:
 		if _tile(i).has_point(at) and JobDB.known(_ids[i]):
 			Sfx.play(&"ui_tap", 0.6)
 			_open(i)
+			if state(_ids[i]) == WON:
+				_act()                      # (the tile said 받기)
 			return
 
 
 func pressed_button(id: StringName) -> void:
 	match id:
 		&"close":
-			ui.open_title()
+			ui.leave_page()
 			return
 		&"list":
+			_alone = false
 			_open(-1)
 		&"prev", &"next":
 			_open(posmod(_page + (-1 if id == &"prev" else 1), _ids.size()))
@@ -461,10 +469,10 @@ func key(code: int) -> void:
 
 
 func back() -> bool:
-	if _page >= 0:
+	if _page >= 0 and not _alone:
 		_open(-1)
 	else:
-		ui.open_title()
+		ui.leave_page()
 	return true
 
 
@@ -576,7 +584,7 @@ func _draw_tile(ci: CanvasItem, r: Rect2, id: StringName, said: PackedStringArra
 			UiKit.bar(ci, Rect2(r.position.x + 14.0, by, r.size.x - 38.0 - cw, 11.0), float(at[0]) / maxf(float(at[1]), 1.0), UiKit.INK, 2.0)
 			UiKit.text(ci, r.end.x - 14.0, by - 4.0, count, 18, UiKit.INK, false, UiKit.R)
 		SHOP_ONLY:
-			UiKit.text(ci, cx, y, "상점에만 있다", UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
+			UiKit.text(ci, cx, y, "상점에서만", UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
 			var p := Chars.price(id)
 			MetaArt.price(ci, cx, y + 32.0, p[0], int(p[1]), UiKit.T_BODY, UiKit.INK, UiKit.C)
 
