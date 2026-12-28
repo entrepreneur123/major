@@ -661,6 +661,56 @@ func _t_barrier() -> void:
 	_hurt(0.05)
 	_go(1.1)
 	_ck("never two of them", 1.0 if _open() else 0.0, 1.0)
+	# a blow the bubble or one of the three shields stops is none for the balloon, and one that 방패 막기 stops none for the shields:
+	# whichever he took first
+	_new(["stat:balloon:1"] as Array[String])
+	var less := _hurt(0.2)
+	for other: String in ["barrier", "guards"]:
+		for cards: Array in [["prism:" + other, "stat:balloon:1"], ["stat:balloon:1", "prism:" + other]]:
+			_new(Array(cards, TYPE_STRING, &"", null))
+			for i in (PrismsMore.GUARDS if other == "guards" else 1):
+				_ck("%s, blow %d: nothing" % [str(cards), i + 1], _hurt(0.2), 0.0)
+			_ck("   and the balloon is still there", _hurt(0.2), less)
+	if job != &"knight":
+		for cards: Array in [["prism:guards", "legacy:knight:block"], ["legacy:knight:block", "prism:guards"]]:
+			_new(Array(cards, TYPE_STRING, &"", null))
+			_ck("%s: nothing" % str(cards), _hurt(0.2), 0.0)
+			_ck("   and no shield is spent on it", int(p.vars.get(&"prism_guards_left", 0)), PrismsMore.GUARDS)
+	# he is left while he is in gold, and the next run has no such card: its clock begins anew, and nothing may be left of the old one
+	_with()
+	G.t = 90.0                              # (the knight's own block sleeps till 99: quiet_job)
+	_hurt(0.2)
+	await _frames(2)
+	_ck("in gold", 1.0 if _coat() else 0.0, 1.0)
+	_new([])
+	await _frames(2)
+	_ck("the next run begins without", 1.0 if _coat() else 0.0, 0.0)
+	_with()
+	_hurt(0.2)
+	await _frames(2)
+	_ck("... and one with the card wears it as ever", 1.0 if _coat() else 0.0, 1.0)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+## Does the gold round him hang on the screen?
+func _coat() -> bool:
+	var c := p.get_node_or_null(^"Untouchable") as Node2D
+	return c != null and c.visible
+
+
+## What a run that is left and taken up again does to him (Save.run "hero" and "keep"), with these cards.
+func _leave_and_resume(cards: Array[String]) -> void:
+	FightSave.begin(G.t)
+	var kept := p.pack_keeps()
+	var hero := FightSave.pack_hero(p)
+	_new(cards)
+	FightSave.begin(G.t)
+	FightSave.unpack_hero(p, hero)
+	p.unpack_keeps(kept)
 
 
 func _t_ram() -> void:
@@ -729,6 +779,54 @@ func _t_possum() -> void:
 	_ck("... and nothing hurts him", 1.0 if _open() else 0.0, 0.0)
 	_go(0.2)
 	_ck("then he gets up by himself", _n("tag", &"prism_possum", a), 1)
+	# a skill goes on, whether a blow could stop him in it or not; a plain swing no blow could stop is over
+	for armor: bool in [false, true]:
+		_with()
+		var act := {"id": &"check", "kind": &"skill", "dur": 3.0}
+		if armor:
+			act["armor"] = [0.0, 1.0]
+		p.start_action(act)
+		_ck("in a skill (armour %s): the blow hurts in full" % armor, _hurt(0.05) / 0.05, 1.0)
+		_ck("... and he stands", 1.0 if p.stun_t > 0.5 else 0.0, 0.0)
+	_with()
+	p.start_action({"id": &"check", "kind": &"basic", "dur": 3.0, "armor": [0.0, 1.0]})
+	_hurt(0.05)
+	_ck("in a swing no blow stops: he lies", 1.0 if p.stun_t > 2.0 else 0.0, 1.0)
+	_ck("... and strikes nobody from there", 1.0 if p.acting() else 0.0, 0.0)
+	# left while he lies there: he goes on lying, and gets up as ever
+	_with()
+	_hurt(0.05)
+	_go(0.3)
+	_leave_and_resume(["prism:possum"] as Array[String])
+	a = _foe(Vector2(0, -120))
+	Pad.stick = Vector2.RIGHT
+	_go(0.3)
+	_ck("taken up again: he lies", 1.0 if p.stun_t > 0.5 else 0.0, 1.0)
+	_ck("... nothing hurts him", 1.0 if _open() else 0.0, 0.0)
+	_go(0.2)
+	Pad.stick = Vector2.ZERO
+	_ck("... and up he jumps", _sum("tag", &"prism_possum", a) / p.atk(), PrismsSafe.POSSUM_MULT)
+	# what another card has given him goes on when he gets up
+	_new(["stat:timeout:2", "prism:possum"] as Array[String])
+	p.hp = p.max_hp * 0.3
+	_hurt(0.05)
+	from = G.t
+	Pad.stick = Vector2.RIGHT
+	_go(2.1)
+	_ck("타임! goes on when he is up: 2.1 s", 1.0 if _open() else 0.0, 0.0)
+	_go(from + 2.3 - G.t)
+	Pad.stick = Vector2.ZERO
+	_ck("... 2.3 s", 1.0 if _open() else 0.0, 1.0)
+	# 씨름꾼 leaves him where he lies
+	_with()
+	var big := _foe(Vector2(-90, 0), 4000.0, &"sumo")
+	_homes.erase(big)
+	p.input_locked = false
+	big.call(&"_start_grab")
+	_go(1.0)
+	p.input_locked = true
+	_ck("the wrestler's hands reached him, and he lies", 1.0 if p.stun_t > 1.0 else 0.0, 1.0)
+	_ck("... on the floor, not in them", p.z, 0.0)
 
 
 func _t_undying() -> void:
@@ -1129,10 +1227,12 @@ func _t_tab() -> void:
 	_hurt(0.2)
 	_uncared(5.2)
 	_ck("the debt never kills", 1.0 if not p.dead and p.hp > 0.0 else 0.0, 1.0)
-	_new(["prism:barrier", "prism:tab"] as Array[String])
-	_hurt(0.2)
-	_uncared(5.2)
-	_ck("what the bubble took is not on the slate", p.hp / p.max_hp, 1.0)
+	for other: String in ["barrier", "guards"]:
+		for cards: Array in [["prism:" + other, "prism:tab"], ["prism:tab", "prism:" + other]]:
+			_new(Array(cards, TYPE_STRING, &"", null))
+			_hurt(0.2)
+			_uncared(5.2)
+			_ck("what %s took is not on the slate (%s first)" % [other, cards[0]], p.hp / p.max_hp, 1.0)
 
 
 func _t_guards() -> void:

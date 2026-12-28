@@ -1087,7 +1087,7 @@ static func _umbrella(p: Player) -> void:
 				continue
 			s.dead = true
 			_brolly_back(p, st, v, -s.vel.normalized()), PRISM)
-	p.on_early(&"pre_hurt", func(h: Hit) -> void:
+	p.on(&"pre_hurt", func(h: Hit) -> void:
 		var v := _brolly_line(p)
 		if h.amount <= 0.0:
 			return
@@ -1105,7 +1105,7 @@ static func _umbrella(p: Player) -> void:
 		h.amount = 0.0
 		p.mercy_until = G.t + Cfg.MERCY_TIME
 		p.invuln_until = maxf(p.invuln_until, p.mercy_until)
-		_brolly_back(p, st, v, v.normalized()), PRISM)
+		_brolly_back(p, st, v, v.normalized()), &"prism_umbrella")
 	p.on(&"draw_back", func(ci: CanvasItem, fig: Rig.Joints) -> void:
 		ToysLook.draw_brolly(ci, fig, st, p.job_accent()), PRISM)
 

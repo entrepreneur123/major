@@ -426,11 +426,21 @@ static func _plain(rows: Dictionary) -> Dictionary:
 	return out
 
 
+## (What a card dealt that is gone since stands under the one that took its place, as the card itself does: Deck.debug_card.)
 static func _named(raw: Variant) -> Dictionary:
 	var out := {}
 	if raw is Dictionary:
 		for k: Variant in raw:
 			var x := float(raw[k])
 			if x > 0.0 and is_finite(x):
-				out[StringName(String(k))] = x
+				var key := _key_now(String(k))
+				out[key] = float(out.get(key, 0.0)) + x
 	return out
+
+
+static func _key_now(key: String) -> StringName:
+	if key.begins_with("stat:"):
+		return StringName("stat:" + String(Perks.current(StringName(key.trim_prefix("stat:")))))
+	if key.begins_with("prism:"):
+		return StringName("prism:" + String(Prisms.current(StringName(key.trim_prefix("prism:")))))
+	return StringName(key)

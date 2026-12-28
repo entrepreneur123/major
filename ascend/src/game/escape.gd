@@ -56,7 +56,7 @@ static func routes(w: World, cand: Telegraph = null, speed: float = WALK, delay:
 	var p := w.player
 	_p0 = p.position
 	_delay = maxf(delay, p.stun_t)
-	_inv = maxf(0.0, p.invuln_until - G.t)
+	_inv = maxf(0.0, maxf(p.invuln_until, p.held_until()) - G.t)
 	_drift = Vector2.ZERO
 	_drift_t = 0.0
 	if p.push != Vector2.ZERO:

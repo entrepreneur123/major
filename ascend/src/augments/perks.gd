@@ -21,7 +21,8 @@ class_name Perks
 ##   "needs"  "skill" = only dealt while the hero has a skill button
 ##            "proc"  = only dealt while his trait / prisms really do damage (Growth's meter)
 ##   "within" px: only dealt to a job that starts its basic attack from no further away than this. The card asks for enemies
-##            next to him, and a shooter hardly ever has any (measured: 바짝 붙기 +0.2 % for the archer, +9 % for the ninja)
+##            next to him, or on his heels, and a shooter hardly ever has any (measured: 바짝 붙기 +0.2 % for the archer, +9 % for
+##            the ninja; 달리며 베기 3 .. 5 % for the four shooters, 6 .. 15 % for all others; 바나나 껍질 1 .. 3 % and 2 .. 6 %)
 ##
 ## HOW A RULE IS WRITTEN. start(id, p) runs once per run, when the first copy is taken. It registers hooks
 ## with owner &"perk" and reads its strength from the sheet EVERY time (p.stats.get_stat(&"fx_…")): then a
@@ -77,7 +78,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"still", "name": "제자리 공격", "group": "공", "build": "평타", "weight": 8.0, "glyph": "섬",
 		"mods": [[&"fx_still", 0.22, 0.32, 0.46]], "lines": ["멈춰 서 있는 동안 공격 속도 +{0}%"], "perk": &"still"},
 	{"id": &"stand", "name": "버티기", "group": "방", "build": "생존", "weight": 8.0, "glyph": "버",
-		"mods": [[&"fx_stand", 0.12, 0.18, 0.26]], "lines": ["멈춰 서 있는 동안 받는 피해 -{0}%, 밀리지도 않는다"], "perk": &"stand"},
+		"mods": [[&"fx_stand", 0.12, 0.18, 0.26]], "lines": ["멈춰 서 있는 동안 받는 피해 -{0}%", "밀리지도 않는다"], "perk": &"stand"},
 	# --- whom he hits ---
 	{"id": &"opener", "name": "첫 타격", "group": "공", "build": "", "weight": 8.0, "glyph": "첫",
 		"mods": [[&"fx_opener", 0.26, 0.38, 0.55]], "lines": ["체력이 가득 찬 적에게 피해 +{0}%"], "perk": &"opener"},
@@ -127,7 +128,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"mercy", "name": "한 대면 됐지", "group": "방", "build": "생존", "weight": 8.0, "glyph": "됐",
 		"mods": [[&"fx_mercy", 0.30, 0.45, 0.70]], "units": ["n"], "lines": ["맞고 나서 무적인 시간이 {0}초 길어진다"], "perk": &"mercy"},
 	{"id": &"timeout", "name": "타임!", "group": "방", "build": "생존", "weight": 8.0, "glyph": "타",
-		"mods": [[&"fx_timeout", 1.0, 1.5, 2.2]], "units": ["n"], "lines": ["체력 30% 아래에서 맞으면 {0}초 무적, 스테이지마다 한 번"], "perk": &"timeout"},
+		"mods": [[&"fx_timeout", 1.0, 1.5, 2.2]], "units": ["n"], "lines": ["맞고 체력이 30% 아래면 {0}초 무적", "스테이지마다 한 번"], "perk": &"timeout"},
 	{"id": &"hush", "name": "방해 금지", "group": "방", "build": "스킬", "weight": 8.0, "glyph": "금", "needs": "skill",
 		"mods": [[&"fx_hush", 0.30, 0.40, 0.60]], "units": ["n"], "lines": ["스킬을 쓰면 {0}초 동안 무적, 4초에 한 번"], "perk": &"hush"},
 	# --- moving and casting ---
@@ -140,10 +141,10 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"prompt", "name": "스킬 바로 쓰기", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "바", "needs": "skill",
 		"mods": [[&"fx_prompt", 2.0, 3.0, 4.0], [&"skill_dmg", 0.14, 0.20, 0.30]], "units": ["n", ""], "lines": ["스킬이 준비되고 1초 안에 쓰면 쿨타임 -{0}초", "스킬 피해 +{1}%"], "perk": &"prompt"},
 	# --- playthings: one sees them on the floor (PerksToys) ---
-	{"id": &"slip", "name": "바나나 껍질", "group": "유", "build": "기동", "weight": 12.0, "glyph": "바",
+	{"id": &"slip", "name": "바나나 껍질", "group": "유", "build": "기동", "weight": 12.0, "glyph": "바", "within": 240.0,
 		"mods": [[&"fx_slip", 0.333333, 0.416667, 0.555556]], "units": ["every"], "lines": ["달리면 {0}초마다 껍질을 흘린다. 밟은 적은 넘어져 피해 600%, 옆 적도 넘어진다"], "perk": &"slip"},
 	{"id": &"splash", "name": "물풍선", "group": "공", "build": "스킬", "weight": 12.0, "glyph": "물", "needs": "skill",
-		"mods": [[&"fx_splash", 1.3, 1.9, 2.8]], "lines": ["스킬을 쓰면 물풍선도 던진다. 피해 {0}%, 젖은 적은 2초 느려진다"], "perk": &"splash"},
+		"mods": [[&"fx_splash", 1.3, 1.9, 2.8]], "lines": ["스킬을 쓰면 물풍선도 던져 피해 {0}%", "젖은 적은 2초 느려진다"], "perk": &"splash"},
 	{"id": &"snow", "name": "눈덩이", "group": "공", "build": "기동", "weight": 12.0, "glyph": "눈",
 		"mods": [[&"fx_snow", 1.1, 1.5, 2.2]], "lines": ["달리면 눈덩이가 커지고, 멈추면 굴러가 피해 {0}%"], "perk": &"snow"},
 	{"id": &"coins", "name": "동전 줍기", "group": "공", "build": "치명", "weight": 12.0, "glyph": "동",
@@ -153,11 +154,11 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"scare", "name": "허수아비", "group": "방", "build": "스킬", "weight": 12.0, "glyph": "허", "needs": "skill",
 		"mods": [[&"fx_scare", 1.6, 2.0, 2.5]], "units": ["n"], "lines": ["스킬을 쓴 자리에 {0}초 동안 허수아비가 서서 적을 속인다"], "perk": &"scare"},
 	{"id": &"plane", "name": "종이비행기", "group": "공", "build": "특성", "weight": 12.0, "glyph": "종",
-		"mods": [[&"fx_plane", 0.142857, 0.166667, 0.20]], "units": ["every"], "lines": ["{0}초마다 종이비행기가 가장 먼 적에게 피해 750%"], "perk": &"plane"},
+		"mods": [[&"fx_plane", 0.142857, 0.166667, 0.20]], "units": ["every"], "lines": ["{0}초마다 종이비행기를 날린다", "가장 먼 적에게 피해 750%"], "perk": &"plane"},
 	{"id": &"close", "name": "아슬아슬", "group": "유", "build": "스킬", "weight": 12.0, "glyph": "아", "needs": "skill",
 		"mods": [[&"fx_close", 1.0, 1.5, 2.2], [&"skill_dmg", 0.14, 0.20, 0.30]], "units": ["n", ""], "lines": ["아슬아슬하게 피하면 스킬 쿨타임 -{0}초", "스킬 피해 +{1}%"], "perk": &"close"},
 	{"id": &"balloon", "name": "풍선", "group": "방", "build": "생존", "weight": 12.0, "glyph": "풍",
-		"mods": [[&"fx_balloon", 0.18, 0.25, 0.36]], "lines": ["스테이지마다 처음 맞을 때 풍선이 대신 터져 피해 -{0}%, 가까운 적은 밀려난다"], "perk": &"balloon"},
+		"mods": [[&"fx_balloon", 0.18, 0.25, 0.36]], "lines": ["스테이지마다 처음 맞을 때 피해 -{0}%", "가까운 적은 밀려나고 0.4초 기절한다"], "perk": &"balloon"},
 	{"id": &"spring", "name": "용수철 신발", "group": "유", "build": "기동", "weight": 12.0, "glyph": "용",
 		"mods": [[&"fx_spring", 0.26, 0.36, 0.50], [&"fx_spring_dmg", 2.5, 3.5, 5.0]],
 		"lines": ["벽에 튕기면 1초 동안 이동 속도·방어 +{0}%", "내려서며 밟은 적에게 피해 {1}%"], "perk": &"spring"},
@@ -209,6 +210,8 @@ const CROWD_N := 3                  # enemies ...
 const CROWD_R := 120.0              # ... this close: px from the hero to their edge (as 주먹세례)
 const PROMPT_TIME := 1.0
 const PROC_SHARE := 0.10            # share of his damage that must come from procs for a "proc" card: +36 % of less is not felt
+## ... and the jobs whose own trait deals no damage of that kind at all (measured, cards_meter "own": 0.0 to 0.4 %)
+const PROC_NONE: Array[StringName] = [&"archer", &"batter", &"boxer", &"carp", &"medic"]
 const TIMEOUT_AT := 0.30             # share of his health: a blow that leaves him less than this
 const HUSH_GAP := 4.0               # s from one to the next, however fast his skills come back
 const CUE_GAP := 0.6                # seconds between two cues, whichever rules they belong to
@@ -235,8 +238,17 @@ static func allowed(c: Dictionary, p: Player) -> bool:
 			return p.job != null and p.job.skill_label != ""
 		"proc":
 			var st := Growth.attach(p)
-			return st.total <= 0.0 or st.proc >= st.total * PROC_SHARE
+			if st.total <= 0.0:                # (a run that begins further on: all its cards are dealt before the first blow)
+				return _some_proc(p)
+			return st.proc >= st.total * PROC_SHARE
 	return true
+
+
+## Nothing has been measured yet: does his trait deal damage that could be raised, or a prism he has?
+static func _some_proc(p: Player) -> bool:
+	if p.job != null and not p.job.id in PROC_NONE:
+		return true
+	return Prisms.LIST.any(func(d: Dictionary) -> bool: return d.group == "공" and d.build == "특성" and p.vars.has(StringName("prism_on_" + String(d.id))))
 
 
 ## Switch a rule on (once per run).
@@ -694,23 +706,35 @@ static func _timeout(p: Player) -> void:
 	p.keep_vars(&"perk_timeout", spent, [0])
 	Untouchable.wear(p)
 	p.on(&"stage_start", func(_stage: int) -> void: spent[0] = false, OWNER)
-	p.on(&"hurt", func(_h: Hit) -> void:
-		if spent[0] or p.hp <= 0.0 or p.hp >= p.max_hp * TIMEOUT_AT:
+	p.on(&"hurt", func(h: Hit) -> void:
+		if spent[0] or h.tag == Player.STING or p.hp <= 0.0 or p.hp >= p.max_hp * TIMEOUT_AT:
 			return
 		spent[0] = true
 		Untouchable.give(p, p.stats.get_stat(&"fx_timeout"))
 		G.fx.text(p.position + Vector2(0.0, -138.0), "타임!", Pal.DARK, 30, 0.7), OWNER)
 
 
+## A skill during which nothing hurts him anyway ("iframes": 요리사, 드라이버, 닌자) comes first and the card goes on where that ends:
+## it gives every job what it says.
 static func _hush(p: Player) -> void:
-	var next := [0.0]
-	p.keep_vars(&"perk_hush", next, [], [0])
+	var st := [0.0, false]                         # not again before, the skill's own safety is still running
+	p.keep_vars(&"perk_hush", st, [1], [0])
 	Untouchable.wear(p)
+	var begin := func() -> void:
+		st[1] = false
+		Untouchable.give(p, p.stats.get_stat(&"fx_hush"))
 	p.on(&"skill", func(_kind: StringName) -> void:
-		if G.t < float(next[0]):
+		if G.t < float(st[0]):
 			return
-		next[0] = G.t + HUSH_GAP
-		Untouchable.give(p, p.stats.get_stat(&"fx_hush")), OWNER)
+		st[0] = G.t + HUSH_GAP
+		if not p.act.has("iframes"):
+			begin.call()
+			return
+		st[1] = true
+		p.set_invuln(float(p.act.iframes[0]) * p.act_dur), OWNER)      # (until his own begins: the car has to come first)
+	p.on(&"update", func(_dt: float) -> void:
+		if st[1] and (not p.act.has("iframes") or p.act_frac() > float(p.act.iframes[1])):
+			begin.call(), OWNER)
 
 
 static func _crowd(p: Player) -> void:

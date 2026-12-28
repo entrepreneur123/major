@@ -73,7 +73,7 @@ class_name Prisms
 ##     prism_laststand  stacks = current damage bonus in percent (0 .. 50)
 ##     prism_retaliate  dur 1.5 = internal cooldown running
 ##     prism_frenzy     stacks = 몰아치기 stacks (1 .. 5), dur = time left
-##     prism_roots      stacks = roots out (0 .. 5)              prism_hammer    dur 5 = until the next blow
+##     prism_roots      stacks = roots out (0 .. 5)              prism_hammer    dur 4 = until the next blow
 ##     prism_headstart  stacks 1: waiting (HOLD) or running (10)  prism_runup     stacks = bonus in percent
 ##     prism_stars      stacks = stars (0 .. 5)                   prism_guards    stacks = shields left (0 .. 3)
 ##     prism_tab        dur 5 = something is still owed           prism_bomb      stacks = hands (1 .. 5), there while it burns
@@ -193,7 +193,7 @@ const LIST: Array[Dictionary] = [
 	{"id": &"focus", "name": "집중 공격", "group": "공", "glyph": "집", "build": "치명", "chip": "치명타",
 		"text": "치명타로 찍은 적 하나에게 피해 +45%\n치명타 확률 +15%",
 		"detail": "찍힌 적은 내가 주는 모든 피해를 더 받는다. 평타나 스킬로 계속 때리는 동안에는 다른 적으로 옮겨 가지 않는다. 적이 더 받는 피해에는 마무리, 그대로 멈춰라도 함께 들어간다."},
-	{"id": &"flash", "name": "달리며 베기", "group": "공", "glyph": "베", "build": "기동", "chip": "달리기",
+	{"id": &"flash", "name": "달리며 베기", "group": "공", "glyph": "베", "build": "기동", "chip": "달리기", "within": 240.0,
 		"text": "달리면 가는 길의 적을 벤다",
 		"detail": "화면 폭의 1/5을 달리면 베기가 준비되고, 멈춰도 거리는 남는다. 길에 적이 있으면 지나온 1/5과 앞쪽 1/7쯤의 적을 모두 베어 공격력 440% 피해를 준다. 특성 강화가 이 피해도 올린다."},
 	{"id": &"execute", "name": "마무리", "group": "공", "glyph": "마", "build": "", "chip": "체력 30% 이하",
@@ -235,7 +235,7 @@ const LIST: Array[Dictionary] = [
 	{"id": &"headstart", "name": "시작이 반", "group": "공", "glyph": "반", "build": "", "chip": "스테이지 시작",
 		"text": "스테이지 첫 10초 동안 피해 +60%",
 		"detail": "스테이지에서 첫 피해를 준 순간부터 10초를 센다. 그 첫 타격과 그 뒤 10초 동안 주는 모든 피해에 붙고, 스테이지마다 새로 시작한다."},
-	{"id": &"fists", "name": "주먹세례", "group": "공", "glyph": "먹", "build": "특성", "chip": "적 3명", "within": 240.0,
+	{"id": &"fists", "name": "주먹세례", "group": "공", "glyph": "먹", "build": "특성", "chip": "적 3명", "within": 200.0,
 		"text": "적 셋에 둘러싸이면 사방을 친다",
 		"detail": "화면 폭의 1/5 안에 적이 3명 이상 있으면(적의 몸까지 잰다) 1/4 안의 모든 적에게 공격력 190% 피해를 주고 밀어낸다. 공격 범위가 넓으면 더 멀리 친다."},
 	{"id": &"runup", "name": "도움닫기", "group": "공", "glyph": "도", "build": "기동", "chip": "달리기",
@@ -558,7 +558,7 @@ static func _nearest(p: Player, at: Vector2, taken: Array[Enemy], reach: float) 
 	return best
 
 
-# --- 스킬 달인: skills come back 30 % sooner and hit 30 % harder ------------------------------------------------
+# --- 스킬 달인: skills come back sooner and hit harder (OVERLOAD_CD, OVERLOAD_DMG) ------------------------------------------------
 
 class ReadyState:
 	var skill_ready: bool = true
@@ -903,7 +903,7 @@ static func _flash(p: Player) -> void:
 	p.on(&"update", on_update, &"prism")
 
 
-# --- 마무리: the last quarter of an enemy's health does not exist ---------------------------------------------------
+# --- 마무리: the last piece of an enemy's health does not exist (EXEC_AT) ---------------------------------------------------
 
 static func _execute(p: Player) -> void:
 	Enemy.STACK_STYLE[&"prism_execute"] = {"shape": "dot", "col": p.job_accent()}

@@ -1102,7 +1102,7 @@ func _decide(w: World, p: Player) -> void:
 func _setup_motion(p: Player) -> void:
 	_m_p0 = p.position
 	_m_speed = p.stats.get_stat(&"move") * p.speed_mul()
-	_m_inv = maxf(0.0, p.invuln_until - G.t)
+	_m_inv = maxf(0.0, maxf(p.invuln_until, p.held_until()) - G.t)
 	_m_root = 0.0
 	_m_root_mul = 0.0
 	_m_drift = Vector2.ZERO

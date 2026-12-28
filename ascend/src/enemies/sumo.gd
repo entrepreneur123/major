@@ -195,7 +195,7 @@ func _grabbed(landed: bool) -> void:
 	Sfx.play(&"swing_heavy", 0.6, 0.7)
 	G.fx.foe_dust(position + _aim * 40.0, 4, 130.0, _aim)
 	var p := world.player
-	if landed and not world.fooled and not p.dead and not p.acting() and not p.is_armored() and not p.input_locked:
+	if landed and not world.fooled and not p.dead and not p.acting() and not p.is_armored() and not p.input_locked and G.t >= p.held_until():
 		_take(p)
 	else:
 		_rest(&"grab", SPENT)

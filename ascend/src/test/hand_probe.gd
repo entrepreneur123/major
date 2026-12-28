@@ -56,6 +56,7 @@ func _ready() -> void:
 		dir.start_run()
 		var p: Player = dir.world.player
 		var n_prism := 0
+		var procs := false                # he has a prism whose damage 특성 강화 raises
 		var line := ""
 		for stage in range(1, to + 1):
 			var kind := dir.deck.round_kind(stage)
@@ -83,6 +84,9 @@ func _ready() -> void:
 				if (row.get("needs", "") == "skill" and p.job.skill_label == "") or p.job.engage() > float(row.get("within", INF)):
 					bad += 1
 					print("HAND_BAD stage %d: %s is no use to a %s" % [stage, id, p.job.id])
+				if row.get("needs", "") == "proc" and p.job.id in Perks.PROC_NONE and not procs:
+					bad += 1
+					print("HAND_BAD stage %d: %s, and nothing a %s has deals trait damage" % [stage, id, p.job.id])
 				var k := String(c.kind)
 				if not seen.has(k):
 					seen[k] = {}
@@ -106,6 +110,8 @@ func _ready() -> void:
 			if kind == Cfg.Round.JOB and job != "":
 				card = dir.deck.debug_card("job:" + job, p)
 			dir.deck.apply(card, p)
+			var taken: Dictionary = rows.get(String(card.id), {})
+			procs = procs or kind == Cfg.Round.PRISM and taken.group == "공" and taken.build == "특성"
 			p.refresh_stats()
 		prisms[n_prism] = int(prisms.get(n_prism, 0)) + 1
 		if not quiet:

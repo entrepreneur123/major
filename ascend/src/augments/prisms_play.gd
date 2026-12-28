@@ -346,7 +346,7 @@ static func _boom_strike(b: Boomer) -> void:
 		p.world.hit_one(e, h)
 
 
-# --- 주사위: every fifth basic attack that hits throws a die -----------------------------------------------------------------
+# --- 주사위: every so many basic attacks that hit (DICE_EVERY) throw a die -----------------------------------------------------------------
 
 static func _dice(p: Player) -> void:
 	var st := Prisms.SwingCount.new()

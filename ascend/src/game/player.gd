@@ -267,22 +267,23 @@ func skill_cd_for(base_cd: float) -> float:
 
 # --- hooks ----------------------------------------------------------------------------------------
 
+## Whoever may stop a blow WHOLE is asked before all the others (&"pre_hurt"), in this order, whenever he was hung up: the job, then
+## what costs nothing, what comes back by itself, and last what is counted. A blow that was stopped was never one for the cards that make
+## it smaller, break on it or put it on the slate.
+const STOPPERS: Array[StringName] = [&"job", &"prism_umbrella", &"legacy_knight_block", &"prism_barrier", &"prism_guards"]
+
+
 func on(ev: StringName, fn: Callable, owner_id: StringName = &"") -> void:
 	if not _hooks.has(ev):
 		_hooks[ev] = []
-	_hooks[ev].append([owner_id, fn])
-
-
-## The same, but before everything that is not the job's own, whenever the card was taken: what an umbrella stops was never a
-## blow for the cards that count blows, break on them or put them on the slate.
-func on_early(ev: StringName, fn: Callable, owner_id: StringName) -> void:
-	if not _hooks.has(ev):
-		_hooks[ev] = []
 	var list: Array = _hooks[ev]
-	var i := 0
-	while i < list.size() and list[i][0] == &"job":
-		i += 1
-	list.insert(i, [owner_id, fn])
+	var at := list.size()
+	var turn := STOPPERS.find(owner_id) if ev == &"pre_hurt" else -1
+	if turn >= 0:
+		at = 0
+		while at < list.size() and STOPPERS.find(list[at][0]) in range(turn + 1):
+			at += 1
+	list.insert(at, [owner_id, fn])
 
 
 ## What a card or a job has used up, built up or still owes, and a run taken up again has to go on with (Save.run "keep"): `read`
@@ -436,7 +437,13 @@ func _in_window(key: String) -> bool:
 
 
 func is_invuln() -> bool:
-	return G.t < invuln_until or _in_window("iframes")
+	return G.t < invuln_until or _in_window("iframes") or G.t < held_until()
+
+
+## Until when nothing hurts him because he lies there (죽은 척: Untouchable.hold). A moment of its own beside invuln_until: he may end it
+## himself, and what anything else has given him meanwhile goes on.
+func held_until() -> float:
+	return vars.get(&"held_until", -1.0)
 
 
 func is_armored() -> bool:

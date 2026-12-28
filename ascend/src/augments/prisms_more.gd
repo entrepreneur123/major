@@ -1,5 +1,5 @@
 class_name PrismsMore
-## Fourteen of the thirty-six prisms: the RULES of 스킬 한 번 더, 튕기는 평타, 작은 새, 뿌리내리기, 볼링, 큰 망치,
+## Fourteen of the prisms: the RULES of 스킬 한 번 더, 튕기는 평타, 작은 새, 뿌리내리기, 볼링, 큰 망치,
 ## 시작이 반, 주먹세례, 도움닫기, 별 다섯 개, 고기 한 점, 빨대, 외상, 방패 세 개. Their cards stand in Prisms.LIST,
 ## the laws they follow (no damage inside a hook, no chains, state only in what apply() makes) in the header
 ## of prisms.gd, their drawings in prisms_look.gd.
@@ -519,7 +519,7 @@ static func _bowl(p: Player, at: Vector2, dir: Vector2) -> void:
 	})
 
 
-# --- 큰 망치: every five seconds a mallet comes down on whoever he is hitting --------------------------------------------------
+# --- 큰 망치: every few seconds (HAMMER_EVERY) a mallet comes down on whoever he is hitting --------------------------------------------------
 
 static func _hammer(p: Player) -> void:
 	var g := Prisms.glyph_of(&"hammer")
@@ -844,8 +844,8 @@ static func _tab(p: Player) -> void:
 	var st := TabState.new()
 	var g := Prisms.glyph_of(&"tab")
 	var on_pre := func(h: Hit) -> void:
-		if h.amount <= 0.0 or int(p.vars.get(&"prism_guards_left", 0)) > 0:
-			return                    # (a blow a shield is about to stop is not put on the slate)
+		if h.amount <= 0.0:
+			return
 		var later := h.amount * TAB_SHARE
 		h.amount -= later
 		st.owed += later
@@ -918,7 +918,7 @@ static func _guards(p: Player) -> void:
 		if left[0] > 0 and not p.dead:
 			PrismLook.draw_guards(ci, left[0], p.job_accent())
 	p.on(&"stage_start", on_stage, PRISM)
-	p.on(&"pre_hurt", on_pre, PRISM)
+	p.on(&"pre_hurt", on_pre, &"prism_guards")
 	p.on(&"draw_back", on_draw, PRISM)
 	p.keep(&"guards", func() -> float: return float(left[0]), func(n: float) -> void:
 		left[0] = clampi(int(n), 0, GUARDS)
