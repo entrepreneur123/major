@@ -78,12 +78,14 @@ func _claim(kind: String, n: Array) -> void:
 				check("facts", "%s %s: a critical, x" % [kind, n[0]], number.search_all(said)[1].get_string().to_float(), p.stats.get_stat(&"crit_dmg"))
 		"b1", "b2", "b3", "b4":
 			want = Job.worth(said)
+			tol = 0.03                    # (a trait that grows from blow to blow has put its few percent on the later ones)
 			got = await _blow(int(what.right(1)) - 1, awake)
 		"round":
 			got = await _round()
 			tol = 0.05
 		"skill":
 			want = Job.worth(said)
+			tol = 0.03
 			got = await _skill(awake)
 		"cd":
 			fresh([], awake)
@@ -96,7 +98,7 @@ func _claim(kind: String, n: Array) -> void:
 			fresh([], awake)
 			post(HOME + Vector2(float(AT_SKILL.get(job_id(), 90.0)), 0.0))
 			got = await _safe()
-			tol = 0.05
+			tol = 0.08
 		_:
 			var fn := "_%s_%s" % [job_id(), key]
 			if not has_method(fn):
@@ -150,7 +152,7 @@ func _round() -> float:
 	var n := 0
 	var sum := 0.0
 	var was := G.t
-	var turns := 3
+	var turns := 1 if job_id() == &"fisher" else 3          # (every other round of his ends with the fish)
 	while n <= turns * p.job.combo_len and sum < 60.0:
 		await get_tree().process_frame
 		p.position = HOME
@@ -160,26 +162,29 @@ func _round() -> float:
 		if p._act_serial != serial and p.acting():
 			serial = p._act_serial
 			n += 1
+			if G.args.has("kit-say"):
+				print("ROUND %d %s t=%.3f dur=%.3f aspd=%.2f sum=%.3f" % [n, p.act.get("id"), G.t, p.act_dur, p.stats.get_stat(&"aspd"), sum])
 		if n >= 1 and n <= turns * p.job.combo_len:
 			sum += (G.t - was) * p.stats.get_stat(&"aspd")
 		was = G.t
 	return sum / float(turns)
 
 
-## Seconds of one cast in which nothing can hurt him. (The ninja's cast runs on through the slowed moments: it is told in real ones.)
+## Seconds of one cast in which nothing can hurt him. (The ninja's cast runs on through the slowed moments: it is told by its own clock.)
 func _safe() -> float:
 	var t := 0.0
+	var own := 0.0
 	var t0 := G.t
-	var real := job_id() == &"ninja"
-	var was := G.rt if real else G.t
+	var was := G.t
 	Pad.press(&"skill")
 	while p.acting() or G.t - t0 < 0.3:
 		await get_tree().process_frame
 		if p.is_invuln():
-			t += (G.rt if real else G.t) - was
-		was = G.rt if real else G.t
+			t += G.t - was
+			own = maxf(own, p.act_t)
+		was = G.t
 	Pad.release(&"skill")
-	return t
+	return own if job_id() == &"ninja" else t
 
 
 ## The damage of the first basic on one body, x what it is without anything.

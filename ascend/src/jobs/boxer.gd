@@ -68,7 +68,9 @@ const CINE_T_RAISE := 0.68
 const TR_MORE := 14
 const TR_SLOW_STEP := 0.5
 const TR_THIRD := 0.4
-const TR_GUARD := 0.4
+const TR_ROPE_AT := 0.35              # 로프에 기대기: a blow that leaves him less health than this ...
+const TR_ROPE_T := 1.5                # ... and nothing hurts him for so long,
+const TR_ROPE_CD := 12.0              # not again for so long
 const TR_AIR := 0.2
 const TR_AIR_H := 2.0
 const TR_COUNTER := 0.6
@@ -289,6 +291,8 @@ var _drop_at: float = 0.0         # 전용 천천히 식기: the next one goes
 var _full_at: float = -9.0        # when it was last full
 # the harder blow after he was struck (전용 맞받아치기)
 var _counter_until: float = -1.0
+var _rope_t: float = -99.0        # 로프에 기대기: since when they stand round him
+var _rope_next: float = -99.0     # ... and from when on they come again
 var _counter_key: int = 0
 # 전용 세 번째 주먹: enemy id -> blows it has taken
 var _third: Dictionary = {}
@@ -380,11 +384,11 @@ func equip(p: Player) -> void:
 	p.on(&"pre_hit", _on_pre_hit, &"job")
 	p.on(&"hit", _on_hit, &"job")
 	p.on(&"kill", _on_kill, &"job")
-	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"hurt", _on_hurt, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
 	_keep_count(p, &"boxer")
 	p.keep_vars(&"boxer_counter", self, [&"_counter_key"], [&"_counter_until"])
+	p.keep_vars(&"boxer_rope", self, [], [&"_rope_t", &"_rope_next"])
 	p.keep(&"boxer_third", func() -> Array:
 		return _third.keys().map(func(e: int) -> Array: return [FightSave.foe_num(e), _third[e]]), func(list: Array) -> void:
 		for a: Array in list:
@@ -668,20 +672,15 @@ static func _harder(h: Hit, by: float, card: StringName) -> void:
 	h.accent = Pal.BOXER
 
 
-func _raining(p: Player) -> bool:
-	var a: StringName = p.act.get("id", &"")
-	return a == &"boxer_rain" or (a == &"boxer_straight" and p.act_frac() < STR_T)
-
-
-func _on_pre_hurt(h: Hit) -> void:
-	if _owner != null and has_trait(&"guard") and _raining(_owner):
-		h.amount *= 1.0 - TR_GUARD
-
-
 func _on_hurt(_h: Hit) -> void:
 	if has_trait(&"counter"):
 		_counter_until = G.t + TR_COUNTER_KEEP
 		_pop = maxf(_pop, 0.7)
+	if has_trait(&"guard") and G.t >= _rope_next and _owner.hp > 0.0 and _owner.hp < _owner.max_hp * TR_ROPE_AT:
+		_rope_t = G.t
+		_rope_next = G.t + TR_ROPE_CD
+		_owner.set_invuln(TR_ROPE_T)
+		_fx_lean(_owner)
 
 
 func _on_kill(h: Hit, _e: Enemy) -> void:
@@ -976,9 +975,9 @@ func traits() -> Array[Dictionary]:
 			"detail": "평타와 주먹 소나기(마지막 큰 주먹도)로 맞힌 수를 적마다 따로 센다. 시간이 지나도 이어서 세고, 정예와 보스도 같다.",
 		},
 		{
-			"id": &"guard", "name": "맞으면서 치기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "주먹 소나기 중에 받는 피해 -40%",
-			"detail": "주먹 소나기를 시작해서 1.3초쯤, 각성 뒤에는 1.4초쯤이다. 두 대 더로 주먹이 늘면 그만큼 길어진다.",
+			"id": &"guard", "name": "로프에 기대기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
+			"desc": "체력 %s 아래로 맞으면 %s 무적" % [pct(TR_ROPE_AT), sec(TR_ROPE_T)],
+			"detail": "맞고 나서 체력이 %s보다 적으면 둘레에 로프가 쳐지고, 그 %s 동안은 다치지 않는다. 움직이고 치는 것은 그대로다. 한 번 쳐지면 %s 뒤에 다시 된다." % [pct(TR_ROPE_AT), sec(TR_ROPE_T), sec(TR_ROPE_CD)],
 		},
 		{
 			"id": &"air", "name": "높이 올려치기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
@@ -1177,6 +1176,24 @@ func _great() -> float:
 	return lerpf(1.9, 1.0, smoothstep(0.52, 0.86, f))
 
 
+## The ropes of 로프에 기대기 stand round him: two sides behind him, two before him.
+func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
+	if _is_hero(ci, j):
+		_draw_ring(ci, 1, 4)
+
+
+func _draw_ring(ci: CanvasItem, from: int, to: int) -> void:
+	var t := (G.t - _rope_t) / TR_ROPE_T
+	if t < 0.0 or t >= 1.0 or G.player.dead:
+		return
+	var r := ROPE_R * (1.0 - pow(1.0 - minf(t / 0.1, 1.0), 2.0)) * (1.0 + 0.05 * sin(minf(t, 0.4) * 60.0) * (0.4 - minf(t, 0.4)))
+	var f := 0 if t < 0.86 else (2 if t < 0.94 else 3)
+	for row in 2:
+		var up := Vector2(0.0, -17.0 - 24.0 * float(row))
+		for side in range(from, to):
+			_draw_rope(ci, f, ROPE_AT[side & 3] * r + up, ROPE_AT[(side + 1) & 3] * r + up, 8.5 if side == 4 else 6.5, 3.0)
+
+
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var hero := _is_hero(ci, j)
 	var up := hero and not G.player.dead          # (his clock stands still when he falls: no swollen gloves on the floor)
@@ -1185,6 +1202,8 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	_draw_glove(ci, j, false, ks * (_great() if hero else 1.0), fill)
 	Look.headgear(ci, j, _awake())
 	_draw_glove(ci, j, true, ks, fill)
+	if hero:
+		_draw_ring(ci, 4, 5)
 
 
 func _size() -> float:
@@ -1379,12 +1398,24 @@ func _fx_rope(at: Vector2, r0: float, r1: float, sec: float) -> void:
 				_draw_rope(ci, f, at + _corner(side) * r + up, at + _corner(side + 1) * r + up, w, r * 0.05), sec, true)
 
 
+const ROPE_R := 62.0                  # 로프에 기대기: half the side of the ring round him, and its corners (what is behind is narrower)
+const ROPE_AT: Array[Vector2] = [Vector2(-1.16, 0.36), Vector2(1.1, 0.42), Vector2(0.76, -0.40), Vector2(-0.72, -0.44)]
+
+
 static func _corner(i: int) -> Vector2:
 	match i & 3:
 		0: return Vector2(-1.05, 0.52)
 		1: return Vector2(0.94, 0.6)
 		2: return Vector2(1.0, -0.5)
 	return Vector2(-0.96, -0.56)
+
+
+## The ropes snap up round him (_draw_ring draws them for as long as nothing can hurt him).
+func _fx_lean(p: Player) -> void:
+	Sfx.play(&"dash", 0.7, 0.7)
+	Sfx.play(&"hit_knight", 0.5, 0.7)
+	G.fx.text(p.position + Vector2(0.0, -p.body_h - 40.0), "무적", Pal.BOXER, 26, 0.7)
+	G.fx.shake(0.2)
 
 
 ## One rope from post to post, as many lengths of it as fit; it hangs through a little.

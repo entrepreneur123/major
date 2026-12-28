@@ -411,13 +411,20 @@ func blows_fact(title_: String, text: String, told: Array, plus: Array = []) -> 
 	for row: Array in told:
 		nums.append([row[0], pct(row[1]) if row[1] is float else String(row[1])] + row.slice(2))
 		sum += row[1] if row[1] is float else worth(row[1])
-	var t := 0.0
-	for i in combo_len:                 # each blow gives way to the next one at its "cancel" point
-		var a := basic(null, i)
-		t += float(a.dur) * float(a.get("cancel", 0.7))
+	var t := round_time()
 	nums.append(["%s 번 다 치는 데" % cnt(combo_len), sec(t), "round"])
 	nums.append(["한 적에게 1초에", num(sum * float(base_stats.get("atk", 10.0)) * float(base_stats.get("aspd", 1.0)) / t)])
 	return fact("평타", title_, text, nums + plus)
+
+
+## Seconds one round of the basics takes at attack speed 1: each blow gives way to the next one at its "cancel" point. (A job whose
+## hand is empty until the thing it threw is back says its own: ROUND_T, held against the running game by facts_check.)
+func round_time() -> float:
+	var t := 0.0
+	for i in combo_len:
+		var a := basic(null, i)
+		t += float(a.dur) * float(a.get("cancel", 0.7))
+	return t
 
 
 ## What a sum in words comes to: "28% × 7 + 320%" -> 5.16.

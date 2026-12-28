@@ -41,6 +41,7 @@ const T_LEG := 0.31               # ... and, on the run, the kick has his legs f
 const T_LEG_BACK := 0.53          # ... to here
 const SET_AT := Vector2(44.0, 0.0)
 const ROLL_LEN := 230.0
+const ROUND_T := 1.68                # seconds a round of the basics takes: the tyre has to come back first
 const ROLL_R := 28.0
 const ROLL_R_AWAKE := 36.0
 
@@ -496,6 +497,10 @@ func basic(_p: Player, step: int) -> Dictionary:
 	if _away():
 		return {}                              # his hands are empty: the next one waits for the tyre
 	return _acts[clampi(step, 0, 2)]
+
+
+func round_time() -> float:
+	return ROUND_T
 
 
 func skill(_p: Player) -> Dictionary:

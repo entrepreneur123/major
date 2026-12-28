@@ -55,6 +55,7 @@ const SK_CD := 9.0
 const SK_DUR := 1.74
 const SK_ON := 0.24 / SK_DUR
 const SK_OFF := 1.44 / SK_DUR
+const WALL: Array = [SK_ON, SK_OFF]   # 물의 벽: nothing hurts him while the jet runs
 const SK_TICKS := 9
 const SK_MULT := 0.55
 const SK_LEN := 400.0
@@ -74,7 +75,6 @@ const CINE_T_RING := 0.74
 # --- job-only augments ---
 const TR_WALL := 1.2
 const TR_TURN := 2.0
-const TR_GUARD := 0.5
 const TR_FAR := 1.5
 const TR_REFUND := 0.5
 const TR_REFUND_MAX := 3.0
@@ -417,7 +417,6 @@ func equip(p: Player) -> void:
 	_shoves.clear()
 	_slammed.clear()
 	Enemy.STACK_STYLE[WET] = {"shape": "dot", "col": Pal.FIREMAN_B}
-	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"pre_hit", _on_pre_hit, &"job")
 	p.on(&"hit", _on_hit, &"job")
 	p.on(&"stage_start", func(_stage: int) -> void:
@@ -430,6 +429,8 @@ func basic(_p: Player, step: int) -> Dictionary:
 
 
 func skill(_p: Player) -> Dictionary:
+	if has_trait(&"guard"):
+		_act_hold["iframes"] = WALL
 	return _act_hold
 
 
@@ -687,12 +688,6 @@ func _slam(p: Player, e: Enemy, dir: Vector2, wall: bool) -> void:
 		p.cd_skill.refund(TR_REFUND)
 
 
-func _on_pre_hurt(h: Hit) -> void:
-	var p := G.player
-	if p != null and has_trait(&"guard") and _jet_runs(p):
-		h.amount *= 1.0 - TR_GUARD
-
-
 # --- basics ---------------------------------------------------------------------------------------------------
 
 func _wide() -> float:
@@ -840,6 +835,8 @@ func _best_line(p: Player, far: float, r: float) -> Vector2:
 
 
 func _hold_on(p: Player) -> void:
+	if has_trait(&"guard"):
+		_fx_wall(p)
 	_fx_hold(p, SK_LEN * p.area(), SK_R * _wide() * p.area() * 2.0)
 	Sfx.play(&"dash", 0.9, 0.6)
 	Sfx.play(&"swing_heavy", 0.8, 0.8)
@@ -1003,8 +1000,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"guard", "name": "물의 벽", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "물대포를 쏘는 동안 받는 피해 절반",
-			"detail": "웅덩이의 피해도 절반이 된다. 물은 스킬을 누르고 0.24초쯤 뒤에 나온다.",
+			"desc": "물대포를 쏘는 %s 동안 무적" % sec((SK_OFF - SK_ON) * SK_DUR),
+			"detail": "둘레로 물의 벽이 선다. 물줄기가 나오는 %s 동안은 무엇에 맞아도 다치지 않는다. 물은 스킬을 누르고 %s 뒤에 나온다." % [sec((SK_OFF - SK_ON) * SK_DUR), sec(SK_ON * SK_DUR)],
 		},
 		{
 			"id": &"far", "name": "더 센 물줄기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
@@ -1286,6 +1283,7 @@ static var A_JET := Brush.art(&"fireman", &"jet")
 static var A_END := Brush.art(&"fireman", &"end")
 static var A_SPURT := Brush.art(&"fireman", &"spurt")
 static var A_SWEEP := Brush.art(&"fireman", &"sweep")
+const WALL_R := 52.0                 # 물의 벽: how far from him it stands
 static var A_SLAM := Brush.art(&"fireman", &"slam")
 static var A_PART := Brush.art(&"fireman", &"part")
 static var A_WAVE := Brush.art(&"fireman", &"wave")
@@ -1473,6 +1471,19 @@ static func _draw_hold(ci: CanvasItem, from: Vector2, end: Vector2, lag: Vector2
 ## Where it comes down the floor is wet: an outline, gone again in a moment.
 func _fx_wet(at: Vector2, r: float) -> void:
 	G.fx.play(A_WET, at, Vector2.RIGHT, r, 0.5, {"col": Pal.FIREMAN, "ground": true})
+
+
+## 물의 벽: water stands round him for as long as the jet runs, half of it behind him and half before him.
+func _fx_wall(p: Player) -> void:
+	var sec_ := (SK_OFF - SK_ON) * SK_DUR + 0.12
+	for front: bool in [false, true]:
+		G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+			if not is_instance_valid(p) or (t * sec_ < sec_ - 0.12 and not _jet_runs(p)):
+				return
+			var k := minf(t * sec_ / 0.12, 1.0) * (1.0 - smoothstep(sec_ - 0.12, sec_, t * sec_))
+			var a0 := 0.0 if front else PI
+			for i in 2:
+				Brush.arc(ci, A_WAVE, int(t * sec_ * 9.0 + float(i)) % 2, 0, p.position + Vector2(0.0, -4.0), WALL_R, a0 + PI * 0.5 * float(i), a0 + PI * 0.5 * float(i + 1), 46.0 * k, Pal.FIREMAN, 0.62), sec_, not front)
 
 
 ## A wall of water thrown out round `at`, along the floor.

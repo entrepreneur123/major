@@ -73,8 +73,7 @@ const TR_HEART_R := 130.0
 const TR_BIRDS := 2
 const TR_JUMP := 0.6
 const TR_PAPER := 1.2
-const TR_HIDE := 0.5
-const TR_HIDE_T := 2.0
+const TR_HIDE_T := 1.2                # seconds the hat covers him after the trick: nothing hurts him under it
 const TR_SEVEN := 7
 # ---- handed down to another job ----------------------------------------------------------------------------------------
 const LEG_FACE_N := 5
@@ -330,7 +329,7 @@ var _last: int = -1                  # the last trick
 var _toss_t: float = -9.0            # it left his hand
 var _toss_at: Vector2 = Vector2.ZERO # ... here (figure space), its crown this way
 var _toss_a: float = 0.0
-var _hover_until: float = -9.0       # 모자 밑에 숨기: it stays in the air above him
+var _cover_until: float = -9.0       # 모자 밑에 숨기: as large as he is, and he under it
 var _jolt_t: float = -9.0            # something came out of it
 var _sway: float = 0.0
 var _sway_v: float = 0.0
@@ -340,6 +339,7 @@ var _head_was: Vector2 = Vector2.ZERO
 # where it is on this frame (_hat_place)
 var _h_o: Vector2 = Vector2.ZERO
 var _h_up: Vector2 = Vector2.UP
+var _h_s: float = 1.0                  # times its size
 
 # as a sub job: one instance keeps every legacy of the run (p.vars), the others only draw
 var _legacy_mode: bool = false
@@ -415,12 +415,11 @@ func equip(p: Player) -> void:
 	_last = -1
 	_seed = G.seed_base
 	_fill()
-	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
 	p.keep(&"magic_dealt", func() -> float: return float(_dealt), _set_dealt)
 	p.keep(&"magic_trick", func() -> float: return float(_casts * 4 + _last + 1), _set_trick)
 	p.keep(&"magic_four", func() -> float: return 1.0 if _four else 0.0, func(x: float) -> void: _four = x > 0.5)
-	p.keep_vars(&"magic_hide", self, [], [&"_hover_until"])
+	p.keep_vars(&"magic_hide", self, [], [&"_cover_until"])
 
 
 func _set_dealt(x: float) -> void:
@@ -963,7 +962,8 @@ func _toss(p: Player) -> void:
 	_toss_at = p.j.hand(true) - _hat_fw(Vector2(sin(a), cos(a))) * GRIP
 	_toss_t = G.t
 	if has_trait(&"hide"):
-		_hover_until = G.t + TR_HIDE_T
+		_cover_until = G.t + TR_HIDE_T
+		p.set_invuln(TR_HIDE_T)
 
 
 ## Cut short (a blow, a round's end) while the hat was still in his hand: it flies back all the same.
@@ -972,24 +972,8 @@ func _hat_end(p: Player, interrupted: bool) -> void:
 		_toss(p)
 
 
-## Is it off his head (in his hand, in the air, hovering over him)?
-func hat_is_off() -> bool:
-	var p := _pl
-	if p == null or not is_instance_valid(p):
-		return false
-	if p.acting() and p.act.get("id", &"") == &"magic_hat" and p.act_t >= SK_GRAB * F:
-		return true
-	return G.t < _hover_until
-
-
-## 모자 밑에 숨기.
-func _on_pre_hurt(h: Hit) -> void:
-	if has_trait(&"hide") and hat_is_off():
-		h.amount *= 1.0 - TR_HIDE
-
-
 func _on_stage(_stage: int) -> void:
-	_hover_until = -9.0
+	_cover_until = -9.0
 	_toss_t = -9.0
 
 
@@ -1024,7 +1008,7 @@ func awaken_cinematic(p: Player) -> float:
 func _cine_start(p: Player) -> void:
 	p.aim = Vector2(p.facing, 0.0)
 	p.vel = Vector2.ZERO
-	_hover_until = -9.0
+	_cover_until = -9.0
 	_toss_t = -9.0
 	Sfx.play(&"awaken_charge", 0.8)
 	_fx_cine_begin(p)
@@ -1107,7 +1091,7 @@ func traits() -> Array[Dictionary]:
 		{"id": &"more", "name": "가득 찬 모자", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "비둘기 +2마리, 토끼는 두 번 뛴다", "detail": "비둘기는 모두 8마리다. 토끼는 적이 많은 곳으로 한 번 더 뛰어, 처음과 똑같이 멈추게 한다. 폭죽은 20% 더 멀리까지 터진다."},
 		{"id": &"hide", "name": "모자 밑에 숨기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "모자를 벗은 동안 받는 피해 -50%", "detail": "스킬로 모자를 벗는 순간부터, 모자가 머리 위에 2초 더 떠 있다가 내려올 때까지다. 2.6초쯤이고, 각성하면 2.9초쯤이다."},
+			"desc": "스킬 뒤 모자를 뒤집어써 %s 무적" % sec(TR_HIDE_T), "detail": "스킬이 끝나며 날아온 모자가 커져서 온몸을 덮는다. 덮고 있는 %s 동안은 무엇에 맞아도 다치지 않고, 움직이고 카드를 던지는 것은 그대로다." % sec(TR_HIDE_T)},
 		{"id": &"seven", "name": "일곱 번째 카드", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "일곱 장마다 카드가 한 번 더 나간다", "detail": "던진 카드를 한 장씩 세어, 일곱 장째마다 0.1초 뒤 같은 무늬, 같은 피해로 한 장 더 나간다. 스테이지가 바뀌어도 이어서 센다."},
 	]
@@ -1281,7 +1265,8 @@ func _snd_tap() -> void:
 const GRIP := 15.0                   # px from the hand to the middle of the hat's brim
 const TOSS_T := 0.26                 # seconds from his hand to his head
 const LIFT_T := 0.07                 # ... and for the hand to have it
-const HOVER := 26.0
+const COVER_S := 2.5                  # 모자 밑에 숨기: the hat over all of him, times its size
+const COVER_AT := Vector2(1.0, 3.0)   # ... and where its brim is then, from his hip
 const FAN_S := 1.02                  # size of the cards in his hand
 const FLY_S := 1.5                   # ... and in the air
 const LEG_HAT := Vector2(44.0, -2.0) # where the hat of the legacy stands (upside down, on its crown)
@@ -1328,6 +1313,7 @@ func _hat_seat(j: Rig.Joints) -> void:
 ## ... and where it is now, on the hero: out of the current move and the clock.
 func _hat_place(p: Player, j: Rig.Joints, bow: float = -1.0) -> void:
 	_hat_seat(j)
+	_h_s = 1.0
 	if p.dead:
 		return
 	if bow >= 0.0:
@@ -1352,12 +1338,13 @@ func _hat_place(p: Player, j: Rig.Joints, bow: float = -1.0) -> void:
 		elif p.act_t < CINE_SLAM:
 			_hat_held(j, false, clampf((CINE_SLAM - p.act_t) / 0.06, 0.0, 1.0))
 		return
-	# above him, dropping onto him, or on its way there
-	var left := G.t - _hover_until
-	if left < 0.09:
-		var k := 1.0 if left < 0.0 else 1.0 - left / 0.09
-		_h_o += Vector2(0.0, -(HOVER + 3.0 * sin(G.t * 5.0)) * k * j.s)
 	var u := (G.t - _toss_t) / TOSS_T
+	# 모자 밑에 숨기: it has grown on its way and comes down over all of him; at the end it jumps back to its size on his head
+	var cover := clampf((_cover_until - G.t) / 0.10, 0.0, 1.0) * clampf(u * 1.4 - 0.4, 0.0, 1.0)
+	if cover > 0.0:
+		_h_s = lerpf(1.0, COVER_S, cover)
+		_h_o = _h_o.lerp(j.p[Rig.J_HIP] + COVER_AT * j.s, cover)
+		_h_up = _h_up.slerp(Vector2.UP.rotated(0.05 * sin(G.t * 9.0)), cover)
 	if u >= 0.0 and u < 1.0:
 		var seat := _h_o
 		var e := u * (1.7 - 0.7 * u)
@@ -1491,7 +1478,9 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var sq := _puff
 	if jolt >= 0.0 and jolt < 1.0:
 		sq += 0.34 * sin(jolt * PI * 1.6) * (1.0 - jolt)
-	Look.hat(ci, _h_o, _h_up, j.s, awake, _sway, sq)
+	if _h_s > 1.6:
+		Look.peek(ci, _h_o, _h_up, j.s * _h_s)
+	Look.hat(ci, _h_o, _h_up, j.s * _h_s, awake, _sway, sq)
 	var n := _picked(p)
 	if n == 1:
 		var d := j.weapon_dir(true)

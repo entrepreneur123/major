@@ -324,13 +324,13 @@ func _hat() -> void:
 	await run(0.3)
 	me()._hat_place(p, p.j)
 	var seat := p.j.p[Rig.J_HEAD]
-	yes("hat", "in his hand while he taps it", me()._h_o.distance_to(seat) > 20.0 and me().hat_is_off())
+	yes("hat", "in his hand while he taps it", me()._h_o.distance_to(seat) > 20.0)
 	p.cancel_action()
 	G.fx.clear()
 	await run(0.5)
 	me()._hat_place(p, p.j)
 	seat = p.j.p[Rig.J_HEAD]
-	yes("hat", "cut short: half a second later it is on his head", me()._h_o.distance_to(seat) < 12.0 and not me().hat_is_off())
+	yes("hat", "cut short: half a second later it is on his head", me()._h_o.distance_to(seat) < 12.0)
 	p.cd_skill.reset()
 	await cast()
 	await finish()
@@ -364,7 +364,7 @@ func _hat() -> void:
 		await finish()
 		await run(2.6)
 		me()._hat_place(p, p.j)
-		yes("hat", "... and the hat is on his head after it", me()._h_o.distance_to(p.j.p[Rig.J_HEAD]) < 12.0 and not me().hat_is_off())
+		yes("hat", "... and the hat is on his head after it", me()._h_o.distance_to(p.j.p[Rig.J_HEAD]) < 12.0)
 
 
 func _form() -> void:
@@ -523,16 +523,17 @@ func _hide() -> void:
 		var full := struck(20.0)
 		await cast()
 		await run(0.3)
-		check("hide", "a blow while the hat is in his hand %s" % word(on), 0.5 if on else 1.0, struck(20.0) / full)
+		check("hide", "a blow while the hat is in his hand %s" % word(on), 1.0, struck(20.0) / full)
 		await finish()
 		p.stun_t = 0.0
 		p.cd_skill.reset()
 		await cast()
 		await finish()
+		await run(0.6)
+		check("hide", "the hat is over him: a blow %s" % word(on), 0.0 if on else 1.0, struck_now(20.0) / full)
+		yes("hide", "... and it is drawn that large %s" % word(on), (me()._h_s > 2.0) == on or DisplayServer.get_name() == "headless")
 		await run(0.9)
-		check("hide", "a second after the trick %s" % word(on), 0.5 if on else 1.0, struck(20.0) / full)
-		await run(1.2)
-		check("hide", "2.4 s after it %s" % word(on), 1.0, struck(20.0) / full)
+		check("hide", "1.5 s after the trick %s" % word(on), 1.0, struck_now(20.0) / full)
 
 
 func _seven() -> void:

@@ -213,7 +213,7 @@ func _base() -> void:
 	p.cd_skill.reset()
 	await cast()
 	await run(0.2)
-	check("base", "behind the raised shield half the blow", full * 0.5, struck())
+	check("base", "behind the raised shield nothing", 0.0, struck())
 	await run(0.45)
 	check("base", "after the cut the whole blow again", full, struck())
 
@@ -366,8 +366,8 @@ func _ready_card() -> void:
 		check("ready", "%s: the shield is used up" % word, 1.0, 1.0 if struck() > 0.0 else 0.0)
 		dummy(HOME + Vector2(90.0, 0.0))
 		await cast()
-		await run(0.1)
-		check("ready", "%s: a blow right after the button (lost hp)" % word, 0.0 if on else 40.0 * 0.8 * 0.5, struck())
+		await finish()
+		check("ready", "%s: a blow after the big cut (lost hp)" % word, 0.0 if on else 40.0 * 0.8, struck())
 		check("ready", "%s: only one blow is stopped (1 = the next one hurts)" % word, 1.0, 1.0 if struck() > 0.0 else 0.0)
 
 

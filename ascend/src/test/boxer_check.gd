@@ -211,11 +211,29 @@ func _t_guard() -> void:
 	var full := 40.0 * (1.0 - p.stats.get_stat(&"def"))
 	await cast()
 	await run(0.3)
-	check("guard", "a blow during the shower", full * 0.6, struck())
-	await run(0.85)
-	check("guard", "... while he draws back for the straight", full * 0.6, struck())
+	check("guard", "a blow during the shower, with health left: all of it", full, struck())
 	await finish()
-	check("guard", "... afterwards", full, struck())
+	p.hp = p.max_hp * 0.35 + full + 1.0
+	struck()
+	check("guard", "a blow that leaves a little more than 35 %: the next one hurts too", full, struck())
+	p.hp = p.max_hp * 0.35 + full - 1.0
+	struck()
+	await run(0.7)                        # (past the beat every blow gives him)
+	check("guard", "under 35 %: nothing hurts him", 0.0, struck_now())
+	await run(0.7)
+	check("guard", "... 1.4 s later still", 0.0, struck_now())
+	await run(0.2)
+	check("guard", "... 1.6 s later it is over", full, struck_now())
+	await run(9.5)
+	p.hp = p.max_hp * 0.3
+	struck()
+	await run(0.7)
+	check("guard", "within 12 s it does not come again", full, struck_now())
+	await run(1.0)
+	p.hp = p.max_hp * 0.3
+	struck()
+	await run(0.7)
+	check("guard", "after 12 s it does", 0.0, struck_now())
 
 
 func _t_air() -> void:

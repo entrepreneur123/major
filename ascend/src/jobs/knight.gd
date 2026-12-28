@@ -333,6 +333,7 @@ var _block_at: float = 0.0        # it is ready from this moment on
 var _block_len: float = BLOCK_CD  # the wait that is running (for the fill)
 var _was_ready: bool = true
 var _pop: float = 0.0             # 1 → 0 after it stopped a hit or came back: the shield is drawn a size larger
+var _ward_t: float = -9.0          # when a blow last broke on the raised shield
 # the harder blow after it
 var _bonus_until: float = -1.0
 var _bonus_key: int = 0
@@ -589,8 +590,11 @@ func _behind(p: Player) -> bool:
 func warded(p: Player, h: Hit) -> void:
 	if not _behind(p) or h.amount <= 0.0 or h.tag == Player.STING:
 		return
-	var d := h.dir if h.dir != Vector2.ZERO else (p.position - h.origin)
 	_pop = 1.0
+	if G.t - _ward_t < 0.3:                    # (a crowd strikes at once: one picture says it for all of them)
+		return
+	_ward_t = G.t
+	var d := h.dir if h.dir != Vector2.ZERO else (p.position - h.origin)
 	_fx_ward(p, -d.normalized() if d.length_squared() > 0.01 else Vector2(float(p.facing), 0.0))
 
 
@@ -867,7 +871,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"ready", "name": "방패 고쳐 들기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "크게 베기를 쓰면 방패가 바로 준비된다",
-			"detail": "크게 베기를 누르는 순간부터 막을 수 있어, 베는 동안 오는 공격도 막는다.",
+			"detail": "방패가 아직 준비되지 않았어도, 크게 베기를 쓰고 나면 다음 공격 하나를 막는다.",
 		},
 		{
 			"id": &"refund", "name": "막고 바로 베기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
@@ -1174,7 +1178,7 @@ func _fx_block(p: Player, to: Vector2) -> void:
 
 ## ... and one that breaks on the shield he holds up for the big cut: the same blow, without the stop of the world.
 func _fx_ward(p: Player, to: Vector2) -> void:
-	G.fx.play(A_BLOCK, p.chest() + Vector2(to.x * 24.0, to.y * 20.0), to, 60.0, 0.2, {"col": Pal.KNIGHT})
+	G.fx.play(A_BLOCK, p.chest() + Vector2(to.x * 24.0, to.y * 20.0), to, 48.0, 0.2, {"col": Pal.KNIGHT})
 	Sfx.play(&"hit_knight", 0.8, 0.95)
 	Sfx.play(&"shield_break", 0.4, 1.4)
 

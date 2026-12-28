@@ -39,6 +39,7 @@ const BACK := 0.5                 # on its way back
 const BOUNCE := 0.7
 const HOPS := 2
 const LENGTH := 250.0
+const ROUND_T := 2.08                # seconds a round of the basics takes: each throw waits for the disc to come back
 const BEND := 58.0
 const DISC_R := 38.0
 const DISC_R_AWAKE := 46.0
@@ -397,6 +398,10 @@ func basic(_p: Player, step: int) -> Dictionary:
 	if _away():
 		return {}                              # his hand is empty: the next one waits for the disc
 	return _acts[clampi(step, 0, 2)]
+
+
+func round_time() -> float:
+	return ROUND_T
 
 
 func skill(_p: Player) -> Dictionary:
