@@ -566,18 +566,15 @@ func _line(from: Vector2, to: Vector2, f: int, side: float) -> void:
 	Brush.stamp(self, A_ARM, f, 0, from + d * 0.5, d * (Kit.PIC / 30.0), d.orthogonal().normalized() * (-Kit.PIC * side), Kit.line, Brush.FLAT)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_hand", &"_side", &"_stop", &"_tug", &"no_flinch"]
-const KEPT_T: Array[StringName] = [&"_cd_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_hand", &"_side", &"_step", &"_run_t", &"_stop", &"_left", &"_right", &"_struck", &"_tug"]
+const KEPT_T: Array[StringName] = [&"_cd_until", &"_loose_at"]          # moments
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"stuck"])
-	return d
+	return go_on(KEPT, KEPT_T)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T)

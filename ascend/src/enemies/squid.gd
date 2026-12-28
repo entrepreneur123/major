@@ -179,18 +179,16 @@ func _spit() -> void:
 
 ## One mouthful: the circle on the floor is the attack, the picture in the air only shows where it comes from.
 func _throw(at: Vector2, sec: float) -> void:
-	var tele := world.hazard_circle(at, POOL_R, sec, dmg, {"by": kind, "knock": KNOCK, "quiet": true, "then": func(_landed: bool) -> void: _landed_at(at)})
+	var tele := world.hazard_circle(at, POOL_R, sec, dmg, {"by": kind, "knock": KNOCK, "quiet": true, "then": _landed_at.bind(at)})
 	tele.owner = self                # its mark, and who the blow came from; a flinch does not take it back (it is not in `telegraphs`)
 	var from := position + Vector2(44.0 * float(facing), 0.0) * draw_scale
-	if not _blob_look.is_valid():
-		_blob_look = _look_of_blob()
-	var pr := world.shoot({"team": 1, "pos": from, "radius": 11.0, "amount": 0.0, "lob": {"to": at, "dur": sec, "h": APEX}, "draw_fn": _blob_look})
+	var pr := world.shoot({"team": 1, "pos": from, "radius": 11.0, "amount": 0.0, "lob": {"to": at, "dur": sec, "h": APEX}, "draw_fn": _draw_blob})
 	_air.append([tele, pr])
 	G.fx.sparks(from + Vector2(0.0, -MOUTH * draw_scale), Vector2(0.4 * float(facing), -1.0), 5, Pal.DANGER, 330.0, 0.6, 0.2, 4.0)
 
 
 ## It lands: the puddle lies where the circle was.
-func _landed_at(at: Vector2) -> void:
+func _landed_at(_landed: bool, at: Vector2) -> void:
 	if dead:
 		return
 	for i in range(_pools.size() - 1, -1, -1):
@@ -265,7 +263,6 @@ const MOUTH := 46.0              # how high the mouth is when it spits
 const PULL := 30.0               # px it gets on with one pull of its arms ...
 const HOLD := 0.85               # ... and how still it lies between two (1 = quite still)
 enum Arms { STAND, REACH, HAUL, DRAWN, LIMP }
-static var _blob_look: Callable = Callable()
 
 var _way: float = 1.0            # the side of the screen it creeps to: the arms point there, wherever it looks
 var _px0: float = 0.0            # Gait.px where this creep began
@@ -443,32 +440,31 @@ func _draw_empty(t: float) -> void:
 	Kit.eyes_on(self, 2.0, -25.0, 26.0, 5.2, Kit.Eye.SLEEPY)
 
 
-## One callable for every mouthful of every octopus (built in a static function, so it does not hold on to the first one).
-static func _look_of_blob() -> Callable:
-	return func(pr: Projectile) -> void:
-		var u := clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
-		var g := (pr.lob_to - pr.lob_from) / maxf(pr.lob_dur, 0.01)
-		# (it leaves the mouth, not the floor: that much higher at first, nothing more of it where it lands)
-		var nose := Vector2(g.x, g.y + (MOUTH - 4.0 * pr.lob_h * (1.0 - 2.0 * u)) / maxf(pr.lob_dur, 0.01)).normalized()
-		Brush.put(pr, A_BLOB, int(pr.age * 12.0) & 1, 0, Vector2(0.0, -pr.height - MOUTH * (1.0 - u)), nose, Kit.PIC * (0.8 + 0.5 * sin(minf(u * 1.6, 1.0) * PI * 0.5)), Pal.DANGER, Brush.FOE)
+## A mouthful in the air.
+static func _draw_blob(pr: Projectile) -> void:
+	var u := clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
+	var g := (pr.lob_to - pr.lob_from) / maxf(pr.lob_dur, 0.01)
+	# (it leaves the mouth, not the floor: that much higher at first, nothing more of it where it lands)
+	var nose := Vector2(g.x, g.y + (MOUTH - 4.0 * pr.lob_h * (1.0 - 2.0 * u)) / maxf(pr.lob_dur, 0.01)).normalized()
+	Brush.put(pr, A_BLOB, int(pr.age * 12.0) & 1, 0, Vector2(0.0, -pr.height - MOUTH * (1.0 - u)), nose, Kit.PIC * (0.8 + 0.5 * sin(minf(u * 1.6, 1.0) * PI * 0.5)), Pal.DANGER, Brush.FOE)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_round"]
-const KEPT_T: Array[StringName] = [&"_cd_until", &"_empty_from", &"_empty_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_round", &"_tries"]
+const KEPT_T: Array[StringName] = [&"_cd_until", &"_spit_at", &"_empty_from", &"_empty_until"]          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_air"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	if not _air.is_empty():                  # what it has spat is still in the air: it spits it again
-		d.merge({"_round": _round - 1, "_cd_until": 0.0, "_empty_from": -9.0, "_empty_until": -9.0}, true)
+	var d := go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 	d["pools"] = _pools.map(func(q: Dictionary) -> int: return world.pools.find(q)).filter(func(i: int) -> bool: return i >= 0)
 	return d
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
 	for i: int in d.get("pools", []):
 		if i < world.pools.size():
 			_pools.append(world.pools[i])

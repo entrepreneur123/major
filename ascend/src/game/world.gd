@@ -439,6 +439,7 @@ const READ_W := 0.25
 const CURVE_MAX := 3.4             # rad/s: a turn quicker than this is a corner
 const WAY_STEP := 0.15             # his way is laid down in WAY_N such steps, and only when somebody asks
 const WAY_N := 16
+const CORNER := 44.0               # px off the walls: who runs along them turns there
 var hero_v: Vector2 = Vector2.ZERO # his pace ...
 var hero_w: float = 0.0            # ... and his turning (rad/s), both smoothed
 var _way := PackedVector2Array()
@@ -478,7 +479,16 @@ func _lay_way() -> void:
 	var s := sin(hero_w * WAY_STEP)
 	_way[0] = at
 	for i in range(1, WAY_N + 1):
-		at = Vector2(clampf(at.x + v.x, lo.x, hi.x), clampf(at.y + v.y, lo.y, hi.y))      # (the wall takes him along)
+		# in a corner there is one way on: along the other wall. (In the middle of a wall there are three: it only stops him.)
+		if (v.x > 0.0 and at.x + v.x > hi.x - CORNER or v.x < 0.0 and at.x + v.x < lo.x + CORNER) and minf(at.y - lo.y, hi.y - at.y) < CORNER * 1.5:
+			v = Vector2(0.0, v.length() if at.y < (lo.y + hi.y) * 0.5 else -v.length())
+			s = 0.0
+			c = 1.0
+		elif (v.y > 0.0 and at.y + v.y > hi.y - CORNER or v.y < 0.0 and at.y + v.y < lo.y + CORNER) and minf(at.x - lo.x, hi.x - at.x) < CORNER * 1.5:
+			v = Vector2(v.length() if at.x < (lo.x + hi.x) * 0.5 else -v.length(), 0.0)
+			s = 0.0
+			c = 1.0
+		at = Vector2(clampf(at.x + v.x, lo.x, hi.x), clampf(at.y + v.y, lo.y, hi.y))
 		v = Vector2(v.x * c - v.y * s, v.x * s + v.y * c)
 		_way[i] = at
 

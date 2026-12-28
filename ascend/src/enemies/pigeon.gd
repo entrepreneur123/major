@@ -178,10 +178,8 @@ func _fly() -> void:
 
 ## The picture of a dropping on its way down; what hurts is the circle it falls into.
 func _let_go(i: int) -> void:
-	if not _drop_look.is_valid():
-		_drop_look = _drop_draw
 	var pr := world.shoot({"team": 1, "pos": position, "radius": 7.0, "amount": 0.0,
-		"lob": {"to": _spot(i), "dur": FALL * _slow, "h": 1.0}, "draw_fn": _drop_look})
+		"lob": {"to": _spot(i), "dur": FALL * _slow, "h": 1.0}, "draw_fn": _drop_draw})
 	_drops.append(pr)
 	Sfx.play(&"mark_pop", 0.22, 0.8 - 0.06 * float(i))
 
@@ -253,7 +251,6 @@ static var A_FLY := Brush.art(&"foes", &"pigeon_fly")
 static var A_WING := Brush.art(&"foes", &"pigeon_wing")
 static var A_PANT := Brush.art(&"foes", &"pigeon_pant")
 static var A_MESS := Brush.art(&"foes", &"pigeon_mess")
-static var _drop_look: Callable = Callable()
 const NOD := 30.0                # px of floor from one throw of its head to the next ...
 const THROW := 0.24              # ... and this part of it is the throw; for the rest the head stands still over the floor
 const REACH := 12.5              # px between the head drawn in and thrown out (the four drawings)
@@ -513,21 +510,20 @@ static func _drop_draw(pr: Projectile) -> void:
 	Brush.put(pr, A_MESS, 0, 0, Vector2(0.0, -(HIGH + 4.0) * (1.0 - u * u) - 6.0), Vector2.RIGHT, 50.0, Kit.shade, Brush.FOE)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_way", &"_pecks", &"_away"]
-const KEPT_T: Array[StringName] = [&"rest_until", &"_next"]            # (moments)
+const KEPT: Array[StringName] = [&"_way", &"_pecks", &"_away", &"_dir", &"_slow", &"_fell"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next"]          # moments
+const KEPT_P: Array[StringName] = [&"_mid", &"_from", &"_to"]          # places
+const KEPT_W: Array[StringName] = [&"_rings", &"_drops", &"_last"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"pant"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 ## Its three circles are one attack.

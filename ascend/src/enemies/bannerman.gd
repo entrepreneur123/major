@@ -515,20 +515,15 @@ func _fx_banner_fall() -> void:
 	, 0.75)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_press_t"]
-const KEPT_T: Array[StringName] = [&"_jab_ready"]            # (moments)
+const KEPT: Array[StringName] = [&"_aim", &"_press_t"]
+const KEPT_T: Array[StringName] = [&"_jab_ready"]          # moments
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"jab", &"recover"])
-	if state == &"windup":
-		d["_press_t"] = 1.0              # he stood in its face for long enough already
-	return d
+	return go_on(KEPT, KEPT_T)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T)

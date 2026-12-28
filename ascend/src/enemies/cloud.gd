@@ -362,19 +362,18 @@ func _fx_bolt(at: Vector2) -> void:
 	G.fx.shake(0.12)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = []
-const KEPT_T: Array[StringName] = [&"_cd_until", &"_wrung_from", &"_wrung_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_bolts", &"_tries", &"_fired", &"_lift"]
+const KEPT_T: Array[StringName] = [&"_cd_until", &"_next_bolt", &"_kick_at", &"_wrung_from", &"_wrung_until"]          # moments
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	return d
+	return go_on(KEPT, KEPT_T)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T)
 
 
 ## A storm that is not over is begun anew.

@@ -469,16 +469,17 @@ func _draw_hole(t: float) -> void:
 	_helmet(-9.0, -36.0, -0.42 - 0.15 * smoothstep(0.5, 0.6, t))
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_due"]
-const KEPT_T: Array[StringName] = [&"_next_at", &"_stuck_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_gone", &"_due"]
+const KEPT_T: Array[StringName] = [&"_next_at", &"_burst_at", &"_stuck_until"]          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

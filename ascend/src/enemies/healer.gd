@@ -40,8 +40,6 @@ static var A_BODY := Brush.art(&"foes", &"healer")
 static var A_PACK := Brush.art(&"foes", &"healer_pack")
 static var A_JUG := Brush.art(&"foes", &"healer_jug")
 static var A_PLUS := Brush.art(&"foes", &"healer_plus")
-static var _good_look: Callable = Callable()
-static var _bad_look: Callable = Callable()
 
 var rest_until: float = 0.0      # sitting on the floor until then (it survives a flinch)
 var _rest_from: float = 0.0
@@ -51,7 +49,7 @@ var _tired_at: float = 0.0
 var _born: bool = false
 var _alone: bool = false
 var _patient: Enemy = null
-var _air: Array = []             # gourds under way: [the picture, its circle or null, who it is for or null, has it come down]
+var _air: Array = []             # gourds under way: [the picture, its circle or null, who it is for or null]
 var _step: float = 0.0
 var _turn_at: float = 0.0
 var _sway: float = 0.0           # the chest swings after him
@@ -215,14 +213,10 @@ func _lob_to(e: Enemy) -> void:
 	_next_throw = maxf(_next_throw, G.t + 1.0)
 	set_state(&"toss")
 	Sfx.play(&"enemy_swing", 0.45, 1.3)
-	if not _good_look.is_valid():
-		_good_look = _jug_look(0, Color(0, 0, 0, 0))
-	var row := [null, null, e, false]
-	var pr := world.shoot({"team": 1, "pos": Vector2(_hand().x, position.y), "radius": 8.0, "amount": 0.0, "draw_fn": _good_look,
-		"lob": {"to": e.position, "dur": FLY, "h": 88.0}, "on_end": func(_at: Vector2, _hit: bool) -> void: row[3] = true})
+	var pr := world.shoot({"team": 1, "pos": Vector2(_hand().x, position.y), "radius": 8.0, "amount": 0.0, "draw_fn": _draw_good,
+		"lob": {"to": e.position, "dur": FLY, "h": 88.0}, "on_end": _handed.bind(e)})
 	pr.z_index = 40                  # (no danger to him: it stays under him)
-	row[0] = pr
-	_air.append(row)
+	_air.append([pr, null, e])
 
 
 func _throw() -> void:
@@ -237,12 +231,10 @@ func _throw() -> void:
 			return
 	last_atk_at = G.t
 	Sfx.play(&"enemy_swing", 0.5, 1.0)
-	if not _bad_look.is_valid():
-		_bad_look = _jug_look(1, Pal.DANGER)
 	var tele := world.hazard_circle(at, THROW_R, THROW_FLY, dmg, {"by": kind, "knock": THROW_KNOCK, "quiet": true, "then": _broke.bind(at)})
-	var pr := world.shoot({"team": 1, "pos": Vector2(_hand().x, position.y), "radius": 8.0, "amount": 0.0, "draw_fn": _bad_look,
+	var pr := world.shoot({"team": 1, "pos": Vector2(_hand().x, position.y), "radius": 8.0, "amount": 0.0, "draw_fn": _draw_bad,
 		"lob": {"to": at, "dur": THROW_FLY, "h": 150.0}})
-	_air.append([pr, tele, null, false])
+	_air.append([pr, tele, null])
 
 
 static func _broke(_landed: bool, at: Vector2) -> void:
@@ -272,8 +264,6 @@ func _watch_air() -> void:
 			var there := is_instance_valid(row[2]) and not (row[2] as Enemy).dead
 			if not up:
 				_air.remove_at(k)
-				if there and row[3]:         # (taken out of the air by something else: nobody drinks it)
-					_drink(world, row[2])
 			elif there:
 				(row[0] as Projectile).lob_to = (row[2] as Enemy).position
 			else:
@@ -282,21 +272,27 @@ func _watch_air() -> void:
 		k -= 1
 
 
+## It has come down in the hands of the one it was for. (Taken out of the air by something else it never does: nobody drinks it.)
+func _handed(_at: Vector2, _hit: bool, e: Variant) -> void:
+	if not dead and is_instance_valid(e) and not (e as Enemy).dead:
+		_drink(e)
+
+
 ## It works slowly: a quarter of it every SIP seconds, each with its crosses.
-static func _drink(w: World, e: Enemy) -> void:
+static func _drink(e: Enemy) -> void:
 	var share := HEAL_BIG if e.leads() else (HEAL_ELITE if e.is_elite else HEAL)
 	var part := e.max_hp * share / float(DOSES)
 	Sfx.play(&"heal", 0.4, 0.8)
 	e.pop_squash(1.16, 0.88)
 	G.fx.shards(e.position + Vector2(0.0, -e.body_h * 0.6), 3, Pal.MID, 140.0, 6.0)
-	var id := e.get_instance_id()            # (it may be dead and gone before the last sip)
 	for i in DOSES:
-		w.defer(float(i) * SIP, func() -> void:
-			var who := instance_from_id(id) as Enemy
-			if who != null and not who.dead:
-				who.hp = minf(who.max_hp, who.hp + part)
-				who.hp_bar_until = maxf(who.hp_bar_until, G.t + 1.2)
-				_fx_plus(who, i))
+		e.after(float(i) * SIP, _sip.bind(e, part, i))      # (it may be dead and gone before the last one)
+
+
+static func _sip(e: Enemy, part: float, i: int) -> void:
+	e.hp = minf(e.max_hp, e.hp + part)
+	e.hp_bar_until = maxf(e.hp_bar_until, G.t + 1.2)
+	_fx_plus(e, i)
 
 
 func _sit() -> void:
@@ -677,13 +673,19 @@ func _chest(at: Vector2, tilt: float) -> void:
 	Kit.free = false
 
 
-## How a gourd in the air is drawn: one callable for all of them, built once. (A lob starts on the floor: the first part of its
-## way is lifted to the hand it leaves.)
-static func _jug_look(frame: int, col: Color) -> Callable:
-	return func(pr: Projectile) -> void:
-		var u := 1.0 - clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
-		Ink.ellipse(pr, Vector2.ZERO, 8.0, 3.4, Pal.COURT_MID)
-		Brush.put(pr, A_JUG, frame, 0, Vector2(0.0, -pr.height - 54.0 * u * u), Mx.dir(pr.spin * 0.8), Kit.PIC * 1.08, Kit.GREY_L if col.a <= 0.0 else col, Brush.FOE)
+## A gourd in the air. (A lob starts on the floor: the first part of its way is lifted to the hand it leaves.)
+static func _draw_jug(pr: Projectile, frame: int, col: Color) -> void:
+	var u := 1.0 - clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
+	Ink.ellipse(pr, Vector2.ZERO, 8.0, 3.4, Pal.COURT_MID)
+	Brush.put(pr, A_JUG, frame, 0, Vector2(0.0, -pr.height - 54.0 * u * u), Mx.dir(pr.spin * 0.8), Kit.PIC * 1.08, col, Brush.FOE)
+
+
+static func _draw_good(pr: Projectile) -> void:
+	_draw_jug(pr, 0, Kit.GREY_L)
+
+
+static func _draw_bad(pr: Projectile) -> void:
+	_draw_jug(pr, 1, Pal.DANGER)
 
 
 ## Three small crosses going up from whoever drinks it.
@@ -696,16 +698,17 @@ static func _fx_plus(e: Enemy, i: int) -> void:
 				{"follow": e, "hand": (i + k) % 3, "col": Pal.ENEMY, "mode": Brush.FOE})
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
 const KEPT: Array[StringName] = [&"_born", &"_alone"]
-const KEPT_T: Array[StringName] = [&"rest_until", &"_rest_from", &"_next_heal", &"_next_throw", &"_tired_at"]            # (moments)
+const KEPT_T: Array[StringName] = [&"rest_until", &"_rest_from", &"_next_heal", &"_next_throw", &"_tired_at", &"_turn_at"]          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_patient", &"_air"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

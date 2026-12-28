@@ -271,7 +271,6 @@ const TUBE_LEN := 46.0
 const TURN := 0.36               # seconds he takes to come round
 const SHELL_APEX := 250.0        # how high the picture of the shell climbs
 
-static var _shell_draw: Callable = Callable()
 static var A_SHELL := Brush.art(&"foes", &"mortar")
 static var A_FRONT := Brush.art(&"foes", &"mortar_front")
 static var A_HEAD := Brush.art(&"foes", &"mortar_head")
@@ -595,11 +594,9 @@ func _fx_launch(to: Vector2) -> Projectile:
 	G.fx.sparks(mouth, Vector2(0.0, -1.0), 6, Pal.ENEMY, 420.0, 0.5, 0.2, 3.0)
 	G.fx.foe_dust(position, 4)
 	G.fx.shake(0.1)
-	if not _shell_draw.is_valid():
-		_shell_draw = _shell_look()
 	var pr := world.shoot({
 		"team": 1, "pos": position, "radius": 9.0, "amount": 0.0,
-		"lob": {"to": to, "dur": SHELL_FALL, "h": SHELL_APEX}, "draw_fn": _shell_draw,
+		"lob": {"to": to, "dur": SHELL_FALL, "h": SHELL_APEX}, "draw_fn": _draw_shell,
 	})
 	return pr
 
@@ -611,34 +608,29 @@ func _fx_dud(shell: Projectile) -> void:
 	G.fx.shards(at, 4, Pal.MID, 200.0, 7.0)
 
 
-## How the falling shell is drawn: one callable for every shell of every mortar, built once (in a
-## static function, so it does not hold on to the mortar that happened to fire first).
-static func _shell_look() -> Callable:
-	return func(pr: Projectile) -> void:
-		var u := clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
-		# the shell is an enemy hit on its way: red, nose first, a thinning tail behind it. (No
-		# shadow: the warned circle on the ground already says where and when it lands.)
-		# (it is counted from his feet, but it comes out of the barrel: that much higher at first)
-		var c := Vector2(0.0, -pr.height - 84.0 * (1.0 - smoothstep(0.0, 0.45, u)))
-		var g := (pr.lob_to - pr.lob_from) / maxf(pr.lob_dur, 0.01)
-		var nose := Vector2(g.x, g.y - 4.0 * pr.lob_h * (1.0 - 2.0 * u) / maxf(pr.lob_dur, 0.01)).normalized()
-		Projectile.clot(pr, c, nose, 11.0, 34.0)
+## The falling shell. (Static, like every picture of a thing in the air: it does not hold on to the body that fired it.)
+static func _draw_shell(pr: Projectile) -> void:
+	var u := clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
+	# the shell is an enemy hit on its way: red, nose first, a thinning tail behind it. (No
+	# shadow: the warned circle on the ground already says where and when it lands.)
+	# (it is counted from his feet, but it comes out of the barrel: that much higher at first)
+	var c := Vector2(0.0, -pr.height - 84.0 * (1.0 - smoothstep(0.0, 0.45, u)))
+	var g := (pr.lob_to - pr.lob_from) / maxf(pr.lob_dur, 0.01)
+	var nose := Vector2(g.x, g.y - 4.0 * pr.lob_h * (1.0 - 2.0 * u) / maxf(pr.lob_dur, 0.01)).normalized()
+	Projectile.clot(pr, c, nose, 11.0, 34.0)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_deployed", &"_packing", &"_dep", &"_settle", &"_still", &"_lost"]
-const KEPT_T: Array[StringName] = [&"_next_salvo"]            # (moments)
+const KEPT: Array[StringName] = [&"_deployed", &"_packing", &"_dep", &"_shot", &"_rest", &"_spread", &"_settle", &"_still", &"_lost"]
+const KEPT_T: Array[StringName] = [&"_next_salvo"]          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_air"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"deploy"])
-	if state == &"salvo" or not _air.is_empty():
-		d["_next_salvo"] = 0.0           # shells still in the tube or in the air: it fires them again
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

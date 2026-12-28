@@ -332,18 +332,17 @@ func _nose() -> float:
 	return atan2(_dir.y, maxf(absf(_dir.x), 0.02))
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_way", &"_ph", &"_dir"]
-const KEPT_T: Array[StringName] = [&"rest_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_way", &"_ph", &"_dir", &"_v"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_turn_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_from", &"_to"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"stuck", &"free"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

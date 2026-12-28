@@ -485,3 +485,19 @@ func _fx_blast_hit(e: Enemy, h: Hit) -> void:
 func _fx_dud() -> void:
 	var top := position + Vector2(0.0, -body_h * draw_scale)
 	G.fx.foe_dust(top, 5, 50.0)
+
+
+# ---- a run left and taken up again (Enemy.go_on) ----
+
+const KEPT: Array[StringName] = [&"_beep_t"]
+const KEPT_T: Array[StringName] = []          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
+
+
+func keep() -> Dictionary:
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
+
+
+func take_back(d: Dictionary) -> void:
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

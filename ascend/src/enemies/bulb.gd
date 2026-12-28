@@ -501,16 +501,17 @@ func _fx_come() -> void:
 	G.fx.ring(position + Vector2(0.0, -42.0), 5.0, 34.0, 0.16, Pal.ENEMY, 3.0, 1.0)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_born", &"_way"]
-const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_gone", &"_born", &"_way"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_to"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

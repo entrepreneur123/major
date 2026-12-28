@@ -362,20 +362,19 @@ func _draw_egg() -> void:
 		Kit.eyes_on(self, 1.0, -20.0, 0.0, 3.6, Kit.Eye.LIGHT, Kit.CALM)      # (a dark one is lost in the hole)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
 const KEPT: Array[StringName] = [&"_shell", &"_age", &"hen_no"]
-const KEPT_T: Array[StringName] = [&"rest_until"]            # (moments)
+const KEPT_T: Array[StringName] = [&"rest_until"]          # moments
+const KEPT_P: Array[StringName] = [&"_from", &"_to"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"rest"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
-	if _shell:
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
+	if _shell and state != &"egg":
 		set_state(&"egg")

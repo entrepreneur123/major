@@ -707,18 +707,17 @@ func _sling(art: Brush.Art, base: Vector2, lean: float, a: Vector2, b: Vector2, 
 	_note(back)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_widow", &"_girl"]
-const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_widow", &"_girl", &"_lead", &"_tight", &"_dir"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_look_at", &"_next_at", &"_snap_at", &"_slap_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_goal"]          # places
+const KEPT_W: Array[StringName] = [&"_mate", &"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	if state == &"snap":
-		d["rest_until"] = [SNAP - st + SAT]      # it is about to sit down
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

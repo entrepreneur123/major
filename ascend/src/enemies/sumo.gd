@@ -846,23 +846,28 @@ func _draw_spent(t: float, left: float, face: int) -> void:
 	Kit.free = false
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_rest_of", &"_threw", &"_near_t", &"armor"]
-const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_rest_of", &"_next", &"_near_t", &"_threw", &"_aim", &"_walk", &"_slap_n"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_from", &"_to"]          # places
+const KEPT_W: Array[StringName] = [&"_tele", &"_held"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"rest"])
-	if mid_attack():
-		d["armor"] = true
+	var d := go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
+	if _held != null:
+		d["up"] = [_up_at - FightSave.now, _fly_at - FightSave.now if _fly_at >= 0.0 else -1.0, _up_until - FightSave.now]
 	return d
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
+	if _held != null and d.has("up"):
+		_up_at = G.t + float(d.up[0])
+		_fly_at = G.t + float(d.up[1]) if state == &"throw" else -1.0
+		_up_until = G.t + float(d.up[2])
+		_held.on(&"pose", _limp, &"sumo")
 
 
 ## The hero in his arms is let go with the run: he takes hold of him again.

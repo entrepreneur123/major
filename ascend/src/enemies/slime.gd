@@ -334,18 +334,17 @@ func _ahead(v: Vector2) -> float:
 	return v.normalized().x * float(facing)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_pause", &"_reach"]
-const KEPT_T: Array[StringName] = []            # (moments)
+const KEPT: Array[StringName] = [&"_pause", &"_reach", &"_hop_why"]
+const KEPT_T: Array[StringName] = []          # moments
+const KEPT_P: Array[StringName] = [&"_hop_from", &"_hop_to", &"_leap_to"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"rest"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

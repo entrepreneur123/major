@@ -676,18 +676,18 @@ func _fx_bounce() -> void:
 	Sfx.play(&"jump_land", 0.8, 1.3)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_way_round", &"no_flinch"]
-const KEPT_T: Array[StringName] = [&"_cd_until", &"_stop_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_n", &"_dir", &"_len", &"_leg", &"_run", &"_spun", &"_hit_done", &"_way_round"]
+const KEPT_T: Array[StringName] = [&"_cd_until", &"_walk_until", &"_stop_until"]          # moments
+const KEPT_P: Array[StringName] = [&"_from", &"_goal"]          # places
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"belly", &"flip"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P)
+	if state == &"roll":
+		G.fx.lane(_fx_way, 3.0)

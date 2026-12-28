@@ -758,18 +758,19 @@ func _fx_skid(into_wall: bool) -> void:
 		G.fx.foe_dust(position + _dir * 22.0, 7, 150.0, _dir)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_close_t", &"_pace_dir"]
-const KEPT_T: Array[StringName] = [&"_cd_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_dir", &"_len", &"_run", &"_hit_done", &"_wall", &"_close_t", &"_pace_dir"]
+const KEPT_T: Array[StringName] = [&"_cd_until"]          # moments
+const KEPT_P: Array[StringName] = [&"_from"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"skid"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
+	if state == &"charge":
+		G.fx.lane(_fx_lane, (_len - _run) / CHARGE_SPEED + 0.05)

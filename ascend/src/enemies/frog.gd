@@ -524,20 +524,17 @@ func _draw_tongue(m: Vector2, to: Vector2, hot: float, home: float = -1.0, slack
 			Kit.line if Kit.solid else col, mode)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_side", &"_pause"]
-const KEPT_T: Array[StringName] = [&"_next_at", &"_stuck_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_hop_t", &"_hop_why", &"_pause", &"_side", &"_aim", &"_len"]
+const KEPT_T: Array[StringName] = [&"_next_at", &"_shot_at", &"_held_until", &"_stuck_until", &"_back_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_hop_from", &"_hop_to", &"_tip"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	if mid_attack():
-		d["_next_at"] = 0.0               # (its wait began with the warning that is gone: it asks at once)
-	d["tip"] = _tip - position
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	_tip = position + (d.get("tip", Vector2.ZERO) as Vector2)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

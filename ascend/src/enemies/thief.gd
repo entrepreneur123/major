@@ -794,26 +794,23 @@ func _eyes(x: float, y: float, m: int = Kit.AUTO) -> void:
 			Ink.stroke(self, Kit.on(ex, y + 1.4), Kit.on(ex + 3.6, y - 0.8), 2.0, Pal.LIGHT)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_dir", &"_breath", &"_loot"]
-const KEPT_T: Array[StringName] = [&"_next_at", &"_flop_until", &"_dare_at", &"_pant_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_dir", &"_got", &"_loot", &"_breath", &"_head", &"_want", &"_pace"]
+const KEPT_T: Array[StringName] = [&"_next_at", &"_flop_until", &"_dare_at", &"_pant_until", &"_look_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_from"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	if mid_attack():
-		d["_next_at"] = 0.0               # (its wait began with the warning that is gone: it asks at once)
+	var d := go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 	if _loot:
 		d["since"] = _since_theft()
 	return d
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	if not _loot:
-		return
-	_due = -1.0                              # (his cooldown is put back by the save itself)
-	_last_theft = G.t - float(d.get("since", 0.0))
-	_head = (position - world.player.position).angle()
-	_want = _head
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
+	if _loot:
+		_due = -1.0                          # (his cooldown is put back by the save itself)
+		_last_theft = G.t - float(d.get("since", 0.0))

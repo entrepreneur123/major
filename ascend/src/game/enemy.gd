@@ -663,18 +663,25 @@ func go_on(kept: Array[StringName], clocks: Array[StringName] = [], places: Arra
 	if state != &"spawn" and not posted:
 		var on := FightSave.take(self, GOES_ON, GOES_ON_T)
 		FightSave.take_more(self, on, GOES_ON_P)
+		on["pace"] = _own_v if G.ticks - _own_n <= 1 else Vector2.ZERO
 		d["on"] = on
+	elif posted:
+		d["st"] = st
 	return d
 
 
 ## ... and back, over a body that stands there in &"idle". (A save from before this has no "on": it gives what it has.)
 func go_back(d: Dictionary, kept: Array[StringName], clocks: Array[StringName] = [], places: Array[StringName] = [], things: Array[StringName] = []) -> void:
 	FightSave.give(d, self, kept, clocks)
+	FightSave.give(d, self, [&"st"])
 	FightSave.give_more(d, self, places, things)
 	if d.get("on") is Dictionary:
 		FightSave.give(d["on"], self, GOES_ON, GOES_ON_T)
 		FightSave.give_more(d["on"], self, GOES_ON_P)
+		_own_v = d["on"].get("pace", Vector2.ZERO)
+		_own_n = G.ticks                     # (it is in the middle of a step)
 	else:
+		FightSave.give(d, self, [&"armor", &"no_flinch"])
 		back_after(d)
 
 

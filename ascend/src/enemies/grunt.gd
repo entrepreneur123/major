@@ -328,18 +328,14 @@ func _smear(m: Man, wind: float) -> void:
 	Brush.arc(self, A_SWING, 1 if state == &"slash" and st > 0.02 else 0, seed_id, sh, v.length() - 8.0, v.angle() - back, v.angle(), 26.0, Kit.shade, 1.0, Brush.FOE)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = []
-const KEPT_T: Array[StringName] = []            # (moments)
+const KEPT: Array[StringName] = [&"_aim"]
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"recover"])
-	return d
+	return go_on(KEPT)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT)

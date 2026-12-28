@@ -421,22 +421,17 @@ func _draw_wipe() -> void:
 	_arm(Kit.on(-14.0, -24.0), hand)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
 const KEPT: Array[StringName] = [&"_side", &"_dir"]
-const KEPT_T: Array[StringName] = [&"_next_at", &"_weak_until"]            # (moments)
+const KEPT_T: Array[StringName] = [&"_next_at", &"_weak_until"]          # moments
+const KEPT_P: Array[StringName] = [&"_from"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"choo"])
-	if mid_attack():
-		d["_next_at"] = 0.0               # (its wait began with the warning that is gone: it asks at once)
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
-	if state == &"choo":
-		_from = position + _dir * RECOIL * Mx.ease(Mx.E.OUT_QUAD, clampf(st / RECOIL_T, 0.0, 1.0))
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

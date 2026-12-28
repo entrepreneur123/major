@@ -743,18 +743,17 @@ func draw_glow(ci: CanvasItem) -> void:
 		Ink.glow(ci, _guard * 24.0 + Vector2(0.0, -40.0), 44.0, Pal.a(Pal.LIGHT, 0.5))
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_guard", &"_front_hits", &"_shield_up"]
-const KEPT_T: Array[StringName] = [&"_front_hit_at", &"_down_until", &"_broken_until", &"_block_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_guard", &"_aim", &"_front_hits", &"_shield_up"]
+const KEPT_T: Array[StringName] = [&"_front_hit_at", &"_down_until", &"_broken_until", &"_block_until"]          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"bash"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

@@ -399,18 +399,17 @@ func _legs(tap: float = 0.0) -> void:
 		Kit.leg(self, top, at, 7.0, -0.5 - Kit.knee(top, at, 15.0))
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_laid", &"_no"]
-const KEPT_T: Array[StringName] = [&"rest_until", &"_lay_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_laid", &"_no", &"_dir"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_lay_at"]          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"sit", &"up"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

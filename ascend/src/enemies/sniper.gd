@@ -479,18 +479,17 @@ static func _beam_look(from: Vector2, to: Vector2) -> Callable:
 		Brush.line(ci, art, f, 0, from, to, 46.0 if f == 0 else 38.0, Pal.DANGER, Brush.FOE)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_drift", &"_cross"]
-const KEPT_T: Array[StringName] = [&"_ready_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_aim", &"_aim_len", &"_locked", &"_beeps", &"_drift", &"_cross", &"_fleeing"]
+const KEPT_T: Array[StringName] = [&"_ready_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_aim_from"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"recoil"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

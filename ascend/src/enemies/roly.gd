@@ -494,20 +494,16 @@ func _roll(rot: float) -> Vector2:
 	return c + Vector2(0.0, ROUND).rotated(rot)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_side", &"_used", &"_lie", &"_rot", &"_rot0", &"_aim"]
-const KEPT_T: Array[StringName] = [&"_cd_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_side", &"_used", &"_lie", &"_rot", &"_rot0", &"_aim", &"_rock", &"_sway"]
+const KEPT_T: Array[StringName] = [&"_cd_until"]          # moments
+const KEPT_P: Array[StringName] = [&"_foot"]          # places
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"flat", &"swing", &"down", &"up"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
-	if _off_its_feet():
-		no_flinch = true
+	go_back(d, KEPT, KEPT_T, KEPT_P)

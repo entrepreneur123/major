@@ -90,11 +90,18 @@ static func take(o: Variant, as_is: Array, clocks: Array = []) -> Dictionary:
 	var d := {}
 	for k: Variant in as_is:
 		var v: Variant = o[k]
-		d[str(k)] = v.duplicate(true) if v is Array or v is Dictionary else v
+		d[str(k)] = _own(v)
 	for k: Variant in clocks:
 		var at := float(o[k])
 		d[str(k)] = at if at < 0.0 else [at - now]
 	return d
+
+
+## A list or a table is written down as it is NOW, not as the one that goes on changing.
+static func _own(v: Variant) -> Variant:
+	if v is Array or v is Dictionary:
+		return v.duplicate(true)
+	return v.duplicate() if typeof(v) > TYPE_ARRAY else v
 
 
 ## ... and back. A name `d` does not have is left as it is (an older save).
@@ -103,8 +110,7 @@ static func give(d: Variant, o: Variant, as_is: Array, clocks: Array = []) -> vo
 		return
 	for k: Variant in as_is:
 		if (d as Dictionary).has(str(k)):
-			var v: Variant = d[str(k)]
-			o[k] = v.duplicate(true) if v is Array or v is Dictionary else v
+			o[k] = _own(d[str(k)])
 	for k: Variant in clocks:
 		if (d as Dictionary).has(str(k)):
 			var at: Variant = d[str(k)]
@@ -133,7 +139,9 @@ static func give_more(d: Dictionary, o: Object, places: Array, things: Array = [
 
 
 static func _put(o: Object, k: StringName, v: Variant) -> void:
-	if v is Array:
+	if o.get(k) is PackedVector2Array:
+		o.set(k, PackedVector2Array(v))
+	elif v is Array:
 		var list: Array = (o.get(k) as Array).duplicate()      # (it keeps the type of its entries)
 		list.assign(v)
 		o.set(k, list)
@@ -151,6 +159,8 @@ static func _place(at: Vector2) -> Vector2:
 
 ## Anything an attack may hang on, as [what it is, ...]. A Vector2 counts as a place of the court: a direction goes with `kept`.
 static func pack_any(v: Variant) -> Array:
+	if typeof(v) == TYPE_OBJECT and not is_instance_valid(v):
+		return ["is", null]                 # it is gone (or there was nothing)
 	if v is Array:
 		return ["list", (v as Array).map(pack_any)]
 	if v is Vector2:
@@ -159,17 +169,16 @@ static func pack_any(v: Variant) -> Array:
 		return ["call", pack_call(v)]
 	if not (v is Object):
 		return ["is", v]
-	if is_instance_valid(v):
-		var id := (v as Object).get_instance_id()
-		if v is Player:
-			return ["hero"]
-		if v is Enemy and _num.has(id):
-			return ["foe", _num[id]]
-		if v is Telegraph and _tele_num.has(id):
-			return ["warn", _tele_num[id]]
-		if v is Projectile and _shot_num.has(id):
-			return ["shot", _shot_num[id]]
-	return ["is", null]                     # it is gone: a dead body, a warning that has fired
+	var id := (v as Object).get_instance_id()
+	if v is Player:
+		return ["hero"]
+	if v is Enemy and _num.has(id):
+		return ["foe", _num[id]]
+	if v is Projectile and _shot_num.has(id):
+		return ["shot", _shot_num[id]]
+	if v is Telegraph:
+		return ["warn", _tele_num[id]] if _tele_num.has(id) else ["over", (v as Telegraph).fired]
+	return ["is", null]                     # a dead body, a shot that has landed
 
 
 static func unpack_any(a: Array) -> Variant:
@@ -186,6 +195,12 @@ static func unpack_any(a: Array) -> Variant:
 			return foe(int(a[1]))
 		"warn":
 			return _teles[int(a[1])] if int(a[1]) < _teles.size() else null
+		"over":                             # (whoever still looks at it sees that it has gone off, or was taken away)
+			var t := Telegraph.new()
+			t.fired = bool(a[1])
+			t.cancelled = not t.fired
+			t.t = t.dur
+			return t
 		"shot":
 			return _shots[int(a[1])] if int(a[1]) < _shots.size() else null
 	return a[1]
@@ -301,13 +316,13 @@ static func _pack_air(w: World) -> Dictionary:
 			warns.append(t)
 	var flying: Array[Projectile] = []
 	for s in w.projectiles:
-		if s.team == 1 and not s.dead:
+		if s.team == 1 and not s.dead and s.get_script() == Projectile:      # (a shot of its own kind is kept by whoever threw it)
 			_shot_num[s.get_instance_id()] = flying.size()
 			flying.append(s)
 	var warn: Array = []
 	for t in warns:
 		var d := take(t, WARN, [&"hero_in"])
-		d.merge({"at": _unplace(t.pos), "who": pack_any(t.owner), "follow": pack_any(t.follow), "then": pack_call(t.then), "on_fire": pack_call(t.on_fire)})
+		d.merge({"at": _unplace(t.pos), "who": pack_any(t.owner), "his": is_instance_valid(t.owner) and t in t.owner.telegraphs, "follow": pack_any(t.follow), "then": pack_call(t.then), "on_fire": pack_call(t.on_fire)})
 		warn.append(d)
 	var shots: Array = []
 	for s in flying:
@@ -340,7 +355,7 @@ static func _unpack_air(w: World, f: Dictionary) -> void:
 		t.follow = unpack_any(d.follow)
 		t.then = unpack_call(d.then)
 		t.on_fire = unpack_call(d.on_fire)
-		if t.owner != null:
+		if t.owner != null and d.his:
 			t.owner.telegraphs.append(t)
 		w.telegraphs.append(t)               # (not World.add_telegraph: its first tick has been heard)
 		_teles.append(t)
