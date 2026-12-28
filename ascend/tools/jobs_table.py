@@ -5,7 +5,8 @@ One line per job: for every stage the seconds a fight takes and the share of his
 middle job (0 = like the middle, +20 = a fifth more). `power` puts the two together over all stages: half the clear time, half the
 health lost, + = better than the middle. With two directories: before -> after. --soak: the stage whole bot runs reached (BOT lines).
 --each: what every single augment of a job (or legacy) adds to the bare job, from runs with --jm-each: % damage a second on one and on
-five bodies, % shorter fights, % less health lost, all stages put together; and the middle of all of them."""
+five bodies, % shorter fights, % less health lost, all stages put together; and the middle of all of them. From runs with --jm-each=set
+also `did`: the damage the game itself books to the card in real fights (Tally), in % of all other damage of the hero."""
 import collections, glob, json, math, os, re, statistics as st, sys
 
 GRADE = {k: g for g, ks in {"일반": "knight batter cook boxer", "희귀": "pirate archer medic fireman fisher", "영웅": "ninja mage axe driver carp tamer",
@@ -62,6 +63,7 @@ def soak(d):
 def each(dirs):
     """(job, variant) -> {"one": %, "five": %, "sec": %, "lives": %}: how much better than the bare job, all stages together."""
     logs = collections.defaultdict(lambda: collections.defaultdict(dict))
+    did = collections.defaultdict(list)
     for d in dirs:
         for f in sorted(glob.glob(os.path.join(d, "*.log"))):
             for m in re.finditer(r"^JM (\{.*\})$", open(f, errors="replace").read(), re.M):
@@ -69,6 +71,9 @@ def each(dirs):
                 for k in ("one", "five", "sec", "lives"):
                     if r.get(k):
                         logs[(r["job"], r["v"])][k][int(r["stage"])] = float(r[k])
+                if r["v"] == "all":
+                    for v, x in r.get("by", {}).items():
+                        did[(r["job"], v)].append(float(x))
     out = {}
     for (j, v), got in logs.items():
         if v:
@@ -77,6 +82,8 @@ def each(dirs):
                 q = [math.log((x + (0.1 if k == "lives" else 0.0)) / (logs[(j, "")][k][s] + (0.1 if k == "lives" else 0.0))) for s, x in got[k].items() if s in logs[(j, "")][k]]
                 if q:
                     out[(j, v)][k] = 100.0 * (math.exp(sum(q) / len(q) * (1.0 if k in ("one", "five") else -1.0)) - 1.0)
+    for k, x in did.items():
+        out.setdefault(k, {})["did"] = st.mean(x)
     return out
 
 
@@ -86,7 +93,7 @@ def show_each(dirs):
         print(j)
         for (jj, v), x in e.items():
             if jj == j:
-                print(f"  {v:14s}" + "".join(f"  {k} {x[k]:+5.0f}" if k in x else " " * (len(k) + 8) for k in ("one", "five", "sec", "lives")))
+                print(f"  {v:14s}" + "".join(f"  {k} {x[k]:+5.0f}" if k in x else " " * (len(k) + 8) for k in ("one", "five", "sec", "lives", "did")))
     best = [max(x.get("one", 0.0), x.get("five", 0.0)) for (j, v), x in e.items() if v != "all"]
     best = [b for b in best if b >= 3.0]
     if best:

@@ -8,9 +8,12 @@ extends "res://src/test/job_kit.gd"
 ##   run.sh 900 --headless -- --bot --bot-undying --tool=job_meter --play --nosave --fixed --fast=8 --land=1 --seed=1 --stage=5 --job=ID
 ##     --jm-stages=5,12,20,35   the stages (default)          --jm-reps=6    fights each (default)       --bot-skill=0.7
 ##     --jm-each=traits         besides the bare job: every one of its job-only augments alone, all of them ("all") too
+##     --jm-each=set            the bare job and all of them together only: "by" says what each of them added to the damage (Tally)
+##     --jm-only-v=a,b          of the single ones only these
 ##     --jm-each=legacies       this job's three legacies, carried by --kit-host (default chain; the knight for the chain)
 ##     --jm-cards=a,b           these on top of everything (ids as in job_kit.fresh)            --jm-only=dummies | fights
-## Prints one line each:  JM {"job","v","stage","one","five","sec","lives","sec_se","lives_se","late","n","hp"}
+## Prints one line each:  JM {"job","v","stage","one","five","sec","lives","sec_se","lives_se","late","n","hp","by"}
+## (by: % of all other damage)
 ## tools/jobs_table.py turns them into tables.
 
 const LOAD: Array[String] = ["stat:atk:1", "stat:hp:1", "stat:skill:1", "stat:aspd:1", "stat:def:1", "stat:crit:1"]
@@ -33,13 +36,16 @@ func _main() -> void:
 	bot = G.bot_node
 	var vs: Array = [["", []]]
 	var each := String(G.args.get("jm-each", ""))
+	var some: Array = String(G.args.get("jm-only-v", "")).split(",", false)
 	var main := job_id()
-	if each == "traits":
+	if each in ["traits", "set"]:
 		var all: Array = []
 		for t: Dictionary in JobDB.create(main).traits():
-			vs.append([String(t.id), [String(t.id)]])
+			if each == "traits" and (some.is_empty() or some.has(String(t.id))):
+				vs.append([String(t.id), [String(t.id)]])
 			all.append(String(t.id))
-		vs.append(["all", all])
+		if some.is_empty():
+			vs.append(["all", all])
 	elif each == "legacies":
 		main = StringName(host)
 		for l: Dictionary in JobDB.create(job_id()).legacies():
@@ -106,6 +112,7 @@ func _fights(cards: Array, stage: int, main: StringName) -> Dictionary:
 	var ts: Array[float] = []
 	var ls: Array[float] = []
 	var late := 0
+	var by := {}                                       # what each job-only augment did of the damage, over all fights
 	for rep in int(G.args.get("jm-reps", 6)):
 		G.seed_base = int(G.args.get("seed", "1")) * 1000 + rep
 		fresh(cards, stage >= 13, main)
@@ -130,7 +137,18 @@ func _fights(cards: Array, stage: int, main: StringName) -> Dictionary:
 		ts.append(d.stage_time)
 		ls.append((float(bot.get(&"_dmg_taken")) - float(bot.get(&"_healed")) - was) / p.max_hp)      # (what he healed himself is taken off)
 		p.dead = false
-	return {"sec": snappedf(_mean(ts), 0.1), "lives": snappedf(_mean(ls), 0.0001), "sec_se": snappedf(_err(ts), 0.1), "lives_se": snappedf(_err(ls), 0.0001),
+		for k: StringName in Tally.now:
+			by[String(k)] = float(by.get(String(k), 0.0)) + float(Tally.now[k])
+	var own := {}
+	var rest := 0.0
+	for k: String in by:
+		if k.begins_with("trait:"):
+			own[k.get_slice(":", 2)] = by[k]
+		else:
+			rest += float(by[k])
+	for k: String in own:
+		own[k] = snappedf(100.0 * float(own[k]) / maxf(rest, 1.0), 0.1)
+	return {"by": own, "sec": snappedf(_mean(ts), 0.1), "lives": snappedf(_mean(ls), 0.0001), "sec_se": snappedf(_err(ts), 0.1), "lives_se": snappedf(_err(ls), 0.0001),
 		"late": late, "n": ts.size(), "hp": int(p.max_hp)}
 
 

@@ -66,16 +66,16 @@ const CINE_T_WOK := 0.52
 const CINE_T_SLAM := 0.72
 
 # --- job-only augments ---
-const TR_QUICK := 4
-const TR_LONG := 2.0
-const TR_SPREAD := 2
+const TR_QUICK := 3
+const TR_LONG := 4.0
+const TR_SPREAD := 3
 const TR_SPREAD_R := 190.0
-const TR_AIR := 0.2
+const TR_AIR := 0.3
 const TR_AIR_H := 62.0
-const TR_BONK := 0.4
+const TR_BONK := 0.6
 const TR_GUARD := 0.5
 const TR_GUARD_T := 3.0           # after the landing
-const TR_REACH := 0.15
+const TR_REACH := 0.25
 const TR_DRAG := 70.0
 
 # --- handed down to another job ---
@@ -1016,8 +1016,8 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"quick", "name": "빨리 달구기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "네 번만 맞혀도 팬이 뜨거워진다",
-			"detail": "여섯 번이 네 번으로 준다. 한 번에 두 명을 맞히면 두 번으로 센다. 스테이지가 바뀌어도 이어 센다.",
+			"desc": "%s 번만 맞혀도 팬이 뜨거워진다" % cnt(TR_QUICK),
+			"detail": "%s 번이 %s 번으로 준다. 한 번에 두 명을 맞히면 두 번으로 센다. 스테이지가 바뀌어도 이어 센다." % [cnt(HEAT_NEED), cnt(TR_QUICK)],
 		},
 		{
 			"id": &"long", "name": "오래 뜨거운 팬", "group": "공", "build": "특성", "rarity": Rarity.RARE,
@@ -1026,7 +1026,7 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"spread", "name": "옮겨붙는 불", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "불붙은 적이 죽으면 둘에게 옮는다",
+			"desc": "불붙은 적이 죽으면 %s 명에게 옮는다" % cnt(TR_SPREAD),
 			"detail": "화면 폭의 1/3쯤 안의 가장 가까운 적에게 옮는다. 불은 %s 동안 공격력 %s 피해다. 무엇으로 쓰러뜨려도 옮고, 옮은 불도 또 옮는다." % [sec(BURN_TICKS * BURN_EVERY), pct(BURN_TICKS * BURN_MULT)],
 		},
 		{
