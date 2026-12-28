@@ -323,9 +323,9 @@ func _grown(b: UiKit.Btn) -> Rect2:
 	return b.rect.grow_individual(g.x, g.y, g.x, g.y)
 
 
-func _swipe(p: UiScreen, from: Vector2, by: Vector2) -> void:
-	p.touch(0, from, true)
-	p.touch(0, from + by, false)
+func _swipe(p: UiScreen, from: Vector2, by: Vector2, finger: int = 0) -> void:
+	p.touch(finger, from, true)
+	p.touch(finger, from + by, false)
 
 
 func _home() -> void:
@@ -340,8 +340,8 @@ func _home() -> void:
 	_yes("a swipe to the right: the land before", Save.land == 1 and p._asked == 0 and p._scene._pic.path == Arena.HOME % 1)
 	_swipe(p, mid, Vector2(120.0, 8.0))
 	_yes("... at the first one it stays", Save.land == 1 and p._asked == 0)
-	_swipe(p, mid, Vector2(-120.0, 8.0))
-	_yes("a swipe to the left: the next", Save.land == 2)
+	_swipe(p, mid, Vector2(-120.0, 8.0), 2)
+	_yes("a swipe to the left, with the third finger too: the next", Save.land == 2)
 	_swipe(p, mid, Vector2(-30.0, 90.0))
 	_yes("one that goes down is none", Save.land == 2 and p._asked == 0)
 	_swipe(p, mid, Vector2(-120.0, 8.0))

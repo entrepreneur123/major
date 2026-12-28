@@ -102,6 +102,7 @@ var _rules: PackedFloat32Array = PackedFloat32Array()
 var _waits: Array[int] = [0, 0, 0, 0, 0, 0]          # what lies ready behind each door (a number on its picture)
 var _swipe: int = -1                 # the finger that went down on the place itself
 var _swipe_at := Vector2.ZERO
+var _finger: int = 0                 # whose touch is being looked at
 var _b_go: UiKit.Btn                 # 이어하기 (a saved run) or 시작
 var _b_new: UiKit.Btn
 var _b_skip: UiKit.Btn               # start at Land.SKIP (a finished land)
@@ -389,13 +390,14 @@ func touch(index: int, pos: Vector2, pressed: bool) -> void:
 		elif by.length() < 24.0 and _hero.has(pos):
 			pressed_button(&"jobs")
 		return
+	_finger = index
 	super.touch(index, pos, pressed)
 
 
 ## (a touch-down that hit no button)
 func tapped(pos: Vector2) -> void:
 	if _mode == &"home" and _swipe < 0 and not _started and pos.y < _land_y:
-		_swipe = 0
+		_swipe = _finger
 		_swipe_at = pos
 
 
