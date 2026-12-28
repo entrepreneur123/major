@@ -463,6 +463,7 @@ class Block:
 	var _grid := Rect2()
 	var _cw: float = 200.0
 	var _val_w: Dictionary = {}          # key -> width of the number shown
+	var _lab_fs: Dictionary = {}         # key -> size its name is written at (smaller where a long number needs the room)
 	var _tiles: Array[Rect2] = []
 	var _more: int = 0                   # effects that are on another page of the list
 	var _more_at := Rect2()              # the tile that turns the page
@@ -521,11 +522,16 @@ class Block:
 			if _keys.size() < CORE.size() and not (k in _keys):
 				_keys.append(k)
 
+	## What a column keeps free on its right (the last one stands on the edge of the grid).
+	func _gap() -> float:
+		return 18.0 if cols >= 3 else 30.0
+
 	func _measure() -> void:
 		_val_w.clear()
 		for k in KEYS:
 			var s: String = nxt[k] if changed(k) else cur.get(k, "")
 			_val_w[k] = UiKit.tw(s, fs, false)
+			_lab_fs[k] = UiKit.fit(LABEL[k], fs, _cw - _gap() - float(_val_w[k]) - (18.0 if changed(k) else 10.0), false, 15) if _cw > 0.0 else fs
 		_note_w = UiKit.tw(note, UiKit.T_CAP, false)
 		_title_w = UiKit.tw(title, UiKit.T_BODY, false)
 		_pill = Rect2()
@@ -614,10 +620,11 @@ class Block:
 			var k := _keys[i]
 			var cx := _grid.position.x + _cw * float(i % cols)
 			var cy := _grid.position.y + row * float(i / cols)
-			var right := cx + _cw - (0.0 if (i % cols) == cols - 1 else (18.0 if cols >= 3 else 30.0))
+			var right := cx + _cw - (0.0 if (i % cols) == cols - 1 else _gap())
 			var ty := cy + (row - float(fs)) * 0.5 - 1.0
 			var vw: float = _val_w.get(k, 0.0)
-			UiKit.text(ci, cx, ty, LABEL[k], fs, UiKit.GREY, false)
+			var lfs: int = _lab_fs.get(k, fs)
+			UiKit.text(ci, cx, ty + float(fs - lfs) * 0.5, LABEL[k], lfs, UiKit.GREY, false)
 			if changed(k):
 				Ink.rrect(ci, Rect2(right - vw - 9.0, cy + 2.0, vw + 18.0, row - 4.0), (row - 4.0) * 0.5, Pal.tint(hi, 0.16))
 				UiKit.text(ci, right, ty, nxt[k], fs, hi.lerp(Pal.DARK, 0.3), false, UiKit.R, vw)

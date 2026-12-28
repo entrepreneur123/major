@@ -370,8 +370,11 @@ func drag(index: int, pos: Vector2) -> void:
 	if kind == K_BTN:
 		# The thumb rests where the button is, and it was put down to run: the skill went off on the touch, and from here on
 		# this finger steers — from where it came down, so nothing of the swipe is lost.
+		if _stick_id != -1:
+			_wait_at[index] = pos       # (another finger steers: how far this one has slid by then does not count once the stick is free)
+			return
 		var at: Vector2 = _wait_at.get(index, pos)
-		if _stick_id == -1 and pos.distance_to(at) > PULL * _k:
+		if pos.distance_to(at) > PULL * _k:
 			_lift(index)
 			_born_btn.erase(index)
 			_begin_stick(index, at)

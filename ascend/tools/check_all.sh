@@ -51,6 +51,7 @@ export -f one
   for r in table save from13 gate end; do echo "own_land_$r --tool=land_check --fixed --fast=8 --seed=1 --stage=2 --job=chain --dc-only=$r"; done
   echo "limit --tool=limit_check --fixed --fast=8 --seed=1 --stage=14 --job=chain"
   echo "foe_rules --tool=foe_rules_check --fixed --fast=4 --seed=1 --stage=5 --job=chain"
+  echo "pad --tool=pad_check --stage=5 --job=chain --autopick=0.4 --seed=1"
   echo "detail_hand --tool=detail_probe --fixed --seed=1 --stage=5 --job=chain --detail-host=hand --detail-all --detail-quit"
   echo "detail_pause --tool=detail_probe --fixed --seed=1 --stage=6 --job=tamer --detail-host=pause --detail-all --detail-quit"
   echo "motion_a --tool=motion_check --fixed --seed=1 --stage=12 --job=chain --mc-sec=7 --mc=slime,grunt,gnat,slinger,charger,pigeon,bomber,sneezer,shield,frog"

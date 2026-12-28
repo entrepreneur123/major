@@ -227,7 +227,7 @@ const BOSS_ORDER: Array[StringName] = [&"boss_ogre", &"boss_yaksha", &"boss_sham
 const AFFIXES: Array[StringName] = [&"swift", &"steel", &"split", &"volatile"]
 ## An enemy with a crown over its head (World._make_elite): bigger, tougher, stronger, and one thing more.
 const CROWN := {
-	&"swift": "더 빨리 걷고 더 자주 공격한다",
+	&"swift": "더 빨리 걷고 공격 준비가 짧다",
 	&"steel": "처음 여섯 번은 40% 덜 다친다",
 	&"split": "쓰러진 자리에서 작은 적 셋이 나온다",
 	&"volatile": "쓰러지고 잠시 뒤 그 자리가 터진다",
