@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOST } from "../src/save";
+import { GUEST_MOST, MOST } from "../src/save";
 import { count, db, phone } from "./kit";
 
 describe("cloud save", () => {
@@ -59,9 +59,10 @@ describe("cloud save", () => {
 		await Promise.all(Array.from({ length: 8 }, (_, i) => add(i)));
 		expect(Object.keys((await p.ask("GET", "/v1/save")).d.doc).length).toBe(8);
 	});
+	const fill = (n: number) => ({ s: "x".repeat(n - 8) }); //    {"s":""} is 8 bytes
 	it("256 KB and no more, and only a JSON object", async () => {
 		const p = await phone();
-		const fill = (n: number) => ({ s: "x".repeat(n - 8) }); //    {"s":""} is 8 bytes
+		await p.link("bigsave");
 		expect((await p.ask("PUT", "/v1/save", { rev: 0, doc: fill(MOST + 1) })).status).toBe(413);
 		expect((await p.ask("PUT", "/v1/save", { rev: 0, doc: fill(MOST * 4) })).status).toBe(413);
 		expect((await p.ask("PUT", "/v1/save", { rev: 0, doc: { s: "가".repeat(MOST / 3) } })).status).toBe(413);
@@ -70,6 +71,26 @@ describe("cloud save", () => {
 			expect((await p.ask("PUT", "/v1/save", bad)).status, bad).toBe(400);
 		}
 		expect((await p.ask("GET", "/v1/save")).d.rev).toBe(1);
+	});
+	it("a guest has less room, and all guests of an address have 4 MB a day together", async () => {
+		const p = await phone();
+		expect((await p.ask("PUT", "/v1/save", { rev: 0, doc: fill(GUEST_MOST + 1) })).status).toBe(413);
+		const put = async (n: number) => {
+			const q = await phone();
+			q.ip = p.ip;
+			return q.ask("PUT", "/v1/save", { rev: 0, doc: fill(n) });
+		};
+		// (51 of the largest have grown by 80 KB each beyond what everybody has free: 4 MB)
+		const got: number[] = [];
+		for (let i = 0; i < 53; i++) got.push((await put(GUEST_MOST)).status);
+		expect(got).toEqual([...Array(51).fill(200), 429, 429]);
+		// a real one is not in anybody's way, nor is one that only changes, nor who has an ID
+		expect((await put(16 * 1024)).status).toBe(200);
+		await p.ask("PUT", "/v1/save", { rev: 0, doc: fill(16 * 1024) });
+		expect((await p.ask("PUT", "/v1/save", { rev: 1, doc: { ...fill(16 * 1024 - 9), a: 1 } })).status).toBe(200);
+		expect((await p.ask("PUT", "/v1/save", { rev: 2, doc: fill(20 * 1024) })).status).toBe(429);
+		await p.link("saferoom");
+		expect((await p.ask("PUT", "/v1/save", { rev: 2, doc: fill(20 * 1024) })).status).toBe(200);
 	});
 	it("nobody reads or writes another account's", async () => {
 		const [a, b] = [await phone(), await phone()];

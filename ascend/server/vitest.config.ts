@@ -7,7 +7,8 @@ export default defineConfig({
 	plugins: [
 		cloudflareTest(async () => ({
 			wrangler: { configPath: "./wrangler.jsonc" },
-			miniflare: { bindings: { TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")) } },
+			// (LANDS: every test of the ranking has a land of its own)
+			miniflare: { bindings: { LANDS: "8", TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")) } },
 		})),
 	],
 	test: { setupFiles: ["./test/setup.ts"], testTimeout: 20000 },

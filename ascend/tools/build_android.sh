@@ -6,7 +6,7 @@
 #   2. godot --headless --path P --import
 #   3. script check: load() every res://**/*.gd headless (catches parse errors the export ignores)
 #   4. godot --headless --path P --export-release "Android" out.apk
-#   5. fail loudly on any Godot error line in the logs, then verify the APK (apksigner + aapt2).
+#   5. fail loudly on any Godot error line in the logs, then verify the APK (apksigner + aapt2; it must be allowed on the net).
 #
 # Environment:
 #   GODOT    Godot editor binary            PRESET   preset name in export_presets.cfg (default "Android")
@@ -165,6 +165,7 @@ grep -q -x 'Signed' "$EXPORT_LOG" || say "note: no 'Signed' line in the export l
 # --- verify ----------------------------------------------------------------------------------------
 VERIFY="$("$BUILD_TOOLS/apksigner" verify --verbose "$TMP_OUT" 2>&1)" || { echo "$VERIFY" >&2; die "apksigner verify failed (log: $EXPORT_LOG)"; }
 BADGING="$("$BUILD_TOOLS/aapt2" dump badging "$TMP_OUT" 2>/dev/null)" || die "aapt2 dump badging failed"
+case "$BADGING" in *"'android.permission.INTERNET'"*) ;; *) die "the APK may not use the internet: no account, no cloud save, no ranking (permissions/internet in export_presets.cfg)" ;; esac
 MANIFEST="$("$BUILD_TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$TMP_OUT" 2>/dev/null)" || die "aapt2 dump xmltree failed"
 ORIENT="$(printf '%s\n' "$MANIFEST" | grep -o 'screenOrientation([^)]*)=[0-9]*' | head -n 1 | sed 's/.*=//')"
 RENDER="$(printf '%s\n' "$MANIFEST" | grep -A1 'org.godotengine.rendering.method' | grep -o 'value([^)]*)="[^"]*"' | sed 's/.*="//; s/"$//')"
@@ -176,6 +177,7 @@ echo "    $(printf '%s\n' "$BADGING" | grep -E '^package:' | sed -E "s/ platform
 echo "    $(printf '%s\n' "$BADGING" | grep -E '^minSdkVersion|^targetSdkVersion' | tr '\n' ' ')"
 echo "    $(printf '%s\n' "$BADGING" | grep -E '^native-code:')"
 echo "    permissions: $(printf '%s\n' "$BADGING" | grep -E '^uses-permission:' | sed -E "s/uses-permission: name='([^']*)'.*/\1/" | tr '\n' ' ')"
+echo "    shop:        $(grep -q '^custom_features=.*testshop' "$PROJECT/export_presets.cfg" && echo "TEST SHOP: to try by hand, not for the store" || echo "as in the store")"
 echo "    debuggable:  $(printf '%s\n' "$BADGING" | grep -q '^application-debuggable' && echo yes || echo no)"
 echo "    screenOrientation: ${ORIENT:-?}  (0=landscape 6=sensorLandscape 11=userLandscape)   rendering.method: ${RENDER:-?}"
 echo "    signature:   $(printf '%s\n' "$VERIFY" | grep -E 'Verified using v[23] scheme' | sed -E 's/Verified using (v[0-9]) scheme[^:]*: /\1=/' | tr '\n' ' ')  ($SIGNED_BY)"

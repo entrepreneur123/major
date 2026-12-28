@@ -48,9 +48,9 @@ func _main() -> void:
 		await get_tree().process_frame
 	var only := String(G.args.get("nc-only", "")).split(",", false)
 	var rows: Array = [["merge", _merge], ["bought", _purchases], ["form", _form], ["first", _first], ["conflict", _conflict], ["runs", _runs], ["dress", _dress], ["queue", _queue], ["login", _login],
-		["kicked", _kicked], ["erase", _erase], ["fast", _fast]]
+		["kicked", _kicked], ["erase", _erase], ["age", _age], ["numbers", _numbers], ["fast", _fast]]
 	if _fake != null:
-		rows.append_array([["bad", _bad], ["quiet", _quiet]])
+		rows.append_array([["lost", _lost], ["bad", _bad], ["quiet", _quiet]])
 	for r: Array in rows:
 		if only.is_empty() or String(r[0]) in only:
 			await (r[1] as Callable).call()
@@ -72,7 +72,7 @@ func _yes(id: String, what: String, good: bool) -> void:
 
 # --- phones ----------------------------------------------------------------------------------------------------------
 
-const NET := ["id", "login", "nick", "nick_next", "out", "old", "synced_at", "_token", "_line", "_known", "_base", "_words", "_rev", "_fails", "_calm"]
+const NET := ["id", "login", "nick", "nick_next", "out", "old", "synced_at", "_token", "erasing", "unshown", "_line", "_known", "_base", "_words", "_rev", "_fails", "_calm"]
 
 
 ## This process is phone `name` from now on (a new one, the first time).
@@ -338,7 +338,7 @@ func _first() -> void:
 	Acct.give(Acct.COIN, 500)
 	Save.lands[0].jobs["ninja"] = 14
 	Save.seen_enemies["brute"] = true
-	Skins.take(&"face_cat")
+	Skins.take(&"face_heart")
 	Save.put_run(1, _run(Acct.new_id(), Cal.now() - 50))
 	_yes("first", "the first sync", await _sync())
 	_yes("first", "it is a guest with an id and a token", Net.id != "" and Net._token != "" and Net.login == "")
@@ -352,15 +352,15 @@ func _first() -> void:
 	_yes("first", "... and is in no document and no other file", not Net._token in Net._words and not Net._token in FileAccess.get_file_as_string(Save.PATH))
 	# the second phone
 	var id := _name()
-	var r := await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done))
+	var r := await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done, true))
 	_yes("first", "an ID is made, with a recovery code", r.ok and String(r.get("recovery", "")).length() == 24 and Net.login == id)
 	_phones["A_id"] = {"login": id, "code": r.get("recovery", "")}
 	_use("B")
 	r = await _call(func(done: Callable) -> void: Net.log_in(id, "a good password", done))
 	_yes("first", "a phone nobody has played on logs in without a question", r.ok and not r.has("choose") and not Net.asking)
-	_say("first", "... and has everything", [500, 14, true, true, 1], [Acct.coins(), Save.reached(1), Save.enemy_seen(&"brute"), Skins.owns(&"face_cat") and Skins.worn(Skins.FACE) == &"face_cat", Save.saved().size()])
+	_say("first", "... and has everything", [500, 14, true, true, 1], [Acct.coins(), Save.reached(1), Save.enemy_seen(&"brute"), Skins.owns(&"face_heart") and Skins.worn(Skins.FACE) == &"face_heart", Save.saved().size()])
 	_yes("first", "... and nothing to send back", await _sync() and Net._rev == int(_phones.A._rev))
-	r = await _call(func(done: Callable) -> void: Net.make_id(_name(), "a good password", done))
+	r = await _call(func(done: Callable) -> void: Net.make_id(_name(), "a good password", done, true))
 	_say("first", "an account has one ID", "linked", String(r.get("error", "")))
 
 
@@ -467,21 +467,21 @@ func _runs() -> void:
 
 func _dress() -> void:
 	_use("A")
-	Skins.take(&"shoes_cloud")
-	Skins.wear(Skins.FACE, &"face_smile")
+	Skins.take(&"shoes_heel")
+	Skins.wear(Skins.FACE, &"face_heart")
 	await _sync()
 	_use("B")
 	Cloud.worn_at -= 5
 	await _sync()
-	_say("dress", "B puts on what A has put on", &"shoes_cloud", Skins.worn(Skins.SHOES))
+	_say("dress", "B puts on what A has put on", &"shoes_heel", Skins.worn(Skins.SHOES))
 	Skins.wear(Skins.SHOES, &"")
 	Cloud.build(Net._line)
 	Cloud.worn_at += 5                       # (some seconds later)
 	await _sync()
 	_use("A")
 	await _sync()
-	_say("dress", "A takes off what B has taken off", [&"", &"face_smile"], [Skins.worn(Skins.SHOES), Skins.worn(Skins.FACE)])
-	_yes("dress", "... and still owns it", Skins.owns(&"shoes_cloud"))
+	_say("dress", "A takes off what B has taken off", [&"", &"face_heart"], [Skins.worn(Skins.SHOES), Skins.worn(Skins.FACE)])
+	_yes("dress", "... and still owns it", Skins.owns(&"shoes_heel"))
 
 
 func _res(rid: String, stage: int) -> Dictionary:
@@ -620,17 +620,17 @@ func _kicked() -> void:
 	_yes("kicked", "... gets a new account, with what is on his phone", await _sync() and Net.id != was and Acct.coins() == 77 and Net._rev == 1)
 	# an ID whose password was changed elsewhere
 	var id := _name()
-	var r := await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done))
+	var r := await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done, true))
 	var first := String(r.get("recovery", ""))
 	await _sync()
 	# the same ID once more: a new code, the old one no longer counts; another ID: no, and the phone learns the one it has
-	r = await _call(func(done: Callable) -> void: Net.make_id(id, "not the password", done))
+	r = await _call(func(done: Callable) -> void: Net.make_id(id, "not the password", done, true))
 	_say("kicked", "a new code needs the password", [false, "wrong"], [r.ok, r.error])
-	r = await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done))
+	r = await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done, true))
 	var code := String(r.get("recovery", ""))
 	_yes("kicked", "a new code for the same ID", r.ok and code.length() == 24 and code != first)
 	Net.login = ""
-	r = await _call(func(done: Callable) -> void: Net.make_id(_name(), "a good password", done))
+	r = await _call(func(done: Callable) -> void: Net.make_id(_name(), "a good password", done, true))
 	_say("kicked", "a second ID there is not", [false, "linked", id], [r.ok, r.error, Net.login])
 	_use("L")
 	r = await _call(func(done: Callable) -> void: Net.recover(id, first, "another password", done))
@@ -657,7 +657,7 @@ func _erase() -> void:
 	await _sync()
 	var token := Net._token
 	var id := _name()
-	await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done))
+	await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done, true))
 	var nick := "검사" + Acct.new_id().left(6).replace("a", "4").replace("b", "8").replace("c", "9").replace("d", "2").replace("e", "3").replace("f", "7")
 	var r := await _call(func(done: Callable) -> void: Net.rename(nick, done))
 	_yes("erase", "a nickname", r.ok and Net.nick == nick and Net.nick_next > Cal.now() + 6 * 86400)
@@ -669,6 +669,127 @@ func _erase() -> void:
 	var cf := ConfigFile.new()
 	cf.load(Net.FILE)
 	_say("erase", "nor does the phone", "", String(cf.get_value("net", "token", "")))
+
+
+## An ID, and a nickname without one, are for whoever says that he is fourteen or older.
+func _age() -> void:
+	_use("Z")
+	var id := _name()
+	var r := await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done))
+	_say("age", "no ID without it", [false, "age", ""], [r.ok, r.error, Net.login])
+	r = await _call(func(done: Callable) -> void: Net.rename("검사하나", done))
+	_say("age", "nor a nickname", [false, "age", ""], [r.ok, r.error, Net.nick])
+	r = await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done, true))
+	_say("age", "with it, yes", [true, id], [r.ok, Net.login])
+	await _call(Net.erase)
+
+
+## What the server knows of the game (server/src/rules.ts, wrangler.jsonc) is what the game is: a run of a job or in a land it has not heard
+## of would be kept out of the ranking.
+func _numbers() -> void:
+	var rules := FileAccess.get_file_as_string("res://server/src/rules.ts")
+	var vars := FileAccess.get_file_as_string("res://server/wrangler.jsonc")
+	var row := RegEx.create_from_string("JOBS = new Set\\(\\[([^\\]]*)\\]").search(rules)
+	var jobs: Array = Array(row.get_string(1).replace("\"", "").replace(" ", "").split(",", false)) if row != null else []
+	_say("numbers", "the jobs", _sorted(JobDB.playable().map(func(j: StringName) -> String: return String(j))), _sorted(jobs))
+	var num := func(from: String, what: String) -> String:
+		var m := RegEx.create_from_string(what).search(from)
+		return m.get_string(1) if m != null else "?"
+	_say("numbers", "the lands there are to play", str(Land.last_made()), num.call(vars, "\"LANDS\": \"(\\d+)\""))
+	_say("numbers", "all lands, stages, where a run may begin", ["%d" % Land.COUNT, "%d" % Land.STAGES, "1, %d" % Land.SKIP],
+		[num.call(rules, "LANDS = (\\d+)"), num.call(rules, "STAGES = (\\d+)"), num.call(rules, "STARTS = \\[([^\\]]*)\\]")])
+	# (three numbers, each below a thousand: 0.14.0 = 14000)
+	var worth := func(v: String) -> int:
+		var n := 0
+		for x in v.split("."):
+			n = n * 1000 + int(x)
+		return n
+	_yes("numbers", "this version is one the ranking takes", worth.call(AppInfo.version()) >= worth.call(num.call(vars, "\"VERSION_MIN\": \"([^\"]*)\"")))
+
+
+## A deletion whose answer never comes. (Only here: the real server answers.)
+func _lost() -> void:
+	for id: String in ["", _name()]:
+		var who := "a guest" if id == "" else "an ID"
+		_use("L1" + id)
+		Acct.give(Acct.COIN, 40)
+		await _sync()
+		if id != "":
+			await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done, true))
+		var was := Net.id
+		var there := func() -> bool: return _fake.accts.has(was)
+		# it never arrived: nothing is deleted, here nor there, and that is found out by itself
+		_fake.faults.assign([&"down"])
+		var r := await _call(Net.erase)
+		_say("lost", "%s: the question did not arrive" % who, [false, "offline", true, true, 40], [r.ok, r.error, Net.erasing, there.call(), Acct.coins()])
+		Net._calm = 0.0
+		_say("lost", "... the next sync finds the account there", [true, false, true, 40, was], [await Net._go(false), Net.erasing, there.call(), Acct.coins(), Net.id])
+		# it did, and only the answer got lost: whatever comes next, over a restart too, brings nothing of it back
+		_fake.faults.assign([&"lost"])
+		r = await _call(Net.erase)
+		_say("lost", "%s: the answer got lost" % who, [false, "offline", true, false, 40], [r.ok, r.error, Net.erasing, there.call(), Acct.coins()])
+		var had := _fake.accts.size()
+		Net.run_over(_res(Acct.new_id(), 5))
+		Net.erasing = false
+		Net._read()
+		Net._calm = 0.0
+		await Net._go(false)
+		_say("lost", "... the phone forgets everything, too", ["", "", 0, false, false], [Net.id, Net.login, Acct.coins(), Net.erasing, Net.out])
+		_say("lost", "... and nothing of it is sent", had, _fake.accts.size())
+	# pressed again: the server knows nobody any more, and that is what he wanted
+	_use("L2")
+	Acct.give(Acct.COIN, 40)
+	await _sync()
+	_fake.faults.assign([&"lost"])
+	await _call(Net.erase)
+	var r := await _call(Net.erase)
+	_say("lost", "pressed again: it is deleted", [true, 0, false], [r.ok, Acct.coins(), Net.erasing])
+	# not under a run that is on
+	_use("L3")
+	Acct.give(Acct.COIN, 40)
+	await _sync()
+	_fake.faults.assign([&"lost"])
+	await _call(Net.erase)
+	var phase := G.dir.phase
+	G.dir.phase = Director.Phase.DEAD
+	Net._over = "x"
+	await Net._go(false)
+	_say("lost", "nothing is forgotten under a run", [40, true], [Acct.coins(), Net.erasing])
+	G.dir.phase = phase
+	Net._calm = 0.0
+	await Net._go(false)
+	_say("lost", "... but after it", [0, false], [Acct.coins(), Net.erasing])
+	# the account of a guest who has logged in to another one: gone in the end, even if the first try is lost
+	_use("L4")
+	var id := _name()
+	await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done, true))
+	_use("L5")
+	await _sync()
+	var guest := Net.id
+	_fake.faults.assign([&"", &"", &"down"])
+	await _call(func(done: Callable) -> void: Net.log_in(id, "a good password", done))
+	await get_tree().create_timer(0.2).timeout
+	_say("lost", "the guest's account is still there", [id, true], [Net.login, _fake.accts.has(guest)])
+	Net._left_over.clear()
+	Net._read()
+	await _sync()
+	_say("lost", "... until the next sync", [false, 0], [_fake.accts.has(guest), Net._left_over.size()])
+	# logging out with something the server cannot take: the reason, and out all the same when he says so
+	Acct.give(Acct.COIN, 7)
+	var a: Dictionary = _fake.accts[Net.id]
+	a.doc = (a.doc as Dictionary).merged({"v": 2}, true)
+	a.rev += 1
+	r = await _call(Net.log_out)
+	_say("lost", "a newer game's save: why he is not logged out", [false, "old", id, 7], [r.ok, r.error, Net.login, Acct.coins()])
+	r = await _call(func(done: Callable) -> void: Net.log_out(done, true))
+	_say("lost", "... and he is, if he wants it", [true, "", 0, 2.0], [r.ok, Net.login, Acct.coins(), float(a.doc.v)])
+	# a run the server does not believe
+	_use("L6")
+	_fake.doubts = true
+	Net.run_over(_res(Acct.new_id(), 5))
+	await Net._go(false)
+	_yes("lost", "a run that is not shown is remembered", Net.unshown and Net.queue.is_empty())
+	_fake.doubts = false
 
 
 func _bad() -> void:
@@ -811,7 +932,7 @@ func _fast() -> void:
 	var t3 := Time.get_ticks_usec()
 	print("NET_COST build %.1f ms, merge and write out %.1f ms, take over %.1f ms, document %d bytes, runs %s" % [(t1 - t0) / 1000.0, (t2 - t1) / 1000.0, (t3 - t2) / 1000.0, words.length(),
 		doc.runs.map(func(r: Dictionary) -> int: return r.z.length())])
-	_yes("fast", "the document is far from the server's limit", words.length() < 100 * 1024)
+	_yes("fast", "the document is far from the server's limit", words.length() < Cloud.MOST / 2)
 	_yes("fast", "... and one that is not leaves its oldest runs behind", _fits())
 	_yes("fast", "it is sent", await _sync())
 
@@ -819,6 +940,6 @@ func _fast() -> void:
 func _fits() -> bool:
 	var runs: Array = []
 	for i in 5:
-		runs.append({"rid": "%016x" % (i + 1), "at": 10 - i, "v": 3, "z": "A".repeat(90000)})
+		runs.append({"rid": "%016x" % (i + 1), "at": 10 - i, "v": 3, "z": "A".repeat(40000)})
 	var doc := Cloud.clean({"v": 1, "runs": runs})
 	return Cloud.text(doc).length() <= Cloud.MOST and doc.runs.map(func(r: Dictionary) -> int: return r.at) == [10, 9]

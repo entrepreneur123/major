@@ -74,6 +74,12 @@ static func left_season(day: int) -> int:
 	return left_day(day) + (SEASON_ONE + season_of(day) * SEASON_WEEKS * 7 - 1 - day) * DAY
 
 
+## The last day of the season the day `day` belongs to: "1월 24일"
+static func season_end(day: int) -> String:
+	var d := Time.get_date_dict_from_unix_time((SEASON_ONE + season_of(day) * SEASON_WEEKS * 7 - 1) * DAY)
+	return "%d월 %d일" % [d.month, d.day]
+
+
 ## "12일 남음", "7시간 남음", "25분 남음"
 static func left_word(sec: int) -> String:
 	if sec >= DAY:

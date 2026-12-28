@@ -17,7 +17,8 @@ extends Node
 ##   4. PURCHASED: Iap.grant() writes what it gives to the disk. ONLY WHEN THAT IS TRUE the store is told that it is done:
 ##      consume_purchase for what can be bought again, acknowledge_purchase for "once". Told neither within three days the store
 ##      gives the money back, so a full disk costs nobody anything.
-##   A purchase is known by its token. The same one reported twice is handed out once (Iap.grant).
+##   A purchase is known by its token. The same one reported twice is handed out once (Iap.grant); and one that was handed out to the
+##   account before this one, only that the store has not heard it yet, is closed and not given to the next account, too (_handed).
 ##
 ## THE FOUNDER HAS TO SUPPLY: a Play Console account with a merchant profile; one product (one-time, "INAPP") per Iap.LIST with exactly
 ## that id and price, switched on; the plugin's folder in res://addons, switched on in the project's plugins; "Use Gradle Build" in the
@@ -53,6 +54,7 @@ var _done := Callable()
 var _look := Callable()                # who asked for 구매 복원
 var _given := 0                        # handed out since then
 var _busy: Dictionary = {}             # token -> true: the store is being told that it is done
+var _handed: Dictionary = {}           # token -> true: handed out since the app started, to whichever account that was
 
 
 ## The phone's shop, or null: this phone (or this build) has none.
@@ -215,13 +217,19 @@ func _take(p: Dictionary) -> void:
 			continue
 		if state != PURCHASED:
 			continue
+		if _handed.has(token) and not bool(Iap.row(id).get("once", false)):
+			_finish(id, token, false)
+			continue
 		var order := "play_" + token.sha256_text().substr(0, 32)
 		var known: bool = Acct.d.orders.has(order)
 		var ok := true
 		for i in maxi(1, int(p.get("quantity", 1))):
 			ok = Iap.grant(id, order if i == 0 else "%s_%d" % [order, i + 1]) and ok
 		if ok:
+			_handed[token] = true
 			_given += 0 if known else 1
+			if not known and id != _want and not _look.is_valid():
+				Save.news.append("산 상품이 들어왔습니다: %s" % Iap.row(id).name)      # (it comes long after he paid: the home page says it)
 			_finish(id, token, bool(p.get("is_acknowledged", false)))
 		if id == _want and not (known and ok):       # (one he had long ago, that the store still held open, is not what he pays for now)
 			_answer(ok, "" if ok else NO_ROOM)

@@ -23,7 +23,7 @@ export function page(state: State, login = ""): Response {
 <p>이 페이지에서 ASCEND 계정을 바로 삭제할 수 있습니다. 앱을 지웠어도 됩니다.</p>
 <h2>지워지는 것</h2>
 <ul><li>ID, 비밀번호, 닉네임</li><li>저장된 진행: 코인, 보석, 직업, 스킨, 기록, 이어하던 판</li><li>랭킹에 올라간 기록</li></ul>
-<p>모두 바로 지워지고 되돌릴 수 없습니다. 서버에 따로 남겨 두는 것은 없습니다.</p>
+<p>모두 바로 지워지고 되돌릴 수 없습니다. 장애에 대비한 서버의 복구용 사본에는 최대 30일 동안 남았다가 저절로 사라지며, 다른 데에는 쓰지 않습니다.</p>
 ${state === "ask" || state === "gone" ? "" : `<p class="say" role="alert">${SAY[state]}</p>`}
 <form method="post" action="/delete">
 <label>ID<input name="login" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="16" required value="${esc(login)}"></label>
@@ -32,9 +32,9 @@ ${state === "ask" || state === "gone" ? "" : `<p class="say" role="alert">${SAY[
 <button>계정 삭제</button>
 </form>
 <h2>ID를 만들지 않았다면</h2>
-<p>게임 안의 <b>계정</b> 화면에서 <b>계정 삭제</b>를 누르면 같은 내용이 지워집니다. ID가 없는 계정은 400일 동안 쓰지 않으면 저절로 지워집니다.</p>
+<p>게임 안의 <b>계정</b> 화면에서 <b>계정 삭제</b>를 누르면 같은 내용이 지워집니다. ID가 없는 계정은 400일 동안 쓰지 않으면 저절로 지워집니다. 끝낸 판이 하나도 없으면 30일입니다.</p>
 <h2>In English</h2>
-<p>Enter your ID and password and tick the box to delete your ASCEND account. Your ID, nickname, saved progress and ranking records are erased at once and cannot be restored. Nothing is kept. If you never made an ID, use Account &rarr; Delete inside the game.</p>`;
+<p>Enter your ID and password and tick the box to delete your ASCEND account. Your ID, nickname, saved progress and ranking records are erased at once and cannot be restored for you. Recovery copies of the database expire by themselves within 30 days and are used for nothing else. If you never made an ID, use Account &rarr; Delete inside the game.</p>`;
 	const gone = `<p class="say" role="status">계정이 삭제되었습니다. 저장된 진행과 랭킹 기록도 모두 지웠습니다.</p><p>Your account and all of its data have been deleted.</p>`;
 	return new Response(
 		`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ASCEND 계정 삭제</title><style>

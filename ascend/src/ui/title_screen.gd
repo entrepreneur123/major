@@ -118,6 +118,7 @@ var _b_haptic: UiKit.Btn
 var _b_saver: UiKit.Btn
 var _b_calm: UiKit.Btn
 var _b_swap: UiKit.Btn
+var _b_ads: UiKit.Btn
 var _b_terms: UiKit.Btn
 var _b_close: UiKit.Btn
 var _b_no: UiKit.Btn
@@ -139,6 +140,8 @@ func setup() -> void:
 	_b_saver = add_button(&"saver", "절전 (30프레임)", UiKit.Btn.ROW)
 	_b_calm = add_button(&"calm", "번쩍임·흔들림 줄이기", UiKit.Btn.ROW)
 	_b_swap = add_button(&"swap", "스킬 버튼 좌우 바꾸기", UiKit.Btn.ROW)
+	_b_ads = add_button(&"ads", "광고 개인정보 설정", UiKit.Btn.ROW)      # (only where the law gives him that choice: Ads.has_choice)
+	_b_ads.set_value("›")
 	_b_terms = add_button(&"terms", "앱 정보", UiKit.Btn.ROW)
 	_b_terms.set_value("%s ›" % AppInfo.version())
 	_b_close = add_button(&"close", "닫기", UiKit.Btn.SOLID)
@@ -164,7 +167,7 @@ func setup() -> void:
 	_b_job = add_button(&"jobs", "")
 	_b_set = add_button(&"settings", "")
 	_b_who.fs = UiKit.T_BODY - 2
-	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver, _b_swap, _b_terms, _b_new]:
+	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver, _b_swap, _b_ads, _b_terms, _b_new]:
 		b.fs = UiKit.T_BODY + 2
 	Acct.changed.connect(_money)
 	Net.changed.connect(_named)
@@ -239,6 +242,7 @@ func _sync() -> void:
 		b.shown = home
 	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver, _b_swap, _b_terms, _b_close]:
 		b.shown = _mode == &"settings"
+	_b_ads.shown = _mode == &"settings" and Ads.has_choice()
 	for b: UiKit.Btn in [_b_no, _b_yes, _b_yes_skip]:
 		b.shown = _mode == &"new"
 	_b_sound.step = Save.sound_step()
@@ -349,11 +353,14 @@ func layout() -> void:
 	_name_at = Vector2(cv.x * 0.5, sky + (room + NAME_CAP * float(_name_fs)) * 0.5)
 	# sheets (설정, where a new run begins) rest at the bottom
 	var bottom := cv.y - ui.inset_bottom - UiKit.MARGIN
-	var ph := PAD + UiKit.T_NAME + 18.0 + ROW_H * 6.0 + 18.0 + BIG + PAD
+	var rows: Array[UiKit.Btn] = [_b_sound, _b_haptic, _b_calm, _b_saver, _b_swap, _b_ads, _b_terms]
+	if not _b_ads.shown:
+		rows.erase(_b_ads)
+	var ph := PAD + UiKit.T_NAME + 18.0 + ROW_H * rows.size() + 18.0 + BIG + PAD
 	_panel = Rect2(x, bottom - ph, w, ph)
 	_rules.clear()
 	var ry := _panel.position.y + PAD + UiKit.T_NAME + 18.0
-	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver, _b_swap, _b_terms]:
+	for b in rows:
 		b.rect = Rect2(x + PAD, ry, w - PAD * 2.0, ROW_H)
 		_rules.append(ry + ROW_H)
 		ry += ROW_H
@@ -470,6 +477,8 @@ func pressed_button(id: StringName) -> void:
 		&"swap":
 			ui.pad.call("set_mirrored", not Save.hint_seen("pad_mirror"))
 			_sync()
+		&"ads":
+			Ads.open_choice()
 		&"terms":
 			AppInfo.open(ui, self)
 			return

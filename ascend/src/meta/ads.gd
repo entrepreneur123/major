@@ -10,7 +10,7 @@ class_name Ads
 ##
 ## WHERE THE AD COMES FROM: `_maker` (AdsMob, when the phone has the plugin), else in a TEST BUILD a page of our own that says it is
 ## a test and counts down (Ui.open_test_ad), else there is none and ready() says no: then no button offers one.
-## A test build is one exported with the feature "testshop" (export_presets.cfg), or the editor.
+## A test build is one exported with the feature "testshop" (export_presets.cfg; build_aab.sh takes it out), or the editor.
 
 const REVIVE := &"revive"
 const DOUBLE := &"double"
@@ -20,10 +20,11 @@ const GIFT_COINS := 120
 
 static var _maker: Object = null             # has ready(kind) -> bool and show(kind, done: Callable(bool))
 static var showing: bool = false             # one is on the screen: the app going to the back is no leaving
+static var as_sold: bool = false             # (tests) as if this were the build that lies in the store
 
 
 static func testing() -> bool:
-	return OS.has_feature("testshop") or OS.has_feature("editor")
+	return not as_sold and (OS.has_feature("testshop") or OS.has_feature("editor"))
 
 
 static func use(maker: Object) -> void:
@@ -58,6 +59,16 @@ static func has_choice() -> bool:
 static func open_choice() -> void:
 	if has_choice():
 		_maker.open_choice()
+
+
+## Are they the phone's own, from Google? (Then 앱 정보 has to say what Google does with them.)
+static func on_phone() -> bool:
+	return _maker != null
+
+
+## Does this build show ads at all? (Where it does not, no page speaks of them.)
+static func there() -> bool:
+	return on_phone() or testing()
 
 
 ## Can what `kind` stands for be had right now?

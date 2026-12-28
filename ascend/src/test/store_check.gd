@@ -82,6 +82,8 @@ func _fresh() -> void:
 	Iap.use(null)
 	Ads.use(null)
 	Ads.showing = false
+	Ads.as_sold = false
+	Save.news.clear()
 
 
 ## This build may have no skin that is for sale: then a third of the free ones are said to be, so the rules have something to work on.
@@ -110,6 +112,7 @@ func _read_back() -> Dictionary:
 # --- the rules ------------------------------------------------------------------------------------------------------------
 
 func _rules() -> void:
+	_promised()
 	for row: Array in [[0, "0"], [999, "999"], [1000, "1,000"], [12500, "12,500"], [1234567, "1,234,567"], [12345678, "1235만"]]:
 		_is(MetaArt.num(row[0]), row[1], "a sum in words")
 	_fresh()
@@ -280,6 +283,15 @@ func _moon() -> void:
 	_say(not Iap.grant("nothing", "x") and not Iap.grant("moon", ""), "what is not in the list is not given")
 
 
+## What the store page promises is what is in the game (store/ is not in the app: read from the project's folder).
+func _promised() -> void:
+	var words := FileAccess.get_file_as_string("res://store/listing_ko.md")
+	for row: Array in [["직업 (\\d+)가지", JobDB.playable().size()], ["증강 (\\d+)가지", CodexCards.all().size()],
+			["랜드 (\\d+)곳", Land.last_made()], ["꾸미기 (\\d+)종", Skins.LIST.size()]]:
+		var m := RegEx.create_from_string(row[0]).search(words)
+		_is(m.get_string(1).to_int() if m != null else -1, row[1], "store/listing_ko.md: %s" % row[0])
+
+
 # --- the pages --------------------------------------------------------------------------------------------------------------
 
 func _pages() -> void:
@@ -291,7 +303,7 @@ func _pages() -> void:
 			get_window().size = size
 			await _frames(4)
 			G.ui.measure()
-			for state: String in ["new", "rich", "off"]:
+			for state: String in ["new", "rich", "off", "sold"]:
 				_fresh()
 				_dress()
 				if state == "rich":
@@ -302,10 +314,14 @@ func _pages() -> void:
 				elif state == "off":
 					Ads.use(Silent.new())
 					Iap.use(Silent.new())
+				elif state == "sold":
+					Ads.as_sold = true
 				for what: String in ["offers", "chars", "gems", "season"]:
 					G.ui.open_page(&"season" if what == "season" else &"shop", {"tab": StringName(what)})
 					await _frames(2)
 					_fits(G.ui.screen as SheetPage, "%s %s %dx%d+%s" % [what, state, size.x, size.y, inset])
+				_fresh()
+				await _about("%s %dx%d+%s" % [state, size.x, size.y, inset])
 	G.args["inset"] = "0"
 	get_window().size = Vector2i(720, 1280)
 	await _frames(4)
@@ -314,6 +330,83 @@ func _pages() -> void:
 		G.ui.open_page(&"season" if what == "season" else &"shop", {"tab": StringName(what)})
 		await _still(what)
 	await _fingers()
+	await _no_shop()
+
+
+## 앱 정보: what it says about the player stands on its pages whole, down to the last word, whatever this build may sell.
+func _about(where: String) -> void:
+	if where.begins_with("rich"):          # (the longest it gets: the phone's own ads and shop have to be named too)
+		Ads.use(Silent.new())
+		Iap.use(Silent.new())
+	G.ui.open_title()
+	AppInfo.open(G.ui, G.ui.screen)
+	await _frames(2)
+	var p := G.ui.screen.over as AppInfo
+	var told: Array[String] = []
+	for page: Array in p._told:
+		var y := p._top
+		for block: Array in page:
+			told.append(String(block[0]))
+			_say(block[2] >= y, "앱 정보 %s: \"%s\" stands under the one before" % [where, block[0]])
+			y = float(block[2]) + UiKit.T_NAME + 14.0 + AppInfo.TELL_PITCH * (block[1] as PackedStringArray).size()
+			_say(y <= p._pager_y, "앱 정보 %s: \"%s\" ends on its page" % [where, block[0]])
+			for line: String in block[1]:
+				_say(UiKit.tw(line, UiKit.T_BODY, false) <= p._col.y and not line.ends_with("…"), "앱 정보 %s: \"%s\" fits its line" % [where, line])
+	_is(told, AppInfo.tells().map(func(t: Array) -> String: return t[0]) as Array[String], "앱 정보 %s: all of it is there" % where)
+	_is("광고와 결제" in told, where.begins_with("rich"), "앱 정보 %s: Google's ads and shop are named when they are in the build, only then" % where)
+	p.close()
+	_fresh()
+	await _frames()
+
+
+## The build for the store, as long as no shop and no ads are in it: no page speaks of money or of ads, and nothing leads to them.
+func _no_shop() -> void:
+	_fresh()
+	_dress()
+	_say(Iap.there() and Ads.there(), "a test build has a shop and ads")
+	Ads.as_sold = true
+	_say(not Iap.there() and not Iap.ready() and not Ads.there() and not Ads.ready(Ads.REVIVE), "the store's build has neither without the plugins")
+	Iap.use(Silent.new())
+	_is(Iap.there(), Seller.known(), "... and sells nothing as long as it cannot say who sells (Seller)")
+	Iap.use(null)
+	Acct.give(Acct.COIN, 9000)
+	G.ui.open_page(&"shop", {"tab": &"gems"})
+	await _wait(0.5)
+	var p := G.ui.screen as SheetPage
+	var ids := func(of: SheetPage) -> Array: return (of.buttons + of._here).map(func(b: UiKit.Btn) -> String: return b.id)
+	_is(p.get("_tab"), &"offers", "asked for the gems it opens on the offers")
+	_say(ids.call(p).all(func(id: String) -> bool: return id != "gems" and id != "gift" and id != "restore" and not id.begins_with("buy_")), "no gems for money, no gift for an ad")
+	p.pressed_button(&"chars")
+	await _frames()
+	await _tap(p, _on_sheet(p, p._here[2].rect))
+	await _wait(0.4)
+	_say(p.over is BuySheet and (p.over as BuySheet)._b_yes.label == "퀘스트 보기", "too few gems: he is shown how to earn them")
+	p.over.back()
+	await _frames()
+	Season.gain(Season.LEVEL_XP * 2)
+	G.ui.open_page(&"season", {})
+	await _wait(0.5)
+	p = G.ui.screen as SheetPage
+	_say(not "pass" in ids.call(p) and (p.get("_cells") as Array).all(func(c: Dictionary) -> bool: return not c.paid), "the season shows what everybody gets")
+	p.pressed_button(&"all")
+	await _frames()
+	_is([Season.waiting(), Season.got(2, false)], [0, true], "... and gives it")
+	Iap.grant("season", "order_pass")
+	G.ui.open_page(&"season", {})
+	await _frames()
+	_is((G.ui.screen.get("_cells") as Array).size(), Season.LEVELS * 2, "who has the pass keeps his side of it")
+	_fresh()
+	# where it is sold: what it costs him and how he gets his money back is one press away
+	G.ui.open_page(&"season", {})
+	await _wait(0.5)
+	p = G.ui.screen as SheetPage
+	_say(" ".join(p.get("_pass_lines")).contains(Cal.season_end(Cal.today())), "beside the price: the last day it is good for")
+	p.pressed_button(&"terms")
+	await _wait(0.3)
+	p = G.ui.screen as SheetPage
+	_say(p.get("_tab") == &"gems" and p.sheet.x > 0.0 and is_equal_approx(p.sheet.x, p.sheet.x_max), "결제와 환불 안내 leads down to the small print")
+	G.ui.open_title()
+	await _frames()
 
 
 ## A page nobody touches is drawn once and then rests (the phone must not get warm over a shop).
@@ -529,6 +622,8 @@ func _billing() -> void:
 	_shop.notification(NOTIFICATION_APPLICATION_RESUMED)
 	await _frames(4)
 	_is([Acct.gems(), _store.shelf.size()], [1160, 0], "... and comes by itself when it is paid")
+	_is(Save.news, ["산 상품이 들어왔습니다: 보석 1,000"] as Array[String], "... and he is told, nobody was waiting for it any more")
+	Save.news.clear()
 	# owned: paid once, never finished
 	_store.how = "owned"
 	_store.put("gem_450", 1)
@@ -571,11 +666,27 @@ func _billing() -> void:
 	Iap.grant("gem_80", order)
 	await _killed()
 	_is([Acct.gems(), _store.shelf.size()], [2280, 1], "handed out, but the store did not hear: it is closed, not paid twice")
+	# handed out, the store did not hear, and another account comes onto this phone
+	_store.net = false
+	p = _store.put("gem_80", 1)
+	_shop._take(p)
+	await _frames(4)
+	_is([Acct.gems(), _store.shelf.size()], [2360, 2], "handed out, and the store did not hear it")
+	var first: Dictionary = Acct.d
+	_fresh()
+	Iap.use(_shop)
+	_store.net = true
+	_shop.look()
+	await _frames(4)
+	_is([Acct.gems(), _store.shelf.size()], [0, 1], "another account on the same phone: it is closed, not paid a second time")
+	_say(Acct.d.noads, "... but no ads belongs to whoever uses this Google account")
+	Acct.d = first
+	Save.write()
 	# two of one article in one purchase
 	_store.put("gem_80", 1, 3)
 	_shop.look()
 	await _frames(4)
-	_is(Acct.gems(), 2280 + 240, "three at once are three")
+	_is(Acct.gems(), 2360 + 240, "three at once are three")
 	# no net
 	_store.net = false
 	_is(await _buy("gem_80"), [false, IapPlay.OFFLINE], "no net")
@@ -587,7 +698,7 @@ func _billing() -> void:
 	_store.put("gem_80", 1)
 	Iap.restore(func(k: int) -> void: n[0] = k)
 	await _frames(4)
-	_is([n[0], Acct.gems()], [1, 2600], "restore finds what is missing")
+	_is([n[0], Acct.gems()], [1, 2680], "restore finds what is missing")
 	Iap.restore(func(k: int) -> void: n[0] = k)
 	await _frames(4)
 	_is(n[0], 0, "... and nothing when nothing is")
@@ -737,9 +848,7 @@ func _ads() -> void:
 	await _ad_app()
 	_is(ph.log, ["config PG", "consent", "form", "init", "load"] as Array[String], "where the law wants it the form comes before the first ad")
 	_say(Ads.has_choice(), "and he can change his mind later")
-	Ads.open_choice()
-	await _frames()
-	_is(ph.log.back(), "choice", "... in the settings")
+	await _choice_row(true)
 	ph.fresh()
 	ph.status = 2
 	ph.agrees = false
@@ -754,9 +863,27 @@ func _ads() -> void:
 	ph.status = 1
 	await _wait(AdsMob.RETRY + 1.0)
 	_say(Ads.ready(Ads.DOUBLE), "the net is back: the consent, then the ads")
+	await _choice_row(false)
 	Ads.use(null)
 	_mob.queue_free()
 	_mob = null
+
+
+## 설정 has a row that opens the form again, where he may; elsewhere there is none.
+func _choice_row(there: bool) -> void:
+	G.ui.go_title()
+	await _frames()
+	var home: UiScreen = G.ui.screen
+	home.pressed_button(&"settings")
+	await _wait(0.5)
+	var rows: Array = home.buttons.filter(func(b: UiKit.Btn) -> bool: return b.shown and b.look == UiKit.Btn.ROW)
+	rows.sort_custom(func(a: UiKit.Btn, b: UiKit.Btn) -> bool: return a.rect.position.y < b.rect.position.y)
+	_is(rows.any(func(b: UiKit.Btn) -> bool: return b.id == &"ads"), there, "설정 has its row for the ads")
+	for i in rows.size():
+		_say((home.get("_panel") as Rect2).encloses(rows[i].rect) and (i == 0 or is_equal_approx(rows[i].rect.position.y, rows[i - 1].rect.end.y)), "설정: %s stands in the sheet, under the one before" % rows[i].id)
+	if there:
+		await _tap(home, rows.filter(func(b: UiKit.Btn) -> bool: return b.id == &"ads")[0].rect.get_center())
+		_is(Fakes.Phone.log.back(), "choice", "... and it opens the form")
 
 
 # --- the revive --------------------------------------------------------------------------------------------------------------------

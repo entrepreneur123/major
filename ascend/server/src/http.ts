@@ -7,6 +7,8 @@ export interface Env {
 	RL_ACCT?: RateLimit;
 	VERSION_MIN: string;
 	VERSION_MAX: string;
+	LANDS: string;
+	DB_MOST: string;
 }
 
 /** Thrown anywhere below the router: the answer it stands for. `error` is a word the app knows, never a sentence. */

@@ -3,7 +3,7 @@ extends UiScreen
 ##
 ##     계정
 ##     ID 없이 하는 중                              &"home": without an ID: why to make one, and the two ways to it.
-##     지금까지의 기록은 이 휴대폰에만 …                With one: the ID
+##     기록은 서버에도 저장되지만, ID가 …               With one: the ID
 ##     ( ID 만들기 ) (  로그인  )
 ##     닉네임                      정하지 않음 ›
 ##     지금 서버에 저장                 3분 전 ›
@@ -12,7 +12,7 @@ extends UiScreen
 ##
 ## Every other view is a page of the same kind: words, fields, the button that does it right under them (so that the phone's keyboard,
 ## when it is up, leaves both to be seen), and the way back at the foot.
-##   make, login, recover, name, renew     fields
+##   make, login, recover, name, renew     fields. Whoever makes an ID or takes his first nickname without one says that he is 14 or older
 ##   code                                  the recovery code: shown this once, so only its own button leaves it
 ##   choose, sure                          two progresses, one stays: which; and what that means
 ##   logout, erase, erase2                 asked, and the last one twice
@@ -35,12 +35,16 @@ const TITLE := {&"home": "계정", &"make": "ID 만들기", &"login": "로그인
 const FORM := {&"make": [&"id", &"pw"], &"login": [&"id", &"pw"], &"recover": [&"id", &"code", &"pw"], &"name": [&"nick"], &"renew": [&"pw"]}
 const DO := {&"make": "만들기", &"login": "로그인", &"recover": "비밀번호 바꾸고 로그인", &"name": "정하기", &"renew": "새 코드 받기"}
 const SAY := {
-	&"make": "메일이나 전화번호는 묻지 않습니다. 비밀번호를 잊었을 때 쓸 복구 코드를 바로 다음에 보여 드립니다.",
+	&"make": "이메일이나 전화번호는 묻지 않습니다. 비밀번호를 잊었을 때 쓸 복구 코드를 바로 다음에 보여 드립니다.",
 	&"login": "",
 	&"recover": "ID를 만들 때 받은 복구 코드를 넣고 새 비밀번호를 정합니다. 다른 휴대폰에서는 로그아웃됩니다.",
 	&"name": "랭킹에 이 이름으로 나옵니다. 한 주에 한 번 바꿀 수 있습니다.",
 	&"renew": "지금 쓰는 비밀번호를 넣으면 새 복구 코드를 드립니다. 전에 받은 코드는 못 쓰게 됩니다.",
 	&"logout": "기록을 서버에 저장한 뒤 이 휴대폰에서는 지웁니다. 같은 ID로 로그인하면 모두 돌아옵니다.",
+	&"logout_old": "이 앱은 이 ID의 기록보다 오래된 버전이라 서버에 저장하지 못합니다. 지금 로그아웃하면 이 휴대폰에서 새로 한 것은 사라집니다. 로그아웃하지 않고 앱을 업데이트하면 모두 이어집니다.",
+	&"young": "만 14세 미만은 ID와 닉네임을 만들 수 없습니다. ID 없이도 게임은 모두 할 수 있습니다.",
+	&"erasing": "계정을 지웠는지 서버의 답을 받지 못했습니다. 연결되면 확인해서, 지워졌으면 이 휴대폰의 기록도 지웁니다.",
+	&"not_erased": "계정은 지워지지 않고 그대로 있습니다. 지우려면 '계정 삭제'를 다시 눌러 주세요.",
 }
 const WAITING := "잠시만요"
 const FAULT := {
@@ -59,6 +63,7 @@ const FAULT := {
 	"id_form": "ID는 영문과 숫자로 4~16자입니다.",
 	"code_form": "복구 코드는 글자와 숫자 20개입니다.",
 	"empty": "비밀번호를 넣어 주세요.",
+	"age": "만 14세 이상인지 표시해 주세요.",
 }
 
 
@@ -128,6 +133,8 @@ var _two: Dictionary = {}             # ... and what there is to choose from (Ne
 var _up: float = 0.0                  # so far the page has made room for the keyboard
 var _keys_off: bool = false           # this page has switched the game's keys off
 var _seen: String = ""                # what the home view says, to see when it is no longer true
+var _of14: bool = false               # he has said that he is old enough
+var _doomed: String = ""              # the account he has deleted, as long as nobody knows whether it is gone (Net.erasing)
 
 var _col := Vector2(32.0, 656.0)
 var _lines: Array[Dictionary] = []    # the words of the view: {"x", "y", "s", "fs", "col", "heavy", "align"}
@@ -141,10 +148,10 @@ var _b: Dictionary = {}               # id -> Btn
 func setup(args: Dictionary = {}) -> void:
 	_args = args
 	_from = args.get("back", &"")
-	for row: Array in [[&"make", "ID 만들기"], [&"login", "로그인"], [&"alone", "ID 없이 계속하기"], [&"copy", "복사"], [&"paste", "붙여넣기"], [&"see", "보기"], [&"lost", "비밀번호를 잊었습니다"],
+	for row: Array in [[&"make", "ID 만들기"], [&"login", "로그인"], [&"alone", "ID 없이 계속하기"], [&"copy", "복사"], [&"paste", "붙여넣기"], [&"see", "보기"], [&"lost", "비밀번호를 잊었습니다"], [&"of14", "만 14세 이상입니다"],
 			[&"phone", ""], [&"account", ""], [&"do", ""], [&"sync", "지금 서버에 저장"], [&"name", "닉네임"], [&"renew", "새 복구 코드 받기"], [&"logout", "로그아웃"], [&"erase", "계정 삭제"], [&"back", ""], [&"yes", ""]]:
 		_b[row[0]] = add_button(row[0], row[1])
-	for id: StringName in [&"sync", &"name", &"renew", &"logout", &"erase"]:
+	for id: StringName in [&"sync", &"name", &"renew", &"logout", &"erase", &"of14"]:
 		_b[id].look = UiKit.Btn.ROW
 		_b[id].fs = UiKit.T_BODY + 2
 	for id: StringName in [&"paste", &"see", &"lost", &"copy"]:
@@ -153,7 +160,9 @@ func setup(args: Dictionary = {}) -> void:
 	_field(&"pw", "비밀번호", "8자 이상", 64, LineEdit.KEYBOARD_TYPE_PASSWORD)
 	_field(&"code", "복구 코드", "ABCD-EFGH-…", 40, LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS)
 	_field(&"nick", "닉네임", "한글·영문·숫자 2~10자", 10, LineEdit.KEYBOARD_TYPE_DEFAULT)
+	_b[&"of14"].set_toggle(false)
 	Net.changed.connect(_on_net)
+	_doomed = Net.id if Net.erasing else ""
 	_view = args.get("view", &"home") if Net.on else &"home"
 
 
@@ -219,9 +228,24 @@ func _rest_of_name() -> String:
 
 ## The ID, the nickname and the state of things may have changed under the page.
 func _on_net() -> void:
+	_learn()
 	if ui != null and not _waits and _view == &"home":
 		layout()
 		queue_redraw()
+
+
+## Is it clear by now whether the deleted account is gone? Then it is said. True: just now.
+func _learn() -> bool:
+	if _doomed == "" or Net.erasing:
+		return false
+	_said = "계정을 지웠습니다." if Net.id != _doomed else SAY[&"not_erased"]
+	_doomed = ""
+	return true
+
+
+## Is it his first ID, or a first nickname without one? Then he has to say that he is old enough.
+func _asks_age() -> bool:
+	return _view == &"make" or (_view == &"name" and Net.nick == "" and Net.login == "")
 
 
 func layout() -> void:
@@ -284,12 +308,14 @@ func _lay_home(y: float) -> void:
 	if not Net.on:
 		_say(y, "이 빌드는 서버에 연결하지 않습니다. 기록은 이 휴대폰에만 있습니다.")
 	elif Net.out:
-		y = _say(y, "비밀번호가 바뀌었거나 다른 곳에서 로그아웃했습니다. 다시 로그인하면 이 휴대폰에서 한 것까지 이어집니다.") + 18.0
+		y = _say(y, "비밀번호가 바뀌었거나, 휴대폰 여러 대에서 로그인했거나, 계정이 삭제되었습니다. 다시 로그인하면 이 휴대폰에서 한 것까지 이어집니다.") + 8.0
+		y = _say(y, "ID 없이 계속하면 이 휴대폰에 남은 기록으로 새 계정을 만듭니다.") + 18.0
 		_show(&"login", Rect2(x, y, half, BTN), "다시 로그인", UiKit.Btn.SOLID)
 		_show(&"alone", Rect2(x + half + GAP, y, half, BTN))
 		y += BTN + 14.0
 	elif guest:
-		y = _say(y, "지금까지의 기록은 이 휴대폰에만 묶여 있습니다. ID를 만들면 휴대폰을 바꾸거나 앱을 지워도 이어서 할 수 있습니다.") + 18.0
+		y = _say(y, ("기록은 서버에도 저장되지만, ID가 없으면 이 휴대폰에서만 열 수 있습니다." if Net.id != "" else "지금까지의 기록은 이 휴대폰에만 있습니다.")
+			+ " ID를 만들면 휴대폰을 바꾸거나 앱을 지워도 이어서 할 수 있습니다.") + 18.0
 		_show(&"make", Rect2(x, y, half, BTN), "", UiKit.Btn.SOLID)
 		_show(&"login", Rect2(x + half + GAP, y, half, BTN), "로그인", UiKit.Btn.OUTLINE)
 		y += BTN + 14.0
@@ -313,14 +339,18 @@ func _lay_home(y: float) -> void:
 			y += ROW_H
 			_rules.append(y)
 		y += 22.0
-		if Net.old:
+		if Net.erasing:
+			_say(y, SAY[&"erasing"], UiKit.T_BODY, UiKit.INK)
+		elif Net.old:
 			_say(y, "이 ID의 기록은 더 새로운 버전에서 저장했습니다. 앱을 업데이트하면 다시 이어집니다.")
 		elif _fault != "":
 			_say(y, _fault, UiKit.T_BODY, UiKit.INK)
 		elif not Net.online and not Net.out:
 			_say(y, "서버에 연결하지 못했습니다. 기록은 이 휴대폰에 있고, 연결되면 저장합니다.")
-		else:
+		elif _said != "":
 			_say(y, _said, UiKit.T_BODY, UiKit.INK)
+		elif guest and Net.id != "":
+			_say(y, "앱을 지워도 서버의 기록은 남습니다. 서버의 기록까지 지우려면 앱을 지우기 전에 '계정 삭제'를 누르세요.")
 	_show(&"back", _b[&"back"].rect, "닫기", UiKit.Btn.OUTLINE if Net.on and (guest or Net.out) else UiKit.Btn.SOLID)
 
 
@@ -351,6 +381,9 @@ func _lay_form(y: float) -> void:
 		f.put(Rect2(x, y, w, FIELD_H), beside)
 		f.edit.editable = not _waits and rest == ""
 		y += FIELD_H + 22.0
+	if _asks_age():
+		_show(&"of14", Rect2(x + 4.0, y - 10.0, w - 8.0, ROW_H)).enabled = not _waits
+		y += ROW_H + 4.0
 	if _fault != "":
 		y = _say(y - 6.0, _fault, UiKit.T_BODY, UiKit.INK) + 12.0
 	elif rest != "":
@@ -361,7 +394,9 @@ func _lay_form(y: float) -> void:
 	if _view == &"login":
 		_show(&"lost", Rect2(x, y, w, 72.0)).enabled = not _waits
 	else:
-		_say(y, SAY[_view])
+		y = _say(y, SAY[_view])
+	if _asks_age():
+		_say(y + 10.0, SAY[&"young"])
 
 
 func _lay_code(y: float) -> void:
@@ -410,7 +445,8 @@ func _lay_question(y: float) -> void:
 	var yes := "로그아웃"
 	match _view:
 		&"logout":
-			y = _say(y, SAY[&"logout"])
+			y = _say(y, SAY[&"logout_old" if Net.old else &"logout"])
+			yes = "그래도 로그아웃" if Net.old else yes
 		&"sure":
 			var lost: Dictionary = _two.account if _pick == &"phone" else _two.phone
 			y = _say(y, "이 휴대폰의 기록으로 계속합니다." if _pick == &"phone" else "%s의 기록으로 계속합니다." % Net.asked_login(), HEAD, UiKit.INK) + 6.0
@@ -562,6 +598,11 @@ func pressed_button(id: StringName) -> void:
 			DisplayServer.clipboard_set(_code)
 			_b[&"copy"].set_label("복사했습니다")
 			touch_anim(0.1)
+		&"of14":
+			_of14 = not _of14
+			_b[&"of14"].set_toggle(_of14)
+			_on_typed("")
+			touch_anim(0.2)
 		&"phone", &"account":
 			_pick = id
 			layout()
@@ -588,10 +629,11 @@ func _answered() -> void:
 			_go(&"erase2")
 		&"erase2":
 			_wait()
+			_doomed = Net.id
 			Net.erase(_on_done.bind("계정을 지웠습니다."))
 		&"logout":
 			_wait()
-			Net.log_out(_on_done.bind("로그아웃했습니다."))
+			Net.log_out(_on_done.bind("로그아웃했습니다."), Net.old)
 		&"sure":
 			_wait()
 			Net.choose(_pick, _on_done.bind("이 기록으로 계속합니다."))
@@ -670,6 +712,8 @@ func _submit() -> void:
 					bad = "empty" if pw == "" else ""
 				else:
 					bad = "short_password" if pw.length() < 8 else "weak_password" if pw.to_lower() == id.to_lower() else ""
+	if bad == "" and _asks_age() and not _of14:
+		bad = "age"
 	if bad != "":
 		_fault = FAULT[bad]
 		Sfx.play(&"ui_deny", 0.6)
@@ -679,11 +723,11 @@ func _submit() -> void:
 	var view := _view
 	_wait()
 	match view:
-		&"make": Net.make_id(id, pw, _on_entered)
+		&"make": Net.make_id(id, pw, _on_entered, _of14)
 		&"renew": Net.make_id(Net.login, pw, _on_entered)
 		&"login": Net.log_in(id, pw, _on_entered)
 		&"recover": Net.recover(id, _fields[&"code"].words(), pw, _on_entered)
-		&"name": Net.rename(_fields[&"nick"].words(), _on_named)
+		&"name": Net.rename(_fields[&"nick"].words(), _on_named, _of14)
 
 
 ## In, or a new ID. A recovery code comes first, whatever else has to be said: the old one is worth nothing any more.
@@ -728,10 +772,13 @@ func _on_done(res: Dictionary, said: String) -> void:
 
 func _on_synced(res: Dictionary) -> void:
 	_waits = false
-	if not res.ok and res.error != "out" and res.error != "old":
+	if _said != "":
+		pass                              # (the server has just said what became of the deleted account)
+	elif not res.ok and res.error != "out" and res.error != "old":
 		_failed(res)
 		return
-	_said = "저장했습니다." if res.ok else ""
+	else:
+		_said = "저장했습니다." if res.ok else ""
 	layout()
 	touch_anim(0.1)
 
@@ -747,6 +794,10 @@ func _failed(res: Dictionary) -> void:
 			_fault = "닉네임은 한 주에 한 번 바꿀 수 있습니다."
 		"bad_field":
 			_fault = FAULT["id_form"] if _view in [&"make", &"login", &"recover"] else FAULT["server"]
+		"offline", "server" when Net.erasing:
+			_fault = SAY[&"erasing"]
+		"old" when _view == &"logout":
+			_fault = ""                   # (the question itself says so from now on)
 		_:
 			_fault = FAULT.get(word, FAULT["server"])
 	Sfx.play(&"ui_deny", 0.6)

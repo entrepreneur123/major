@@ -5,7 +5,7 @@ extends Node
 ## Prints CHECK ok|FAIL <state> | <what> …   and at the end   CHECK_SUM net_pages ok=.. fail=..
 ## In every state: everything stands on the page, no word runs over its edge, no button lies on another or on words.
 ##   home     guest, without a connection, with an ID, logged out from elsewhere, a newer game's save, a build without a server
-##   make     → too short, taken, in; the recovery code, copied; "p" is a letter here and no pause
+##   make     → too short, how old, taken, in; the recovery code, copied; "p" is a letter here and no pause
 ##   login    → wrong, right, the question which progress stays, thought better of, and answered
 ##   recover, renew, name (from the ranking and back to it), logout, erase (asked twice)
 ##   rank     loading, a hundred and he himself beyond them, he among them, a few, nobody, offline and again, no nickname
@@ -190,7 +190,7 @@ func _played(coins: int, stage: int, jobs: int = 3) -> void:
 	Save.lands[0].jobs["knight"] = stage
 	for id in JobDB.playable().slice(0, jobs):
 		Acct.d.chars[String(id)] = 1
-	Skins.take(&"face_cat")
+	Skins.take(&"face_heart")
 
 
 func _go(pull: bool = true) -> void:
@@ -235,7 +235,15 @@ func _home() -> void:
 	Net.old = true
 	Net.changed.emit()
 	await _look("home_old")
+	await _tap(&"logout")
+	_say("home", "logging out says what is lost", "그래도 로그아웃", _button(&"yes").label)
+	await _look("logout_old")
+	await _tap(&"back")
 	Net.old = false
+	Net.erasing = true
+	Net.changed.emit()
+	await _look("home_erasing")
+	Net.erasing = false
 	Net.out = true
 	Net.changed.emit()
 	await _look("home_out")
@@ -270,6 +278,11 @@ func _make() -> void:
 	await _tap(&"see")
 	await _look("make_seen")
 	await _tap(&"see")
+	await _tap(&"do")
+	_say("make", "he has to say how old he is", [&"make", "만 14세 이상인지 표시해 주세요."], [_view(), _page().get("_fault")])
+	await _look("make_age")
+	await _tap(&"of14")
+	_say("make", "... he does", [true, "", 1.0], [_page().get("_of14"), _page().get("_fault"), _button(&"of14").toggle])
 	_fake.accts["other"] = {"id": "other", "tokens": [], "login": "PIPPO", "pw": "x", "code": "", "name": "", "rev": 0, "doc": {}, "runs": {}, "scores": {}}
 	await _tap(&"do")
 	_say("make", "somebody has that ID", "이미 누가 쓰고 있는 ID입니다.", _page().get("_fault"))
@@ -370,7 +383,7 @@ func _rest() -> void:
 	await _tap(&"back")
 	var id := "test" + Acct.new_id().left(6)
 	var got: Array = []
-	Net.make_id(id, "password1", func(r: Dictionary) -> void: got.append(r))
+	Net.make_id(id, "password1", func(r: Dictionary) -> void: got.append(r), true)
 	await _frames(30)
 	var code := String(got[0].recovery)
 	# a new recovery code
@@ -446,10 +459,39 @@ func _rest() -> void:
 	await _tap(&"yes")
 	_say("rest", "without a connection nothing is deleted", [&"erase2", 1234567, id], [_view(), Acct.coins(), Net.login])
 	await _look("erase_offline")
+	await _tap(&"back")
+	Net._calm = 0.0
+	await _go()
+	await _frames(2)
+	_say("rest", "... and he is told so when it is clear", [&"home", true], [_view(), String(_page().get("_said")).begins_with("계정은 지워지지 않고")])
+	await _look("home_not_erased")
+	await _tap(&"erase")
+	await _tap(&"yes")
 	await _tap(&"yes")
 	await _frames(20)
 	_say("rest", "deleted", [&"home", "", 0, false], [_view(), Net.login, Acct.coins(), _fake.accts.values().any(func(a: Dictionary) -> bool: return a.login == id)])
 	await _look("home_deleted")
+	# a guest's first nickname, and an answer to a deletion that is lost
+	_played(300, 5)
+	await _go()
+	await _open(&"account")
+	await _tap(&"name")
+	await _type("새사람")
+	await _key(KEY_ENTER)
+	_say("rest", "a nickname without an ID: how old is he?", [&"name", "만 14세 이상인지 표시해 주세요."], [_view(), _page().get("_fault")])
+	await _look("name_age")
+	await _tap(&"of14")
+	await _tap(&"do")
+	await _frames(20)
+	_say("rest", "... old enough", [&"home", "새사람"], [_view(), Net.nick])
+	await _tap(&"erase")
+	await _tap(&"yes")
+	_fake.faults.assign([&"lost"])
+	await _tap(&"yes")
+	await _tap(&"back")
+	Net._calm = 0.0
+	await _tap(&"sync")
+	_say("rest", "deleted, and the answer was lost: the next sync says so", [&"home", "계정을 지웠습니다.", 0, ""], [_view(), _page().get("_said"), Acct.coins(), Net.nick])
 
 
 const FAULT_CODE := "복구 코드는 글자와 숫자 20개입니다."
@@ -459,15 +501,21 @@ const FAULT_CODE := "복구 코드는 글자와 숫자 20개입니다."
 
 func _row(place: int, more: Dictionary = {}) -> Dictionary:
 	var jobs := JobDB.playable()
-	const NAMES := ["바람개비", "Kim77", "별", "가나다라마바사아자차", "WWWWWWWWWW", "두부", "밤산책", "", "번개맨", "ascendo"]
-	return {"place": place, "name": String(NAMES[place % 10]).left(10), "job": String(jobs[place * 7 % jobs.size()]), "stage": maxi(2, 51 - (place + 1) / 2), "secs": 1100 + (place * 377) % 3900, "won": place < 4,
-		"revived": place % 9 == 4, "timed": place % 7 != 3, "me": false, "far": false}.merged(more, true)
+	const NAMES := ["바람개비", "Kim77", "별", "가나다라마바사아자차", "WWWWWWWWWW", "두부", "밤산책", "구름", "번개맨", "ascendo"]
+	return {"place": place, "name": String(NAMES[place % 10]).left(10), "job": String(jobs[place * 7 % jobs.size()]), "from": 13 if place % 5 == 2 else 1, "stage": maxi(2, 51 - (place + 1) / 2), "secs": 1100 + (place * 377) % 3900, "won": place < 4,
+		"revived": place % 9 == 4, "timed": place % 7 != 3, "me": false, "far": false, "listed": true}.merged(more, true)
 
 
+## (Who has no nickname is in no list: the server sends only his own row.)
 func _fill(n: int, me: int, nick: String = "나나나", far: bool = false) -> void:
 	Net._ranks.clear()
 	_fake.board = []
 	_fake.around = []
+	if nick == "":
+		for i in n:
+			_fake.board.append(_row(i + 1))
+		_fake.own = _row(me, {"me": true, "name": "", "listed": false})
+		return
 	for i in n:
 		_fake.board.append(_row(i + 1, {"me": i + 1 == me, "name": nick} if i + 1 == me else {}))
 	_fake.own = {}
@@ -512,11 +560,11 @@ func _rank() -> void:
 	await _tap(&"all")
 	_say("rank", "he is among them", [&"rows", 100], [_page().get("_state"), _page().get("_rows").size()])
 	await _look("rank_among")
-	_fill(100, 10001, "나나나", true)
+	_fill(100, 1001, "나나나", true)
 	Net._ranks.clear()
 	await _tap(&"land1")
 	await _open(&"rank")
-	_say("rank", "beyond ten thousand", ["10,000+", 100], [_page().call("_place", _page().get("_own")), _page().get("_rows").size()])
+	_say("rank", "beyond a thousand", ["1,000+", 100], [_page().call("_place", _page().get("_own")), _page().get("_rows").size()])
 	await _look("rank_far")
 	_fill(4, 0)
 	await _tap(&"week")
@@ -536,8 +584,17 @@ func _rank() -> void:
 	_say("rank", "offline", &"offline", _page().get("_state"))
 	await _look("rank_offline")
 	await _tap(&"again")
-	_say("rank", "again, and it is there", &"rows", _page().get("_state"))
+	_say("rank", "again, and it is there", [&"rows", "–"], [_page().get("_state"), _page().call("_place", _page().get("_own"))])
 	await _look("rank_nameless")
+	_fill(0, 1, "")
+	await _tap(&"week")
+	_say("rank", "nobody but he, who has no nickname", [&"nameless", "닉네임 정하기"], [_page().get("_state"), _button(&"again").label])
+	await _look("rank_nameless_alone")
+	_fill(100, 3, "")
+	Net.unshown = true
+	await _tap(&"all")
+	_say("rank", "a run that is not shown: he is told", [false, false], [String(_page().get("_note")) == "", Net.unshown])
+	await _look("rank_unshown")
 	# an answer that comes for a list he no longer looks at
 	Net._ranks.clear()
 	_fake.frames = 20
@@ -553,6 +610,7 @@ func _rank() -> void:
 	await _tap(&"own")
 	_say("rank", "no nickname: there he chooses one", &"name", _view())
 	await _type("새이름")
+	await _tap(&"of14")
 	await _key(KEY_ENTER)
 	await _frames(30)
 	_say("rank", "... and is back in the ranking", [true, "새이름"], [_page().get("_state") != null, Net.nick])

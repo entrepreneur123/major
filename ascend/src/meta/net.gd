@@ -6,9 +6,14 @@ extends Node
 ## not one request is made, unless --server=URL names the server.
 ##
 ## THE ACCOUNT. The first time there is a connection the server is asked for an account without a name (a guest): an id nobody sees and a
-## TOKEN, kept in user://net.cfg and nowhere else (never in the account's document, never in a log). With an ID and a password
+## TOKEN, kept in user://net.cfg and never in the account's document or in a log. (Android's own backup of the phone takes that file along,
+## as it takes the save: a guest finds his account again on a new phone. store/privacy_ko.md says so.) With an ID and a password
 ## (make_id) the same account can be reached from another phone (log_in). A phone that has a progress of its own is asked which of the two
 ## is to be kept (choose): two accounts are never mixed.
+##
+## DELETED IS DELETED (erase). The answer to a deletion may be lost on its way: then the account is gone and the phone does not know it,
+## and what it still has must not make a new account of the old one. So `erasing` is written down before it is asked, and the next sync
+## says how it is: the server knows nobody by that token any more (the phone forgets everything, too), or it does (nothing was deleted).
 ##
 ## THE CLOUD SAVE (Cloud says what is in it). `_base` is the document as the server had it last, `_rev` its number. A sync puts this
 ## phone's state and that one together and sends it when that says anything new; has another phone written meanwhile (409), its document
@@ -48,6 +53,8 @@ var synced_at: int = 0
 var online: bool = true                     # the last request came through
 var busy: bool = false                      # the account is being talked about: one thing at a time
 var asking: bool = false                    # he has logged in and is asked which progress he keeps (choose)
+var erasing: bool = false                   # he has deleted the account, and the server has not said yet whether it is gone
+var unshown: bool = false                   # the server kept a run of his out of the ranking (rank_page says it, once)
 var queue: Array[Dictionary] = []
 
 var wire := Callable()                      # tests: wire.call(method, path, body, token) -> [status (0 = no connection), text], may be awaited
@@ -67,6 +74,7 @@ var _left: float = -INF
 var _over: String = ""                      # the run that has ended last
 var _ticket: Dictionary = {}
 var _next: Dictionary = {}                  # who has just logged in, until it is clear which progress is kept
+var _left_over: Array[String] = []          # tokens of guests' accounts nobody can reach any more, until the server has deleted them
 var _paid: int = 0
 var _ranks: Dictionary = {}
 var _idle: Array[HTTPRequest] = []
@@ -113,6 +121,7 @@ func _read() -> void:
 	nick = word.call("nick")
 	nick_next = Acct._int(cf.get_value("net", "nick_next", 0))
 	out = Acct._flag(cf.get_value("net", "out", false))
+	erasing = Acct._flag(cf.get_value("net", "erasing", false))
 	synced_at = Acct._int(cf.get_value("net", "synced_at", 0))
 	Cloud.worn = Acct._dict(cf.get_value("net", "worn", {}))
 	Cloud.worn_at = Acct._int(cf.get_value("net", "worn_at", 0))
@@ -122,6 +131,10 @@ func _read() -> void:
 	for r: Variant in (waits if waits is Array else []):
 		if r is Dictionary and r.get("rid") is String:
 			queue.append(r)
+	var gone: Variant = cf.get_value("net", "left_over", [])
+	for t: Variant in (gone if gone is Array else []):
+		if t is String and t != "":
+			_left_over.append(t)
 
 
 func _store() -> void:
@@ -129,7 +142,8 @@ func _store() -> void:
 		return
 	var cf := ConfigFile.new()
 	for row: Array in [["base", _base_url], ["token", _token], ["id", id], ["login", login], ["nick", nick], ["nick_next", nick_next], ["out", out],
-			["synced_at", synced_at], ["line", _line], ["worn", Cloud.worn], ["worn_at", Cloud.worn_at], ["queue", queue]]:
+			["synced_at", synced_at], ["line", _line], ["worn", Cloud.worn], ["worn_at", Cloud.worn_at], ["queue", queue], ["erasing", erasing],
+			["left_over", _left_over]]:
 		cf.set_value("net", row[0], row[1])
 	Save._save(cf, FILE)
 
@@ -219,7 +233,7 @@ func _process(_dt: float) -> void:
 func _go(pull: bool) -> bool:
 	busy = true
 	_sync_at = INF
-	var ok := await _send_scores() and await _sync(pull)
+	var ok := await _bury() and await _send_scores() and await _sync(pull)
 	if ok:
 		_pull = false
 		_fails = 0
@@ -269,7 +283,7 @@ func _notification(what: int) -> void:
 func _sync(pull: bool) -> bool:
 	if old or out or (_token == "" and not await _guest()):
 		return false
-	if pull or not _known:
+	if pull or not _known or erasing:
 		var r := await _ask("GET", "/v1/save" + ("?have=%d" % _rev if _known else ""), "", _token)
 		if int(r.code) != 200:
 			return _refused(r)
@@ -324,6 +338,7 @@ func _take_over() -> void:
 	var more := Cloud.take(_base, playing())
 	_paid = _bought()
 	synced_at = Cal.now()
+	erasing = false                         # (the account is there: the deletion has not come through)
 	_store()
 	if more:
 		came.emit()
@@ -333,6 +348,10 @@ func _take_over() -> void:
 func _refused(r: Dictionary) -> bool:
 	if int(r.code) == 401:
 		_known = false
+		if erasing:
+			if not playing():               # (not under a run that is on: asked again when it is over)
+				_forget()
+			return false
 		_token = ""
 		if login == "":
 			id = ""                         # (a guest's account is gone: the next one takes over what is on this phone)
@@ -350,6 +369,18 @@ func _guest() -> bool:
 	return true
 
 
+## The guests' accounts nobody can reach any more go from the server. True: none is left.
+func _bury() -> bool:
+	while not _left_over.is_empty():
+		var token := _left_over[0]
+		var r := await _ask("DELETE", "/v1/account", "", token)
+		if int(r.code) != 200 and int(r.code) != 401:
+			return false
+		_left_over.erase(token)
+		_store()
+	return true
+
+
 static func _is(d: Dictionary) -> bool:
 	return d.get("id") is String and d.get("token") is String and String(d.token) != ""
 
@@ -364,6 +395,7 @@ func _become(d: Dictionary) -> void:
 	_token = d.token
 	out = false
 	old = false
+	erasing = false
 	_named(d)
 	_store()
 
@@ -392,17 +424,22 @@ func _free_again() -> void:
 
 func sync_now(done: Callable) -> void:
 	await _mine()
-	var ok := await _go(true)
-	_tell(done, {"ok": ok, "error": "" if ok else "out" if out else "old" if old else "server" if online else "offline"})
+	_tell(done, _why_not(await _go(true)))
+
+
+## A sync that went well or did not, and the word for why.
+func _why_not(ok: bool) -> Dictionary:
+	return {"ok": ok, "error": "" if ok else "out" if out else "old" if old else "server" if online else "offline"}
 
 
 ## The account gets an ID and a password. → "recovery": the code, said this once and never again. (With the ID it has already and its
 ## password: a new code. Also what helps when the first answer was lost on its way.)
-func make_id(name: String, password: String, done: Callable) -> void:
+## `of14`: he has said that he is fourteen or older. Without that the server makes no new ID and takes no first nickname from a guest.
+func make_id(name: String, password: String, done: Callable, of14: bool = false) -> void:
 	await _mine()
 	var r := {"code": 0, "d": {}}
 	if _token != "" or await _guest():
-		r = await _ask("POST", "/v1/link", JSON.stringify({"login": name, "password": password}), _token)
+		r = await _ask("POST", "/v1/link", JSON.stringify({"login": name, "password": password, "of14": of14}), _token)
 		if int(r.code) == 200:
 			_named(r.d)
 			_store()
@@ -514,33 +551,43 @@ func _settle(which: StringName) -> bool:
 	_known = true
 	synced_at = Cal.now()
 	_paid = _bought()
+	if before != "":
+		_left_over.append(before)           # (nobody can ever reach the guest's account again: it does not stay lying there)
 	_store()
 	came.emit()
-	if before != "":
-		_ask("DELETE", "/v1/account", "", before)        # (nobody can ever reach the guest's account again: it does not stay lying there)
+	_bury()
 	return true
 
 
-## Only when the server has everything: this phone begins anew afterwards.
-func log_out(done: Callable) -> void:
+## Only when the server has everything: this phone begins anew afterwards. `anyway`: he has been told that it has not, and wants it all the same.
+func log_out(done: Callable, anyway: bool = false) -> void:
 	await _mine()
-	var ok := out or (await _send_scores() and await _sync(false))
-	if ok:
+	var res := _why_not(out or (await _send_scores() and await _sync(false)) or anyway)
+	if res.ok:
 		if _token != "":
 			await _ask("POST", "/v1/logout", "{}", _token)
 		_forget()
 	_free_again()
-	_tell(done, {"ok": ok, "error": "" if ok else "offline"})
+	_tell(done, res)
 
 
-## The account and all that is in it, on the server and on this phone.
+## The account and all that is in it, on the server and on this phone. Without an answer nothing is deleted here (`erasing`).
 func erase(done: Callable) -> void:
 	await _mine()
-	var r := await _ask("DELETE", "/v1/account", "", _token) if _token != "" else {"code": 200, "d": {}}
+	var r := {"code": 200, "d": {}}
+	if _token != "":
+		var again := erasing
+		erasing = true
+		_store()
+		r = await _ask("DELETE", "/v1/account", "", _token)
+		if int(r.code) == 401 and (again or login == ""):
+			r.code = 200                    # (it was deleted the first time; and a guest the server does not know has nothing there)
 	if int(r.code) == 200:
 		_forget()
-	else:
+	elif int(r.code) > 0 and int(r.code) < 500:
+		erasing = false
 		_refused(r)
+		_store()
 	_free_again()
 	_tell(done, _told(r))
 
@@ -554,6 +601,8 @@ func _forget() -> void:
 	nick_next = 0
 	out = false
 	old = false
+	erasing = false
+	unshown = false
 	synced_at = 0
 	queue.clear()
 	_known = false
@@ -585,11 +634,11 @@ func go_on_alone(done: Callable) -> void:
 	_tell(done, {"ok": true, "error": ""})
 
 
-func rename(name: String, done: Callable) -> void:
+func rename(name: String, done: Callable, of14: bool = false) -> void:
 	await _mine()
 	var r := {"code": 0, "d": {}}
 	if _token != "" or await _guest():
-		r = await _ask("PUT", "/v1/name", JSON.stringify({"name": name}), _token)
+		r = await _ask("PUT", "/v1/name", JSON.stringify({"name": name, "of14": of14}), _token)
 		if int(r.code) == 200:
 			_named(r.d)
 			_ranks.clear()
@@ -649,6 +698,7 @@ func _send_scores() -> bool:
 			return _refused(r)
 		if code == 0 or code == 429 or code >= 500:
 			return false
+		unshown = unshown or (code == 200 and r.d.get("shown") == false)
 		queue.pop_front()                   # (delivered, or nothing the server will ever take)
 		_ranks.clear()
 		_store()
@@ -656,7 +706,8 @@ func _send_scores() -> bool:
 
 
 ## The first hundred of a land, `week`: of this week. → "rows", "me" (his own row, {} = he has none), "around" (it with its neighbours):
-## {"place", "name", "job": &"" = one this game does not know, "stage", "secs", "won", "revived", "timed": the server saw the time pass, "me", "far"}
+## {"place", "name", "job": &"" = one this game does not know, "from": the stage it began at, "stage", "secs", "won", "revived", "timed": the server
+##  saw the time pass, "me", "far", "listed": he has a nickname, so others see him, too}
 func rank(land: int, week: bool, done: Callable) -> void:
 	var key := "%d %s" % [land, week]
 	var had: Dictionary = _ranks.get(key, {})
@@ -681,6 +732,7 @@ static func _rows(v: Variant) -> Array[Dictionary]:
 			continue
 		var job := StringName(r.job) if r.get("job") is String else &""
 		rows.append({"place": Acct._int(r.place), "name": String(r.name).left(10) if r.get("name") is String else "", "job": job if JobDB.exists(job) else &"",
-			"stage": clampi(Acct._int(r.get("stage")), 1, Land.STAGES), "secs": maxi(0, Acct._int(r.get("secs"))), "won": Acct._flag(r.get("won")),
-			"revived": Acct._flag(r.get("revived")), "timed": Acct._flag(r.get("timed")), "me": Acct._flag(r.get("me")), "far": Acct._flag(r.get("far"))})
+			"from": clampi(Acct._int(r.get("from", 1)), 1, Land.STAGES), "stage": clampi(Acct._int(r.get("stage")), 1, Land.STAGES), "secs": maxi(0, Acct._int(r.get("secs"))), "won": Acct._flag(r.get("won")),
+			"revived": Acct._flag(r.get("revived")), "timed": Acct._flag(r.get("timed")), "me": Acct._flag(r.get("me")), "far": Acct._flag(r.get("far")),
+			"listed": Acct._flag(r.get("listed", true))})
 	return rows

@@ -8,7 +8,8 @@
 #   2. switches the copy's preset to Gradle + AAB, takes the test shop out of it (the feature "testshop": pretended ads and
 #      purchases, for what is tried by hand) and unpacks Godot's Android source template into it
 #   3. godot --headless --install-android-build-template --export-release "Android" out.aab
-#   4. checks the signature and prints what is in it
+#   4. checks the signature and that it may use the internet, prints what is in it, and says what the founder has not filled in
+#      yet (src/meta/seller.gd)
 #
 # Needs, besides what build_android.sh needs:
 #   GODOT_ANDROID_KEYSTORE_RELEASE_{PATH,USER,PASSWORD}   the upload key. NEVER commit it. Whoever loses it asks Google for
@@ -74,9 +75,16 @@ fi
 [ -s "$WORK/out.aab" ] || die "no bundle was written"
 SIGNED="$("$JARSIGNER" -verify "$WORK/out.aab" 2>/dev/null || true)"
 case "$SIGNED" in *"jar verified"*) ;; *) die "the bundle is not signed" ;; esac
+# (the bundle's manifest is a protocol buffer: its words stand in it as they are)
+[ "$(unzip -p "$WORK/out.aab" base/manifest/AndroidManifest.xml | grep -a -c 'android\.permission\.INTERNET')" -gt 0 ] \
+	|| die "the bundle may not use the internet: no account, no cloud save, no ranking (permissions/internet in export_presets.cfg)"
 mv "$WORK/out.aab" "$OUT"
 say "OK: $OUT"
 echo "    size:      $(stat -c %s "$OUT") bytes"
 echo "    version:   $(grep -m1 '^config/version=' "$PROJECT/project.godot" | cut -d'"' -f2) (code $(grep -m1 '^version/code=' "$PROJECT/export_presets.cfg" | cut -d= -f2))"
 echo "    native:    $(unzip -Z1 "$OUT" | grep -oE 'base/lib/[^/]+' | sort -u | tr '\n' ' ')"
 echo "    signed:    jar verified"
+if grep -qE '^const (MAIL|POLICY) := ""' "$PROJECT/src/meta/seller.gd"; then
+	say "BEFORE THE STORE GETS THIS: MAIL and POLICY in src/meta/seller.gd are empty. 앱 정보 shows \"[이메일]\" and \"[공개된 웹 주소]\","
+	say "and Google Play wants the privacy policy to be reached from inside the app."
+fi

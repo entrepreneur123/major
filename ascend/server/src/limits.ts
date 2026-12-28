@@ -29,19 +29,35 @@ async function saltOf(env: Env): Promise<string> {
 	return salt.v;
 }
 
-/** One more try at `what`, of `most` in `span` seconds. Too many = 429. Returns a function that forgets them (it was no guess after all). */
-export async function take(env: Env, what: string, most: number, span: number): Promise<() => Promise<void>> {
+export interface Count {
+	n: number; //                    how many it is by now
+	wait: number; //                 s until it begins anew
+	forget: () => Promise<void>; //  (it was no guess after all)
+}
+
+/** One more of `what` (or `by` more), counted for `span` seconds. */
+export async function count(env: Env, what: string, span: number, by = 1): Promise<Count> {
 	const key = await sha256(`${await saltOf(env)} ${what}`);
 	const t = now();
 	const row = await env.DB.prepare(
-		`INSERT INTO hits (key, n, until) VALUES (?1, 1, ?2)
-		 ON CONFLICT (key) DO UPDATE SET n = CASE WHEN until <= ?3 THEN 1 ELSE n + 1 END, until = CASE WHEN until <= ?3 THEN ?2 ELSE until END
+		`INSERT INTO hits (key, n, until) VALUES (?1, ?4, ?2)
+		 ON CONFLICT (key) DO UPDATE SET n = CASE WHEN until <= ?3 THEN ?4 ELSE n + ?4 END, until = CASE WHEN until <= ?3 THEN ?2 ELSE until END
 		 RETURNING n, until`,
 	)
-		.bind(key, t + span, t)
+		.bind(key, t + span, t, by)
 		.first<{ n: number; until: number }>();
-	if (row && row.n > most) throw new Refused(429, "slow_down", { wait: Math.max(1, row.until - t) });
-	return async () => {
-		await env.DB.prepare("DELETE FROM hits WHERE key = ?").bind(key).run();
+	return {
+		n: row?.n ?? by,
+		wait: Math.max(1, (row?.until ?? t) - t),
+		forget: async () => {
+			await env.DB.prepare("DELETE FROM hits WHERE key = ?").bind(key).run();
+		},
 	};
+}
+
+/** ... and more than `most` of it is a 429. */
+export async function take(env: Env, what: string, most: number, span: number, by = 1): Promise<Count> {
+	const c = await count(env, what, span, by);
+	if (c.n > most) throw new Refused(429, "slow_down", { wait: c.wait });
+	return c;
 }

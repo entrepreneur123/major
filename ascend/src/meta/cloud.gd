@@ -16,7 +16,7 @@ class_name Cloud
 ## to pass the same questions as a run's file (Save.sound_run).
 
 const V := 1
-const MOST := 250 * 1024               # bytes of the document (the server takes 256 KB): over that the oldest runs stay behind
+const MOST := 90 * 1024                # bytes of the document (the server takes 96 KB from who has no ID): over that the oldest runs stay behind
 const RUNS := 9                        # runs kept at most
 const RUN_MOST := 1024 * 1024          # bytes a run may unpack to
 
