@@ -370,6 +370,7 @@ func _init() -> void:
 	run_style = RUN_K
 	moves = {&"start": [M_START, 0.2], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.3], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.5, "accel": 0.75, "stop": 1.1}
+	awake_gain = {"max_hp": 35.0, "atk": 0.20, "aspd": 0.10}
 	awaken_name = "기사단장"
 	awaken_title = "기사 각성"
 	awaken_tagline = "방패가 더 자주 막고, 크게 베기가 두 번 나간다."
@@ -740,12 +741,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look_awake = true
-	var s := p.stats
-	s.add_base(&"max_hp", 35.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
-	s.add_base(&"aspd", 0.10)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 	_block_at = G.t
 

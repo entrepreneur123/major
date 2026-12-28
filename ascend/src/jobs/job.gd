@@ -273,10 +273,24 @@ func draw_accessory(_ci: CanvasItem, _j: Rig.Joints) -> void:
 	pass
 
 
+## What the awakening adds to his own stats, and the share of his health it gives back once. "atk" and "move" are shares of what
+## he had, the rest is added as it stands. awaken() hands it to gain(); facts() reads it.
+var awake_gain: Dictionary = {}
+var awake_heal: float = 0.4
+
+
 ## Stage-13 awakening: bump base stats, swap behaviour. The cinematic is played by the Director
 ## through awaken_cinematic() first.
 func awaken(_p: Player) -> void:
 	awakened = true
+
+
+static func gain(p: Player, what: Dictionary, back: float) -> void:
+	for k: String in what:
+		var stat := StringName(k)
+		p.stats.add_base(stat, float(what[k]) * (float(p.stats.base[stat]) if k in ["atk", "move"] else 1.0))
+	p.refresh_stats()
+	p.heal(p.max_hp * back, false)
 
 
 ## Seconds of bespoke awakening cinematic. Drive it with G.world.defer(); the Director waits this long.
@@ -311,6 +325,91 @@ func card_lines() -> Array[String]:
 ## Bullets for the awakening panel.
 func awaken_lines() -> Array[String]:
 	return []
+
+
+## ---- FACTS: what this job can do, in numbers ----------------------------------------------------------
+## The codex and the job page show these in full (ui/job_facts.gd draws them). One row a subject:
+##   {"k": "몸" | "평타" | "특성" | "스킬" | "각성" | "강점" | "약점", "name": String, "text": String,
+##    "nums": [[label, value], [label, value, key], ...]}
+## NO NUMBER IS TYPED IN HERE: every one is made from the constant the rule itself uses (pct(), sec(), wide() ...), so that whoever
+## changes a rule has changed its facts. A `key` says what the value claims, and src/test/facts_check.gd measures it in the
+## running game: "hp" "atk" "aspd" "move" "def" "crit" "crit_dmg" · "b1" .. "b4" (what one blow of the combo does to one body)
+## · "skill" "cd" · the same with "a_" in front, once he is awakened · "trait": a measurement of the job's own.
+func facts() -> Array[Dictionary]:
+	return []
+
+
+static func fact(k: String, title_: String, text: String, nums: Array = []) -> Dictionary:
+	return {"k": k, "name": title_, "text": text, "nums": nums}
+
+
+## 0.5 -> "0.5", 2.0 -> "2", 0.075 -> "0.08" (two places at most, never a zero at the end)
+static func num(x: float) -> String:
+	return String.num(snappedf(x, 0.01), 2).trim_suffix(".0")
+
+
+static func pct(x: float) -> String:
+	return String.num(snappedf(x * 100.0, 0.1), 1).trim_suffix(".0") + "%"
+
+
+static func more(x: float) -> String:
+	return ("+" if x >= 0.0 else "-") + pct(absf(x))
+
+
+static func less(x: float) -> String:
+	return "-" + pct(x)
+
+
+static func sec(x: float) -> String:
+	return num(x) + "초"
+
+
+## A distance, as everything in the game is told: against the width of the screen (on a phone it is Cfg.ARENA_W wide).
+static func wide(px: float) -> String:
+	return "화면 폭 %d%%" % roundi(px / Cfg.ARENA_W * 100.0)
+
+
+## The body he has when the run starts.
+func body_fact() -> Dictionary:
+	var b: Dictionary = Stats.DEFAULT_BASE.duplicate()
+	for k: Variant in base_stats:
+		b[StringName(k)] = float(base_stats[k])
+	return fact("몸", title, "", [
+		["체력", num(b[&"max_hp"]), "hp"], ["공격력", num(b[&"atk"]), "atk"],
+		["공격 속도", "×" + num(b[&"aspd"]), "aspd"], ["이동 속도", num(b[&"move"]), "move"],
+		["받는 피해", less(b[&"def"]) if b[&"def"] > 0.0 else "그대로", "def"], ["치명타", "%s 확률로 ×%s" % [pct(b[&"crit"]), num(b[&"crit_dmg"])], "crit"],
+	])
+
+
+## His basic attack: `acts` = the actions of the combo, `told` = [[what the blow is, its damage to one body, key], ...] (a String
+## stands as it is), `plus` = what else there is to say.
+func blows_fact(title_: String, text: String, acts: Array, told: Array, plus: Array = []) -> Dictionary:
+	var nums: Array = []
+	for row: Array in told:
+		nums.append([row[0], pct(row[1]) if row[1] is float else String(row[1])] + row.slice(2))
+	nums.append(["%s 다 치는 데" % ["한 번", "두 번", "세 번", "네 번"][acts.size() - 1], sec(combo_secs(acts)), "round"])
+	return fact("평타", title_, text, nums + plus)
+
+
+## Seconds from the first blow of the combo to the next first one, at attack speed ×1: each gives way to the one after it at its
+## "cancel" point.
+static func combo_secs(acts: Array) -> float:
+	var t := 0.0
+	for a: Dictionary in acts:
+		t += float(a.dur) * float(a.get("cancel", 0.7))
+	return t
+
+
+## The rows of what the awakening adds to his body (`what`: awake_gain, or a form's own).
+func gain_nums(what: Dictionary, back: float) -> Array:
+	var out: Array = []
+	var words := {"max_hp": "체력", "atk": "공격력", "aspd": "공격 속도", "def": "받는 피해", "crit": "치명타 확률", "move": "이동 속도", "area": "닿는 넓이"}
+	for k: String in words:
+		if what.has(k):
+			var x := float(what[k])
+			out.append([words[k], "+" + num(x) if k == "max_hp" else ("+" + pct(x) if k != "def" else less(x)), "a_" + k])
+	out.append(["바로 차는 체력", pct(back), "a_heal"])
+	return out
 
 
 ## JOB-ONLY AUGMENTS (전용 증강), dealt in the TRAIT rounds (Cfg.round_for) while this is the MAIN job.

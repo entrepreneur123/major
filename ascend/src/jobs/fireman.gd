@@ -376,6 +376,7 @@ func _init() -> void:
 	run_style = RUN_F
 	moves = {&"start": [M_START, 0.27], &"stop": [M_STOP, 0.5], &"turn": [M_TURN, 0.33], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.5, "accel": 0.8, "stop": 1.1}
+	awake_gain = {"max_hp": 75.0, "atk": 0.33, "aspd": 0.14}
 	awaken_name = "소방대장"
 	awaken_title = "소방관 각성"
 	awaken_tagline = "두 줄로 쏴서 물줄기가 굵어지고, 물대포 끝에 둘레로 물이 터진다."
@@ -899,12 +900,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look_awake = true
-	var s := p.stats
-	s.add_base(&"max_hp", 75.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.33)
-	s.add_base(&"aspd", 0.14)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 
 

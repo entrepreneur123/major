@@ -391,6 +391,7 @@ func _init() -> void:
 		"knee": 34.0, "bob": 0.7, "sink": 8.0, "spine": 14.0, "twist": 1.0, "sq": 0.0})
 	moves = {&"start": [M_START, 0.19], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.25], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.95, "accel": 1.6, "stop": 1.6}
+	awake_gain = {"max_hp": 14.0, "atk": 0.20, "aspd": 0.10, "crit": 0.10, "move": 0.08}
 	awaken_name = "그림자 닌자"
 	awaken_title = "닌자 각성"
 	awaken_tagline = "칼을 두 자루 든다. 그림자가 한 번 더 벤다."
@@ -1182,14 +1183,7 @@ func awaken(p: Player) -> void:
 		_cine_t0 = -1.0
 		_fx_cine_end(p)
 	awakened = true
-	var s := p.stats
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
-	s.add_base(&"aspd", 0.10)
-	s.add_base(&"crit", 0.10)
-	s.add_base(&"move", float(s.base[&"move"]) * 0.08)
-	s.add_base(&"max_hp", 14.0)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	_refund_left = REFUND_CAP
 	_fx_awaken_on(p)
 

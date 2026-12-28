@@ -329,6 +329,7 @@ func _init() -> void:
 	run_style = RUN_K
 	moves = {&"start": [M_START, 0.17], &"stop": [M_STOP, 0.42], &"turn": [M_TURN, 0.27], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.9, "accel": 1.4, "stop": 1.5}
+	awake_gain = {"max_hp": 88.0, "atk": 0.42, "aspd": 0.10, "def": 0.11}
 	awaken_name = "챔피언"
 	awaken_title = "권투선수 각성"
 	awaken_tagline = "글러브가 커지고, 주먹 소나기가 훨씬 길어진다."
@@ -872,13 +873,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look_awake = true
-	var s := p.stats
-	s.add_base(&"max_hp", 88.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.42)
-	s.add_base(&"aspd", 0.10)
-	s.add_base(&"def", 0.11)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 
 

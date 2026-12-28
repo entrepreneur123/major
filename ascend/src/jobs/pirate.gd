@@ -381,6 +381,8 @@ func _init() -> void:
 	run_style = RUN_P
 	moves = {&"start": [M_START, 0.3], &"stop": [M_STOP, 0.66], &"turn": [M_TURN, 0.36], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.6, "accel": 0.95, "stop": 0.85}
+	awake_gain = {"max_hp": 37.5, "atk": 0.20, "aspd": 0.10, "area": 0.15}
+	awake_heal = 0.3
 	awaken_name = "유령선장"
 	awaken_title = "해적 각성"            # small label over the name (job.gd convention: "닌자 각성")
 	awaken_tagline = "화약통 뒤에 유령선이 포격한다. 폭발마다 스킬이 빨리 돌아온다."
@@ -1302,13 +1304,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look = 1.0
-	var s := p.stats
-	s.add_base(&"max_hp", float(s.base[&"max_hp"]) * 0.25)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
-	s.add_base(&"aspd", 0.1)
-	s.add_base(&"area", 0.15)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.30, false)
+	gain(p, awake_gain, awake_heal)
 	skill_label = "일제 포격"
 	skill_icon = &"pirate_broadside"
 	skill_cd = 8.0

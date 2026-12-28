@@ -415,6 +415,8 @@ func _init() -> void:
 	run_style = RUN_A
 	moves = {&"start": [M_START, 0.22], &"stop": [M_STOP, 0.50], &"turn": [M_TURN, 0.30], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.8, "accel": 1.3, "stop": 1.3}
+	awake_gain = {"max_hp": 20.0, "atk": 0.20, "aspd": 0.10, "crit": 0.10}
+	awake_heal = AW_HEAL
 	awaken_name = "명사수"
 	awaken_title = "궁수 각성"
 	awaken_tagline = "화살이 두 대씩 나가고, 금방 자리를 잡는다."
@@ -597,13 +599,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_lit = 1.0
-	var s := p.stats
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
-	s.add_base(&"aspd", 0.10)
-	s.add_base(&"crit", 0.10)
-	s.add_base(&"max_hp", 20.0)
-	p.refresh_stats()
-	p.heal(p.max_hp * AW_HEAL, false)
+	gain(p, awake_gain, awake_heal)
 	skill_icon = &"archer_pierce_awake"
 	p.cd_skill.reset()
 

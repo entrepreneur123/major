@@ -568,6 +568,7 @@ func _init() -> void:
 		"sq": 0.055, "twist": 8.0, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STEP_K)})
 	moves = {&"start": [M_START, 0.25], &"stop": [M_STOP, 0.58], &"turn": [M_TURN, 0.34], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.55, "accel": 0.85, "stop": 0.9}
+	awake_gain = {"max_hp": 90.0, "atk": 0.20, "aspd": 0.10, "area": 0.15}
 	awaken_name = "쇠사슬 대장"
 	awaken_title = "사슬꾼 각성"
 	awaken_tagline = "반대쪽 끝에도 추가 달린다. 양 끝이 함께 난다."
@@ -1394,13 +1395,7 @@ func awaken(p: Player) -> void:
 	if awakened:
 		return
 	awakened = true
-	var s := p.stats
-	s.add_base(&"max_hp", 90.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
-	s.add_base(&"aspd", 0.10)
-	s.add_base(&"area", 0.15)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	_cine = false
 	p.cd_skill.reset()
 
