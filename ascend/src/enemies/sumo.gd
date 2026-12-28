@@ -1,7 +1,8 @@
 extends Enemy
 ## 씨름꾼 (sumo, round 21; also the leader 천하장사) — a mountain with a belt. Skill tested: never stand right in front
 ## of him, and hit him when he has missed.
-## He comes on in low wide slides, one foot after the other, and nothing pushes him off his line. Two attacks:
+## He comes on in low wide slides, one foot after the other, and nothing pushes him off his line; a hero who runs he heads off
+## (Enemy.way_in), and he starts when the hero will be there as it comes down (Enemy.mark). Two attacks:
 ##   잡기   the hero close: a short fat fan in front of him (r 116). Missed: he stands bent over, hands on his knees, for
 ##          1.2 s, and only then blows shove him about → step out sideways or backward, come back, hit.
 ##          Got him: he lifts the hero over his head (HOLD) and throws him across the court, to a clear place at most
@@ -99,17 +100,15 @@ func think(dt: float) -> void:
 func _think_idle(dt: float) -> void:
 	var p := world.player
 	var d := dist_to_player()
-	if d <= STOMP_NEAR:
-		_near_t += dt
-	else:
-		_near_t = 0.0
+	_near_t = _near_t + dt if d <= STOMP_NEAR else maxf(_near_t - dt, 0.0)
 	if G.t >= _next_at and not p.dead:
-		if d <= GRAB_NEAR and _may_grab(p):
+		if position.distance_to(mark(wind_of(GRAB_WIND))) <= GRAB_NEAR and _may_grab(p):
 			_next = GRAB
 			if want_token():
 				_start_grab()
 				return
-		elif d <= STOMP_NEAR and (_near_t >= STALL or d <= GRAB_NEAR):
+		elif (d <= STOMP_NEAR and (_near_t >= STALL or d <= GRAB_NEAR)) \
+				or (on_the_run() and position.distance_to(mark(wind_of(STOMP_WIND))) <= STOMP_R * 0.8):
 			_next = STOMP
 			if want_token():
 				_start_stomp()
@@ -118,7 +117,7 @@ func _think_idle(dt: float) -> void:
 	var v := to_player()
 	if d > STOP_DIST + 8.0 and (d > GRAB_NEAR or G.t >= _next_at - 0.4):
 		intent = &"close"
-		_slide_along(dt, v / d, 1.55 if d > FAR else 1.0, d - STOP_DIST)
+		_slide_along(dt, (way_in(STOP_DIST) - position).normalized(), 1.55 if d > FAR else 1.0, d - STOP_DIST)
 	elif fposmod(st, SLAP_FOR + SLIDE_T) >= SLAP_FOR and d > 1.0:
 		# between two slaps he goes round him, one slide at a time, looking for a hold
 		intent = &"flank"
@@ -164,7 +163,7 @@ func _slap() -> void:
 func plan(c: Telegraph) -> bool:
 	c.pos = position
 	if _next == GRAB:
-		var v := to_player()
+		var v := mark(wind_of(GRAB_WIND)) - position
 		c.shape = Telegraph.Shape.SECTOR
 		c.r = GRAB_R
 		c.dir = v.normalized() if v.length() > 2.0 else Vector2(facing, 0.0)
@@ -183,9 +182,9 @@ func bid_bonus() -> float:
 # --- the grab ---------------------------------------------------------------------------------------------
 
 func _start_grab() -> void:
-	var v := to_player()
+	var v := mark(wind_of(GRAB_WIND)) - position
 	_aim = v.normalized() if v.length() > 2.0 else Vector2(facing, 0.0)
-	face_player()
+	face_to(v.x)
 	_tele = warn_sector(position, GRAB_R, _aim, GRAB_HALF, GRAB_WIND, dmg, {"heavy": true, "knock": 0.0, "then": _grabbed})
 	set_state(&"grab_wind")
 

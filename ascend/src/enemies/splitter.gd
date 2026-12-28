@@ -6,13 +6,14 @@ extends Enemy
 ## ITSELF, super armor, still oozing forward slowly so a hero who stands still IS inside) → slams
 ## flat inside the circle → lies flat for FLAT_TIME (the punish window).
 ## Close and not its turn, it does not stand: it oozes on round the hero to a place of its own (from round
-## 4 toward his back), a body in the way of his retreat.
+## 4 toward his back), a body in the way of his retreat. One who runs it does not follow, it oozes to where he has to come by
+## (Enemy.way_in) and swells up in time for him (Enemy.mark).
 ## Death: throws up to MITES mites THROW_MIN–THROW_MAX px outward; they are airborne and cannot be
 ## hit for THROW_TIME. Never more than MITE_CAP mites alive in total (a splitter dying over the cap
 ## spawns fewer). A splitter removed by the director (die(null): stage skipped, boss killed) does
 ## not split.
 
-const SWELL_RANGE := 90.0
+const SWELL_RANGE := 78.0
 const SWELL_TIME := 0.7
 const SWELL_CREEP := 0.6         # speed multiplier while swelling
 const SLAM_R := 70.0
@@ -42,12 +43,12 @@ func think(dt: float) -> void:
 	match state:
 		&"idle":
 			var d := dist_to_player()
-			if d <= SWELL_RANGE and want_token():
+			if position.distance_to(mark(wind_of(SWELL_TIME))) <= SWELL_RANGE and want_token():
 				_tele = warn_circle(position, SLAM_R, SWELL_TIME, dmg, {"follow": self, "then": _slammed, "knock": SLAM_KNOCK})
 				set_state(&"swell")
 				_fx_swell()
 			elif d > STOP_DIST + 30.0:
-				walk_to(world.player.position, dt)
+				walk_to(way_in(SLAM_R * 0.5), dt)
 				intent = &"close"
 			elif surround(dt, STOP_DIST + 12.0, 0.7, smart()) > 0.0:
 				intent = &"flank"

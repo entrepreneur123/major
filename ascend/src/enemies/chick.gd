@@ -2,14 +2,14 @@ extends Enemy
 ## 삐약이 — out of the egg of the hen (hen.gd), and the egg itself. Never placed by a wave.
 ## EGG (state "egg"): lies where it was laid for HATCH s, wobbles more and more, cracks, cracks again. It hurts nobody
 ## and takes one or two blows; broken in time nothing comes out of it. Struck and still whole it goes on where it was.
-## CHICK: out it comes with the lid of its shell for a hat, runs at him, crouches (a small circle, PECK_R) → hops into
-## it beak first → the hat is over its eyes, it staggers about (REST) → again.
+## CHICK: out it comes with the lid of its shell for a hat, runs at him, crouches (a small circle, PECK_R, where he is or where he is
+## running to: Enemy.mark) → hops into it beak first → the hat is over its eyes, it staggers about (REST) → again.
 ## Beat it: break the eggs, or step out of the small circle and swat it while it sees nothing.
 
 const HATCH := 3.0
 const OUT := 0.4                 # from the last crack until it runs
 const PECK_R := 25.0
-const PECK_FROM := 74.0
+const PECK_FROM := 84.0
 const WINDUP := 0.5
 const HOP := 0.17
 const HOP_H := 20.0
@@ -56,15 +56,15 @@ func think(dt: float) -> void:
 	match state:
 		&"idle":
 			var d := dist_to_player()
-			if d <= PECK_FROM and G.t >= rest_until:
-				_to = Mx.clamp_to_rect(world.player.position, Cfg.ARENA, Cfg.ARENA_PAD)
+			_to = Mx.clamp_to_rect(mark(wind_of(WINDUP)), Cfg.ARENA, Cfg.ARENA_PAD)
+			if position.distance_to(_to) <= PECK_FROM and G.t >= rest_until:
 				if want_token():
 					_tele = warn_circle(_to, PECK_R, WINDUP, dmg, {"then": _pecked, "knock": 16.0})
-					face_player()
+					face_to(_to.x - position.x)
 					set_state(&"crouch")
 					return
 			if d > RING + 26.0:
-				walk_to(world.player.position, dt)
+				walk_to(way_in(PECK_FROM * 0.6), dt)
 				intent = &"close"
 			elif surround(dt, RING, 0.75, smart()) > 0.0:
 				intent = &"flank"

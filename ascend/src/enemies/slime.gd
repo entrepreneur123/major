@@ -4,8 +4,8 @@ extends Enemy
 ## land hit → rest flat.
 ## Without a turn it does not hop round and round: it hops to ITS OWN place in the ring round the hero
 ## (Enemy.ring_move), so a rabble of them comes at him from all sides, each ready to leap from there.
-## From round 4 the leap is thrown a little ahead of a hero who is walking (never more than LEAD_MAX px:
-## the circle on the ground is where it lands, as always).
+## From heat 4 on more and more of the leaps go to where a hero who is running will be when they land (Enemy.mark), and it hops
+## to where it can head him off (Enemy.way_in). The circle on the ground is where it lands, as always.
 
 ## ONE-SCREEN COURT: in a formation it waits at its post (Enemy base) and then comes on in hops. No
 ## two slimes hop alike — pause and hop length are spread by seed, so a row breaks up into a rabble
@@ -17,8 +17,6 @@ const WINDUP := 0.5
 const LEAP_TIME := 0.4
 const HIT_R := 34.0
 const WAIT_RING := 96.0          # its place in the ring round the hero is about this far from him
-const LEAD := 0.6                # share of the wind-up the leap is thrown ahead of a walking hero (x smart())
-const LEAD_MAX := 48.0
 
 var _hop_from: Vector2
 var _hop_to: Vector2
@@ -44,14 +42,14 @@ func think(dt: float) -> void:
 			if st >= _pause:
 				var d := dist_to_player()
 				_leap_to = _leap_point()
-				if d <= ATTACK_RANGE and want_token():
+				if position.distance_to(_leap_to) <= ATTACK_RANGE and want_token():
 					_tele = warn_circle(_leap_to, HIT_R, WINDUP, dmg, {"then": _landed})
 					set_state(&"windup")
 				else:
 					_hop_from = position
-					var v := to_player()
+					var v := way_in(ATTACK_RANGE * 0.6) - position
 					var far := _reach * speed_mul()          # (slowed, it does not get as far)
-					var step := minf(HOP_DIST * far, maxf(d - 90.0, 30.0))
+					var step := minf(HOP_DIST * far, maxf(v.length() - 20.0, 30.0))
 					_hop_why = &"close"
 					if d < ATTACK_RANGE:
 						# no turn yet: hop to its own place round the hero — the others take theirs, so
@@ -93,14 +91,9 @@ func think(dt: float) -> void:
 				set_state(&"idle")
 
 
-## Where the leap lands: on the hero; from round 4 a little ahead of where he is walking.
+## Where the leap lands: on the hero, or where he will be by then.
 func _leap_point() -> Vector2:
-	var p := world.player
-	var at := p.position
-	var k := smart()
-	if k > 0.0:
-		at += (p.vel * (WINDUP * LEAD * k)).limit_length(LEAD_MAX)
-	return Mx.clamp_to_rect(at, Cfg.ARENA, Cfg.ARENA_PAD)
+	return Mx.clamp_to_rect(mark(wind_of(WINDUP)), Cfg.ARENA, Cfg.ARENA_PAD)
 
 
 func plan(c: Telegraph) -> bool:

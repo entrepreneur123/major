@@ -1331,11 +1331,9 @@ func _cost_tele(rec: Threat) -> float:
 		# still re-aiming at the hero: it will lock onto wherever this candidate is by then
 		var t_lock := minf(t.track_until - t.t, tf)
 		var pl := _traj_at(t_lock)
-		if t.owner != null and is_instance_valid(t.owner) and t.owner is Enemy:
-			# a shooter that leads its target (Enemy.aim_lead): the line is thrown ahead of this walk
-			var lead: float = (t.owner as Enemy).aim_lead()
-			if lead > 0.0:
-				pl += (_traj_at(t_lock + TRAJ_DT) - pl) * (lead / TRAJ_DT)
+		if t.lead > 0.0:
+			# one that aims ahead of him (Telegraph.lead): the line is thrown ahead of this walk
+			pl += (_traj_at(t_lock + TRAJ_DT) - pl) * (t.lead / TRAJ_DT)
 		if t.track_mode == 1:
 			pos = pl
 		else:

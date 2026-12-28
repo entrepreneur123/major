@@ -26,6 +26,8 @@ var follow: Node2D = null            # the centre follows this node while windin
 var follow_offset: Vector2 = Vector2.ZERO
 var track_until: float = 0.0         # seconds: until then `pos`/`dir` re-aim at the player (see track_mode)
 var track_mode: int = 0              # 0 none, 1 = pos follows the player, 2 = dir aims at the player
+var lead: float = 0.0                # ... and how many seconds ahead of him on his way it does that (World.hero_at)
+var boom: bool = false               # it goes off as an explosion (World.hazard_circle)
 var silent: bool = false             # no tick sound
 var cancelled: bool = false
 var fired: bool = false

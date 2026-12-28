@@ -10,7 +10,8 @@ extends Enemy
 ## be knocked out of reach or into a pack. Before it lights it is fragile and flinches like fodder.
 ## It comes from the side the hero is NOT looking at: it runs a bow round to his back (FLANK px wide,
 ## x Enemy.smart()) and goes straight in from there; close and not its turn, it keeps to his back
-## (Enemy.surround) instead of orbiting.
+## (Enemy.surround) instead of orbiting. One who is running it heads off (Enemy.way_in) and lights itself in his way, so that he is
+## there when it goes up (Enemy.mark).
 
 const LIGHT_RANGE := 70.0
 const FUSE_TIME := 0.9
@@ -56,15 +57,15 @@ func think(dt: float) -> void:
 func _think_idle(dt: float) -> void:
 	var pl := world.player
 	var d := dist_to_player()
-	if d <= LIGHT_RANGE and not pl.dead and want_token():
+	if position.distance_to(mark(wind_of(FUSE_TIME))) <= LIGHT_RANGE and not pl.dead and want_token():
 		_light()
 		return
 	_moving = true
 	var k := smart()
 	if d > LIGHT_RANGE + 20.0:
-		var goal := pl.position
+		var goal := way_in(LIGHT_RANGE * 0.4)
 		intent = &"close"
-		if k > 0.0 and d > FLANK_FROM and not behind_hero():
+		if k > 0.0 and d > FLANK_FROM and not behind_hero() and not on_the_run():
 			# in his sight: run the bow round to his back
 			var up := signf(position.y - pl.position.y)
 			if up == 0.0:

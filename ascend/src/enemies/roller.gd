@@ -7,7 +7,8 @@ extends Enemy
 ## 1.2 s, taking +50 % damage (the punish window) → flips over, 3.4 s cooldown.
 ## How to beat it: step off the first lane to the side the second one does not come back through; then go and hit it.
 ## Each piece is a warning of its own that goes off when the ball gets there (lane_speed: Escape and the bot know when
-## that is). The way is laid a little ahead of a hero who is walking. Takes a "charge" slot like a charger.
+## that is). From heat 4 on the first lane more and more often goes through the place a running hero will have reached by the time
+## the ball is there (Enemy.mark). Takes a "charge" slot like a charger.
 
 const NEAR := 70.0               # closer than this it backs off first: there is no way to lay a lane
 const FAR := 430.0
@@ -22,8 +23,6 @@ const KNOCK := 120.0
 const NOSE := 18.0               # the hit leads the ball's middle by this much
 const NARROW := 0.26             # a way this close to straight up, down or across comes back over itself: it looks for a
 const PATIENCE := 1.8            # ... slant first, for this many seconds
-const LEAD := 0.6                # share of the wind-up the way is laid ahead of a walking hero (x smart())
-const LEAD_MAX := 90.0
 const BELLY := 1.2
 const BELLY_VULN := 0.5
 const FLIP := 0.28
@@ -112,8 +111,7 @@ func _think_idle(dt: float) -> void:
 	var v := pl.position - position
 	var d := v.length()
 	if G.t >= _cd_until and not pl.dead and d >= NEAR and d <= FAR:
-		var at := pl.position + (pl.vel * (WINDUP * LEAD * smart())).limit_length(LEAD_MAX)
-		at = Mx.clamp_to_rect(at, Cfg.ARENA, Cfg.ARENA_PAD)
+		var at := Mx.clamp_to_rect(mark(wind_of(WINDUP) + d / SPEED), Cfg.ARENA, Cfg.ARENA_PAD)
 		if at.distance_to(position) < 40.0:
 			at = pl.position
 		var n := (at - position).normalized()

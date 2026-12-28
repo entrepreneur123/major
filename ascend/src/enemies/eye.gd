@@ -5,7 +5,8 @@ extends Enemy
 ## from one side to the other (.22 s apart; the ones that come first are further along) → its look sweeps over them →
 ## it has looked too hard: it waters, blinks and rubs itself with its shoe for 1.2 s, taking a quarter more damage.
 ## How to beat it: be behind it, or walk TOWARDS the side that goes off first, into the slice that has just gone off.
-## The side it begins on changes every time.
+## The side it begins on changes every time. For a hero who runs the middle of the fan is where he will be as the look gets there
+## (Enemy.mark).
 ## The slices together are one attack on one "ranged" slot; plan() / plan_rest() show all four to the law.
 
 const FAN_R := 340.0
@@ -54,8 +55,9 @@ func think(dt: float) -> void:
 
 func _think_idle(dt: float) -> void:
 	var d := dist_to_player()
-	if G.t >= _ready_at and not world.player.dead and d <= REACH and _seen():
-		_aim = to_player() / d if d > 1.0 else Vector2(facing, 0.0)
+	var at := mark(wind_of(FIRST + GAP * 1.5)) - position
+	if G.t >= _ready_at and not world.player.dead and at.length() <= REACH and _seen():
+		_aim = at.normalized() if at.length() > 1.0 else Vector2(facing, 0.0)
 		if want_token(true):
 			_open()
 			return

@@ -69,6 +69,7 @@ const GRIT_TIME := 2.0               # how long the grit lasts if it finds no op
 const BUSY_AFTER := 1.1              # not hit for this long = the hero is busy with someone else (round 4; less later)
 const BUSY_AFTER_EARLY := 1.6        # ... the same in rounds 1-3
 const RING_EVERY := 4                # ring_move(): steps between two looks at the neighbours
+const RING_LEAD := 0.7               # ... and the ring is drawn round the place he comes to in this many seconds: they are in his way
 const FEINT_TIME := 0.34             # a feint: a quick half step at the hero and back
 const FEINT_REACH := 24.0
 
@@ -231,12 +232,6 @@ func ring_after() -> Vector2:
 
 ## px/s it keeps closing on the hero while a warning that FOLLOWS it winds up (0 = it stands).
 func creep_speed() -> float:
-	return 0.0
-
-
-## Seconds of the hero's own movement a tracking aim line is thrown AHEAD by when it locks (0 = it locks
-## on him). Whoever predicts a lock (Escape, the bot) reads it here.
-func aim_lead() -> float:
 	return 0.0
 
 
@@ -418,6 +413,53 @@ func keep_range(dt: float, d_min: float, d_max: float, speed_mult: float = 1.0, 
 	return inside
 
 
+## WHERE A BLOW GOES. Up to heat SMART_FROM every blow goes where he STANDS when it begins: that is what the first stages teach, walk
+## out of the red. From then on more and more of them go where he WILL BE when they come down (World.hero_at): one in three at first,
+## AHEAD_MOST of them from heat AHEAD_FULL on. The others still go to where he stands, so neither running on nor stopping is always
+## right: he has to look. Which of them go ahead is counted out over a body's turns, not thrown, so no luck makes a run of either.
+const AHEAD_FEW := 0.34
+const AHEAD_MOST := 0.86
+const AHEAD_FULL := 10.0
+var turns: int = 0                   # how many turns it has had
+
+
+func ahead() -> bool:
+	if world.heat < SMART_FROM:
+		return false
+	var share := lerpf(AHEAD_FEW, AHEAD_MOST, clampf((world.heat - SMART_FROM) / (AHEAD_FULL - SMART_FROM), 0.0, 1.0))
+	return fposmod((float(seed_id % 97) + float(turns)) * 0.618034, 1.0) < share
+
+
+## What the blow it would begin now is meant for, when it comes down `sec` seconds from now.
+func mark(sec: float) -> Vector2:
+	return world.hero_at(sec) if ahead() else world.player.position
+
+
+## He is running, not standing or stepping aside.
+func on_the_run() -> bool:
+	return world.hero_v.length_squared() > 14400.0
+
+
+## HEADING HIM OFF: where it walks to get within `reach` px of him. Not to where he is — whoever is slower than he never arrives there —
+## but to the place on his way that it can reach before he does. In the first stages only part of the way over to that place.
+const CUT_FEW := 0.4
+var _cut_at: Vector2 = Vector2.ZERO
+var _cut_tick: int = -99
+
+func way_in(reach: float) -> Vector2:
+	var pp := world.player.position
+	if world.fooled:
+		return pp
+	if (G.ticks + seed_id) % RING_EVERY == 0 or absi(G.ticks - _cut_tick) > RING_EVERY:      # (looked up like its place in the ring)
+		_cut_tick = G.ticks
+		_cut_at = world.meet(position, move_speed(), reach) - pp
+	return pp + _cut_at * cut()
+
+
+func cut() -> float:
+	return clampf(CUT_FEW + (1.0 - CUT_FEW) * (world.heat - 1.0) / (AHEAD_FULL - 1.0), CUT_FEW, 1.0)
+
+
 ## How much of its cleverness a kind shows: 0 below heat SMART_FROM (the first stages teach), growing to 1 at SMART_FULL.
 func smart() -> float:
 	return clampf((world.heat - SMART_FROM + 1.0) / float(SMART_FULL - SMART_FROM + 1), 0.0, 1.0)
@@ -437,7 +479,7 @@ func behind_hero() -> bool:
 ## stands on it): `ring` px from him, and along the ring away from the others that crowd it, so a pack
 ## wraps the hero instead of queueing behind each other. `back` (0..1) draws the place toward his back.
 func ring_move(ring: float, back: float = 0.0) -> Vector2:
-	var pp := world.player.position
+	var pp := world.hero_at(RING_LEAD * cut())
 	var v := position - pp
 	var d := v.length()
 	if d < 1.0:
@@ -602,8 +644,42 @@ func take_back(_d: Dictionary) -> void:
 	pass
 
 
-## For keep() and take_back(): what comes AFTER a blow — a recovery, an open moment — goes on where it was, with the turn it still
-## holds. (A state that leads up to a blow is never kept: a warning begun anew must be seen from its start.)
+## A run left in the middle of an ATTACK goes on in the middle of it: the warning as full as it was, the stone where it was in the air,
+## the body as far down its lane. For that a kind names EVERY variable its think() works with, in four lists, and its keep() and
+## take_back() are nothing but go_on() and go_back() with them:
+##   kept    as they are (numbers, words, directions) · clocks  moments of the world's clock
+##   places  points of the court (one, or an array of them) · things  its warnings, its shots and other bodies, also in arrays
+## What only draws is not in them. A warning's and a shot's callbacks are methods of the kind by name, with what is bound to them:
+## NEVER a lambda (FightSave.pack_call). resume_check --rc=winds looks at every attack of every kind.
+const GOES_ON: Array[StringName] = [&"state", &"st", &"token", &"token_ranged", &"token_charge", &"token_spent", &"turns", &"long_wind",
+	&"armor", &"no_flinch", &"targetable", &"lane_on", &"lane_dir", &"lane_len", &"lane_w"]
+const GOES_ON_T: Array[StringName] = [&"token_at", &"lane_t0"]
+const GOES_ON_P: Array[StringName] = [&"lane_from"]
+
+
+func go_on(kept: Array[StringName], clocks: Array[StringName] = [], places: Array[StringName] = [], things: Array[StringName] = []) -> Dictionary:
+	var d := FightSave.take(self, kept, clocks)
+	FightSave.take_more(self, d, places, things)
+	if state != &"spawn" and not posted:
+		var on := FightSave.take(self, GOES_ON, GOES_ON_T)
+		FightSave.take_more(self, on, GOES_ON_P)
+		d["on"] = on
+	return d
+
+
+## ... and back, over a body that stands there in &"idle". (A save from before this has no "on": it gives what it has.)
+func go_back(d: Dictionary, kept: Array[StringName], clocks: Array[StringName] = [], places: Array[StringName] = [], things: Array[StringName] = []) -> void:
+	FightSave.give(d, self, kept, clocks)
+	FightSave.give_more(d, self, places, things)
+	if d.get("on") is Dictionary:
+		FightSave.give(d["on"], self, GOES_ON, GOES_ON_T)
+		FightSave.give_more(d["on"], self, GOES_ON_P)
+	else:
+		back_after(d)
+
+
+## The older way, for a kind that does not name everything: what comes AFTER a blow — a recovery, an open moment — goes on where it was, with the turn it still
+## holds; an attack that has not come down is begun anew.
 func keep_after(d: Dictionary, states: Array[StringName]) -> void:
 	if state in states:
 		d["after"] = [state, st, token, token_ranged, token_charge]
@@ -657,6 +733,7 @@ func _make_tele(windup: float, amount: float, opts: Dictionary) -> Telegraph:
 	t.follow_offset = opts.get("follow_offset", Vector2.ZERO)
 	t.track_until = float(opts.get("track", 0.0))
 	t.track_mode = int(opts.get("track_mode", 0))
+	t.lead = float(opts.get("lead", 0.0))
 	t.silent = opts.get("silent", false)
 	telegraphs.append(t)
 	world.add_telegraph(t)
@@ -670,7 +747,8 @@ func _make_tele(windup: float, amount: float, opts: Dictionary) -> Telegraph:
 
 
 ## Circle on the ground. opts: knock, heavy, then(landed), on_fire(tele), follow, track (sec, with
-## track_mode 1 = follow the player's position), silent, hole (a safe middle of this radius: the way out is into it).
+## track_mode 1 = follow the player's position; lead = that many seconds ahead of him on his way), silent, hole (a safe middle
+## of this radius: the way out is into it).
 func warn_circle(center: Vector2, r: float, windup: float, amount: float, opts: Dictionary = {}) -> Telegraph:
 	var t := _make_tele(windup, amount, opts)
 	t.shape = Telegraph.Shape.CIRCLE

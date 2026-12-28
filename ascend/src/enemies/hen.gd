@@ -2,7 +2,8 @@ extends Enemy
 ## 꼬꼬댁 — the hen from upstairs: a fresh perm, an apron, one wing on her hip, and never in a good mood.
 ## Loop: waddles up to him. Every LAY_EVERY s (each time a little later) she sits down where she is and bears down
 ## for SIT s → there lies an EGG (chick.gd: it hatches HATCH s later) → gets up, proud. Whoever stands in her reach is
-## pecked: she rears up (a small fan, PECK_R) → bangs her beak on the floor → stays there and sees stars (REST).
+## pecked: she rears up (a small fan, PECK_R) → bangs her beak on the floor → stays there and sees stars (REST). One who runs past
+## is pecked at where he will be (Enemy.mark), and she waddles to where he has to come by (Enemy.way_in).
 ## Beat it: hit her while she sits — struck, she gets up without having laid. An egg on the floor takes one or two
 ## blows; broken in time nothing comes out. Her eggs hatch without her as well: do not leave them for later.
 ## The round ends all the same: at most BROOD of hers lie or run about at once, COURT on the whole court, LAID_MAX
@@ -45,11 +46,12 @@ func think(dt: float) -> void:
 		&"idle":
 			if _lay_at < 0.0:
 				_lay_at = G.t + FIRST_EGG + float(seed_id % 13) * 0.12
-			if dist_to_player() <= PECK_FROM + Cfg.PLAYER_RADIUS and G.t >= rest_until:
-				_dir = to_player().normalized() if dist_to_player() > 1.0 else Vector2(facing, 0.0)
+			var at := mark(wind_of(PECK_UP)) - position
+			if at.length() <= PECK_FROM + Cfg.PLAYER_RADIUS * 0.5 and G.t >= rest_until:
+				_dir = at.normalized() if at.length() > 1.0 else Vector2(facing, 0.0)
 				if want_token():
 					_tele = warn_sector(position, PECK_R, _dir, PECK_HALF, PECK_UP, dmg, {"then": _pecked, "knock": 40.0})
-					face_player()
+					face_to(at.x)
 					set_state(&"rear")
 					return
 			if G.t >= _lay_at:
@@ -88,7 +90,7 @@ func think(dt: float) -> void:
 
 func _waddle(dt: float) -> void:
 	if dist_to_player() > RING + 70.0:
-		walk_to(world.player.position, dt)
+		walk_to(way_in(PECK_FROM * 0.6), dt)
 		intent = &"close"
 	elif surround(dt, RING, 0.85, smart()) > 0.0:
 		intent = &"flank"

@@ -6,7 +6,8 @@ extends Enemy
 ## order it flies → lands on his other side and is done for: beak open, chest heaving, wings on the floor (PANT).
 ## Beat it: step sideways out of the row (never along it), then walk to where it comes down and hit it while it pants.
 ## It can be hit in the air too: it drops like a stone and the rest of the row goes out.
-## From round 4 the row lies a little ahead of a hero who is walking (at most LEAD_MAX px).
+## From heat 4 on the row lies more and more often across the way of a hero who is running: its middle one goes off as he comes there
+## (Enemy.mark).
 
 const RING := 178.0              # where it struts
 const RANGE_MIN := 118.0         # it needs a run-up ...
@@ -22,8 +23,6 @@ const LAND_AT := 92.0            # ... this far behind it
 const HIGH := 72.0               # how high it flies
 const PANT := 1.25
 const COOLDOWN := 2.3            # x Tune.tempo
-const LEAD := 0.45
-const LEAD_MAX := 56.0
 const STRIDE := 11.0             # one step of its short legs; the head goes forward with every second one
 
 var rest_until: float = 0.0      # it does not ask for its turn before this
@@ -61,11 +60,10 @@ func think(dt: float) -> void:
 		&"idle":
 			if z > 0.0:
 				return                   # it was hit in the air: down first
-			var d := dist_to_player()
-			if G.t >= rest_until and d >= RANGE_MIN and d <= RANGE_MAX and _lay() and want_token():
+			if G.t >= rest_until and _lay() and want_token():
 				_start()
 				return
-			_stroll(dt, d)
+			_stroll(dt, dist_to_player())
 		&"squat", &"fly":
 			if _last == null or (_last.cancelled and not _away):
 				_stand_down()
@@ -99,9 +97,9 @@ func _stroll(dt: float, d: float) -> void:
 		return
 	_pecks = false
 	intent = &"flank" if d < RANGE_MAX else &"close"
-	var pp := world.player.position
+	var pp := world.hero_at(RING_LEAD * cut())
 	var v := position - pp
-	v = v / d if d > 1.0 else Vector2.RIGHT
+	v = v.normalized() if v.length_squared() > 1.0 else Vector2.RIGHT
 	var turn := 0.5 if d < RANGE_MAX else 0.15
 	var goal := pp + v.rotated(_way * turn) * RING
 	var inside := Mx.clamp_to_rect(goal, Cfg.ARENA, Cfg.ARENA_PAD + 6.0)
@@ -114,12 +112,12 @@ func _stroll(dt: float, d: float) -> void:
 
 ## Where the row would lie now. false: there is no room for it from here.
 func _lay() -> bool:
-	var p := world.player
-	_mid = p.position + (p.vel * (FIRST * LEAD * smart())).limit_length(LEAD_MAX)
+	_mid = mark((FIRST + GAP) * windup_mul())
 	var v := _mid - position
-	if v.length_squared() < 100.0:
+	var d := v.length()
+	if d < RANGE_MIN or d > RANGE_MAX:
 		return false
-	_dir = v.normalized()
+	_dir = v / d
 	# all three on the court: a hero at the wall gets the last one, not the middle one
 	var end := _mid + _dir * SPACE
 	var over := end - Mx.clamp_to_rect(end, Cfg.ARENA, 8.0)

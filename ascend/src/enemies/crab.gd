@@ -2,7 +2,7 @@ extends Enemy
 ## 옆집꽃게 (crab) — the neighbour who always happens to be standing right beside you. Skill tested: leave a LINE upwards or
 ## downwards; running away along it does not help.
 ## Loop: it never walks forwards. A quick scuttle to the side, a stop, a scuttle back, each a little higher or lower, until
-## it stands LEVEL with the hero → both claws go up for 0.7 s while a lane fills to its left AND to its right, 190 px each,
+## it stands LEVEL with the hero, or with where he will be in a moment when he runs (Enemy.mark) → both claws go up for 0.7 s while a lane fills to its left AND to its right, 190 px each,
 ## as high as its body → the claws shoot out sideways and snap shut → they stick in the ground there: 0.95 s of tugging,
 ## open from above and below (the punish window) → they come loose, 1.5 s cooldown.
 ## How to beat it: a step up or down when the claws go up, then straight in.
@@ -109,7 +109,7 @@ func think(dt: float) -> void:
 
 
 func _level() -> bool:
-	var v := to_player()
+	var v := mark(wind_of(WINDUP)) - position
 	return absf(v.y) <= LEVEL and absf(v.x) <= NEAR
 
 
@@ -122,7 +122,7 @@ func _think_stop(dt: float) -> void:
 	if st < _stop:
 		return
 	# the next scuttle: always to the side; what is missing in height comes along with it, on a slant
-	var v := to_player()
+	var v := way_in(LEVEL) - position
 	var speed_now := move_speed() * SCUTTLE
 	if absf(v.x) > 140.0:
 		_side = signf(v.x)               # too far off: towards him

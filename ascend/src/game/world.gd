@@ -429,8 +429,82 @@ func think_of(e: Enemy, at: Vector2, dt: float) -> void:
 	player.vel = v
 
 
+## WHERE HE IS GOING. A blow that goes where he STANDS never touches somebody who just keeps running, however badly he runs: by the
+## time it comes down he is elsewhere. So his way is read here, once a step for all of them: his pace over the last READ_V seconds
+## (a thumb that twitches to and fro comes out as standing) and how fast he is turning (one who runs round and round is waited for on
+## his circle, not on the straight line out of it; a corner is no curve). hero_at(sec) is where he will be if he goes on like this.
+## Who stops, turns or doubles back is somewhere else: that is the way out of everything that is aimed so.
+const READ_V := 0.12
+const READ_W := 0.25
+const CURVE_MAX := 3.4             # rad/s: a turn quicker than this is a corner
+const WAY_STEP := 0.15             # his way is laid down in WAY_N such steps, and only when somebody asks
+const WAY_N := 16
+var hero_v: Vector2 = Vector2.ZERO # his pace ...
+var hero_w: float = 0.0            # ... and his turning (rad/s), both smoothed
+var _way := PackedVector2Array()
+var _way_tick: int = -1
+
+
+func _read_hero(dt: float) -> void:
+	var was := hero_v
+	hero_v = hero_v.lerp(player.vel, 1.0 - exp(-dt / READ_V))
+	var turn := 0.0
+	if was.length_squared() > 6400.0 and hero_v.length_squared() > 6400.0:
+		turn = was.angle_to(hero_v) / dt
+		if absf(turn) > CURVE_MAX:
+			turn = 0.0
+	hero_w = lerpf(hero_w, turn, 1.0 - exp(-dt / READ_W))
+
+
+func hero_at(sec: float) -> Vector2:
+	if fooled or sec <= 0.0:
+		return player.position
+	if _way_tick != G.ticks:
+		_lay_way()
+	var k := minf(sec / WAY_STEP, float(WAY_N) - 0.001)
+	var i := int(k)
+	return _way[i].lerp(_way[i + 1], k - float(i))
+
+
+func _lay_way() -> void:
+	_way_tick = G.ticks
+	if _way.is_empty():
+		_way.resize(WAY_N + 1)
+	var lo := Cfg.ARENA.position + Vector2(Cfg.ARENA_PAD, Cfg.ARENA_PAD)
+	var hi := Cfg.ARENA.end - Vector2(Cfg.ARENA_PAD, Cfg.ARENA_PAD)
+	var at := player.position
+	var v := hero_v.rotated(hero_w * (READ_V + WAY_STEP * 0.5)) * WAY_STEP      # (what is smoothed comes late)
+	var c := cos(hero_w * WAY_STEP)
+	var s := sin(hero_w * WAY_STEP)
+	_way[0] = at
+	for i in range(1, WAY_N + 1):
+		at = Vector2(clampf(at.x + v.x, lo.x, hi.x), clampf(at.y + v.y, lo.y, hi.y))      # (the wall takes him along)
+		v = Vector2(v.x * c - v.y * s, v.x * s + v.y * c)
+		_way[i] = at
+
+
+## The first place on his way that a body at `from`, walking `speed` px/s, reaches (to `reach` px) before he does; none: where it
+## comes closest to it. This is how he is headed off instead of being run after.
+func meet(from: Vector2, speed: float, reach: float) -> Vector2:
+	if fooled:
+		return player.position
+	if _way_tick != G.ticks:
+		_lay_way()
+	var best := _way[0]
+	var short := INF
+	for i in WAY_N + 1:
+		var miss := from.distance_to(_way[i]) - reach - speed * WAY_STEP * float(i)
+		if miss <= 0.0:
+			return _way[i]
+		if miss < short:
+			short = miss
+			best = _way[i]
+	return best
+
+
 func _tick_enemies(dt: float) -> void:
 	_tick_n += 1
+	_read_hero(dt)
 	for e in enemies:
 		e.tick(dt)
 	for i in range(enemies.size() - 1, -1, -1):
@@ -509,6 +583,9 @@ func clear_all(with_fx: bool = false) -> void:
 	_timers.clear()
 	_last_token_at = -99.0
 	_graze_at = -9.0                # (a new run starts the clock at 0 again)
+	_way_tick = -1
+	hero_v = Vector2.ZERO
+	hero_w = 0.0
 	_pool_next = 0.0
 	_bid_open = -1
 	_cand.owner = null
@@ -778,14 +855,8 @@ func hazard_circle(center: Vector2, r: float, windup: float, amount: float, opts
 	t.on_fire = opts.get("on_fire", Callable())
 	t.silent = opts.get("silent", false)
 	t.by = opts.get("by", &"")
-	var user_then: Callable = opts.get("then", Callable())
-	var quiet: bool = opts.get("quiet", false)
-	t.then = func(landed: bool) -> void:
-		if not quiet:
-			fx.explosion(t.pos, r, false, Pal.DANGER)
-			Sfx.play(&"explosion_s", 0.8)
-		if user_then.is_valid():
-			user_then.call(landed)
+	t.then = opts.get("then", Callable())
+	t.boom = not opts.get("quiet", false)
 	add_telegraph(t)
 	return t
 
@@ -872,6 +943,25 @@ func graze(along: Vector2) -> void:
 	player.emit1(&"graze", along)
 
 
+## A warning that still aims, on him or `lead` seconds ahead of him on his way.
+func _point(t: Telegraph, lead: float) -> void:
+	var fool := lure_for(t.owner)
+	var aim_at := hero_at(lead) if fool == null else fool.position
+	if t.track_mode == 1:
+		t.pos = aim_at
+	else:
+		var v := aim_at - t.pos
+		if v.length() > 1.0:
+			t.dir = v.normalized()
+
+
+## Its aim has come to rest. AHEAD of him it may only stay if he can still walk out of it from here (the law); if not it falls back on him.
+func _lock(t: Telegraph) -> void:
+	t.lead = 0.0
+	if not _fair(false):
+		_point(t, 0.0)
+
+
 func _tick_telegraphs(dt: float) -> void:
 	for i in range(telegraphs.size() - 1, -1, -1):
 		var t := telegraphs[i]
@@ -886,15 +976,11 @@ func _tick_telegraphs(dt: float) -> void:
 		t.t += dt
 		if t.follow != null and is_instance_valid(t.follow):
 			t.pos = t.follow.position + t.follow_offset
-		if t.track_mode != 0 and t.t < t.track_until:
-			var fool := lure_for(t.owner)
-			var aim_at := player.position if fool == null else fool.position
-			if t.track_mode == 1:
-				t.pos = aim_at
-			else:
-				var v := aim_at - t.pos
-				if v.length() > 1.0:
-					t.dir = v.normalized()
+		if t.track_mode != 0:
+			if t.t < t.track_until:
+				_point(t, t.lead)
+			elif t.lead > 0.0:
+				_lock(t)
 		if not t.ticked and t.dur - t.t <= 0.08:
 			t.ticked = true
 			if not t.silent:
@@ -920,6 +1006,9 @@ func _tick_telegraphs(dt: float) -> void:
 					if t.shape == Telegraph.Shape.CIRCLE and t.owner != null and is_instance_valid(t.owner):
 						origin = t.owner.position if t.owner.position.distance_to(player.position) > 6.0 else t.pos
 					landed = hurt_player(t.amount, origin, t.knock, t.heavy)
+				if t.boom:
+					fx.explosion(t.pos, t.r, false, Pal.DANGER)
+					Sfx.play(&"explosion_s", 0.8)
 				if t.then.is_valid():
 					t.then.call(landed)
 
@@ -1099,6 +1188,7 @@ func token_wasted(e: Enemy) -> void:
 
 
 func release_token(e: Enemy) -> void:
+	e.turns += 1 if e.token else 0
 	e.token = false
 	e.token_ranged = false
 	e.token_charge = false

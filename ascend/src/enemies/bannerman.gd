@@ -7,7 +7,7 @@ extends Enemy
 ## 0.3 s on an ally that walks out of the ring and is wiped the instant the bannerman dies.
 ## Loop: it stays behind the pack — on the far side of its allies as seen from the hero, never closer
 ## than 260 px by choice — and only fights when cornered: a weak jab with the butt of the pole
-## (fan r 80, 0.6 s warning), then 1.0 s stuck in the lunge (punish).
+## (fan r 80, 0.6 s warning; a hero who runs past gets it where he will be then, Enemy.mark), then 1.0 s stuck in the lunge (punish).
 ## Counter: target priority. Go around / through the pack and kill the flag first.
 
 const AURA_R := 230.0
@@ -72,7 +72,8 @@ func think(dt: float) -> void:
 				_press_t = minf(_press_t + dt, 1.0)
 			else:
 				_press_t = maxf(_press_t - dt * 2.0, 0.0)
-			if _press_t >= JAB_PRESS and G.t >= _jab_ready and want_token():
+			var by := on_the_run() and position.distance_to(mark(wind_of(JAB_WINDUP))) <= JAB_R * 0.8      # (he comes past)
+			if (_press_t >= JAB_PRESS or by) and G.t >= _jab_ready and want_token():
 				_start_jab()
 		&"windup":
 			# the warning was cancelled from outside (the hero died): do not stay frozen
@@ -148,7 +149,7 @@ func _reposition(dt: float) -> void:
 
 
 func plan(c: Telegraph) -> bool:
-	var v := to_player()
+	var v := mark(wind_of(JAB_WINDUP)) - position
 	c.shape = Telegraph.Shape.SECTOR
 	c.pos = position
 	c.r = JAB_R
@@ -159,9 +160,9 @@ func plan(c: Telegraph) -> bool:
 
 
 func _start_jab() -> void:
-	var v := to_player()
+	var v := mark(wind_of(JAB_WINDUP)) - position
 	_aim = v.normalized() if v.length() > 2.0 else Vector2(facing, 0.0)
-	face_player()
+	face_to(v.x)
 	_press_t = 0.0
 	warn_sector(position, JAB_R, _aim, JAB_HALF, JAB_WINDUP, dmg, {"then": _jabbed, "knock": JAB_KNOCK})
 	set_state(&"windup")

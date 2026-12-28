@@ -6,6 +6,7 @@ extends Enemy
 ## banana is still going to fly. All that time he stands with an empty hand and looks after it: that is the moment to hit him.
 ## How to beat it: out of the lane and stay out; walk up to him beside it while it is under way.
 ## Killed while it is out: it falls down and is only a banana skin. Stunned: nobody catches it, he has to pull out another.
+## From heat 4 on more and more of his lanes lie across the way of a hero who is running (Enemy.mark).
 ## Takes one "ranged" slot from the wind-up until the banana is home. plan() / plan_rest() tell the law of both ways.
 
 const HOLD_MIN := 215.0
@@ -22,8 +23,6 @@ const BAN_R := 15.0             # it touches him where the lane says: LANE_W / 2
 const CATCH_TIME := 0.34
 const PULL_TIME := 0.75         # ... another one, from behind his back
 const COOLDOWN := 2.5           # x Tune.tempo
-const LEAD := 0.35              # share of the wind-up the lane is thrown ahead of a walking hero (x smart())
-const LEAD_MAX := 55.0
 const PACE := 0.75
 const BOUND := 6.4              # his bounding: half steps a second
 
@@ -87,8 +86,7 @@ func _out() -> bool:
 func _think_idle(dt: float) -> void:
 	var d := dist_to_player()
 	if G.t >= _ready_at and not world.player.dead and d <= THROW_MAX and _seen():
-		var pl := world.player
-		var v := pl.position + (pl.vel * (WINDUP * LEAD * smart())).limit_length(LEAD_MAX) - position
+		var v := mark(wind_of(WINDUP) + d / lane_speed()) - position
 		_aim = v.normalized() if v.length() > 1.0 else Vector2(facing, 0.0)
 		_len = minf(LANE_LEN, _wall(_aim))
 		if _len >= minf(LANE_MIN, d) and want_token(true):

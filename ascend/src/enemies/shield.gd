@@ -14,7 +14,8 @@ extends Enemy
 ## (the punish window: no guard at all).
 ## It walks IN FRONT OF A RANGED FRIEND: if one fights nearby (WARD_R of the hero), the shield comes at the
 ## hero along the line from that friend, so it stands between the two all the way in and its guarded arc
-## covers the shooter. No ranged friend: straight at the hero, as before.
+## covers the shooter. No ranged friend: straight at the hero, or to where it can head him off when he runs (Enemy.way_in).
+## Somebody who runs by gets the door as he comes past: it turns to where he will be and bashes there (Enemy.mark).
 
 const FRONT_HALF_DEG := 70.0     # guarded arc: ± this around the shield direction
 const BLOCK_MULT := 0.3          # a blocked hit deals 30 % (−70 %)
@@ -91,10 +92,14 @@ func _think_idle(dt: float) -> void:
 		return
 	if G.t < _down_until:
 		return                      # shield lowered after the bash: stands open, does not turn
-	_turn(v, dt)
+	var to := mark(wind_of(BASH_WINDUP)) - position
+	var near := to.length() <= BASH_RANGE
+	_turn(to if near else v, dt)
 	var ward := _ward() if smart() > 0.0 else null
-	if d > BASH_RANGE - 6.0:
-		var goal := world.player.position
+	if near and absf(_guard.angle_to(to)) <= deg_to_rad(ALIGN_DEG) and want_token():
+		_start_bash()
+	elif d > BASH_RANGE - 6.0:
+		var goal := way_in(BASH_RANGE * 0.6)
 		intent = &"close"
 		if ward != null and d > COVER + 20.0:
 			# make for the line between the hero and the friend it covers, then come in along it
@@ -107,9 +112,7 @@ func _think_idle(dt: float) -> void:
 	else:
 		separate(dt)
 		face_player()
-		if absf(_guard.angle_to(v)) <= deg_to_rad(ALIGN_DEG) and want_token():
-			_start_bash()
-		elif ward != null and (ward.position - position).dot(v) < 0.0:
+		if ward != null and (ward.position - position).dot(v) < 0.0:
 			intent = &"guard"       # no turn yet: it holds the line in front of its shooter
 
 

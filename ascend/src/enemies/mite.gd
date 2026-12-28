@@ -6,6 +6,7 @@ extends Enemy
 ##
 ## Loop: swarm round the hero → with an attack token: dart in → bite (BITE_WINDUP warning circle
 ## BITE_R on ITSELF) → hop back HOP_BACK px → short rest → repeat.
+## It darts to where it can head him off (Enemy.way_in) and bites in time for him to run into it (Enemy.mark).
 ## Without a turn each takes its own place in a tight ring round him (Enemy.surround; from round 4 drawn
 ## toward his back) instead of all running the same way round.
 ## Thrown state (right after the split): flies in an arc for the given air time and cannot be hit
@@ -16,7 +17,7 @@ const BITE_WINDUP := 0.45
 const BITE_KNOCK := 20.0
 const BITE_RANGE := 16.0         # darts until it is this close (well inside BITE_R)
 const DART_FROM := 150.0         # asks for an attack token inside this distance
-const DART_MAX := 0.8            # gives the token back if it cannot reach the hero in this time
+const DART_MAX := 1.3            # gives the token back if it cannot reach the hero in this time
 const HOP_BACK := 60.0
 const HOP_TIME := 0.24
 const HOP_H := 18.0
@@ -63,13 +64,13 @@ func think(dt: float) -> void:
 			if d <= DART_FROM and want_token():
 				set_state(&"dart")
 			elif d > SWARM_RING + 24.0:
-				walk_to(world.player.position, dt)
+				walk_to(way_in(BITE_R), dt)
 				intent = &"close"
 			elif surround(dt, SWARM_RING, 0.9, smart()) > 0.0:
 				intent = &"flank"
 		&"dart":
-			var left := walk_to(world.player.position, dt)
-			if left <= BITE_RANGE:
+			walk_to(way_in(BITE_RANGE * 0.5), dt)
+			if position.distance_to(mark(wind_of(BITE_WINDUP))) <= BITE_RANGE:
 				_tele = warn_circle(position, BITE_R, BITE_WINDUP, dmg, {"follow": self, "then": _bit, "knock": BITE_KNOCK})
 				set_state(&"windup")
 			elif st >= DART_MAX:
@@ -99,9 +100,9 @@ func think(dt: float) -> void:
 
 ## The bite circle, where the dart will have taken it.
 func plan(c: Telegraph) -> bool:
-	c.pos = world.player.position
+	c.dur = wind_of(BITE_WINDUP) + minf(dist_to_player() / maxf(move_speed(), 1.0), DART_MAX)
+	c.pos = mark(c.dur)
 	c.r = BITE_R
-	c.dur = BITE_WINDUP * windup_mul() + minf(dist_to_player() / maxf(move_speed(), 1.0), DART_MAX)
 	return true
 
 

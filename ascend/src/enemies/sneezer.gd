@@ -5,6 +5,7 @@ extends Enemy
 ##   but slowly (TURN), and for the last LOCK s not at all → HA-CHOO: a scratch, and whoever stands in the fan flies KNOCK px (into
 ##   the others, or into the wall); the kid itself is thrown a step back → wipes its nose and sees double for WIPE s.
 ## To beat it: up close and round behind it while it breathes in; there it cannot turn fast enough, and it is wide open afterwards.
+## A hero who runs it does not aim at where he is but at where he will be when it goes off (Enemy.mark), and shuffles into his way.
 ## Far away the fan is long: whoever runs straight back from the middle of it is caught at its edge.
 
 const R := 200.0
@@ -59,7 +60,7 @@ func think(dt: float) -> void:
 				set_state(&"idle")
 				return
 			if _tele.t < _tele.dur - LOCK:
-				_dir = _dir.rotated(clampf(_dir.angle_to(to_player()), -TURN * dt, TURN * dt))
+				_dir = _dir.rotated(clampf(_dir.angle_to(mark(_tele.dur - _tele.t) - position), -TURN * dt, TURN * dt))
 				_tele.dir = _dir
 				_face(_dir)
 		&"choo":
@@ -80,7 +81,7 @@ func _think_idle(dt: float) -> void:
 	var push := 0.55 + 0.82 * absf(sin(mo.px * PI / PUSH_LEN + float(seed_id % 13)))
 	if d > RING + 30.0:
 		intent = &"close"
-		walk_to(world.player.position, dt, push)
+		walk_to(way_in(RING), dt, push)
 		separate(dt)
 	else:
 		intent = &"flank"
@@ -92,8 +93,9 @@ func _think_idle(dt: float) -> void:
 				_side = -_side
 			position = in_court
 	face_player()
-	if G.t >= _next_at and d <= START_R and not world.player.dead:
-		_dir = v / d if d > 1.0 else Vector2(facing, 0.0)
+	var at := mark(wind_of(WINDUP)) - position
+	if G.t >= _next_at and at.length() <= START_R and not world.player.dead:
+		_dir = at.normalized() if at.length() > 1.0 else Vector2(facing, 0.0)
 		if want_token():
 			_breathe_in()
 

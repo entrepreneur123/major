@@ -1,14 +1,15 @@
 extends Enemy
 ## 중얼중얼 (S10) — somebody old and bent in a blanket, who shuffles about far away, mutters without end and calls a blast down on
-## the spot where the hero stands. Tests "keep moving" and "hunt the caster".
+## the spot where the hero stands or, more and more often, on the one he is running to (Enemy.mark). Tests "look where the red
+## comes up" and "hunt the caster".
 ##
 ## Loop: drift to RANGE_MIN–RANGE_MAX from the hero, squeezed to where the portrait view can see it
-## (Enemy.keep_range) → cast CAST_TIME: a warning circle BLAST_R on the hero's position, locked at
-## the start; it stands still with super armor → blast → spent for SPENT_TIME → COOLDOWN while it
-## drifts again (the punish window: it is slow, 80 px/s, and has no other attack).
+## (Enemy.keep_range) → cast CAST_TIME: a warning circle BLAST_R, locked at the start; it stands still
+## with super armor → blast → spent for SPENT_TIME → COOLDOWN while it drifts again (the punish window:
+## it is slow, 80 px/s, and has no other attack).
 ## The circle belongs to the caster: killing or stunning it mid-cast removes the circle (시전 차단).
 ## Takes a "ranged" attack slot. While it drifts it keeps off its ranged friends' lines (Enemy.spread_lane).
-## From the round it appears the circle is not centred on the hero but pushed up to PIN px to the side of
+## For a hero who is not running the circle is not centred on him but pushed up to PIN px to the side of
 ## him that is AWAY from the melee pack: backing off from the pack keeps him inside, he has to leave
 ## sideways. (The director only lets the cast through if a way out is left.)
 
@@ -66,10 +67,12 @@ func think(dt: float) -> void:
 				set_state(&"idle")
 
 
-## Where the blast is called down: on the hero, pushed to the side of him that is away from the pack.
+## Where the blast is called down: where he is running to, or on the hero, pushed to the side of him that is away from the pack.
 func _cast_point() -> Vector2:
 	var pp := world.player.position
 	var k := smart()
+	if on_the_run():
+		return mark(wind_of(CAST_TIME))
 	if k <= 0.0:
 		return pp
 	var sum := Vector2.ZERO

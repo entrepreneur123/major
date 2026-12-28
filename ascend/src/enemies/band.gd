@@ -2,7 +2,8 @@ extends Enemy
 ## 고무줄남매 (band) — "mind the gap between us". A brother and a sister, each with one end of a long rubber band. Two bodies of
 ## this one kind, which find each other as soon as they are there. Tests: DO NOT STAND BETWEEN TWO OF THEM.
 ##
-## A pair:  they skip to two places with the hero in the middle, the band hanging loose between them
+## A pair:  they skip to two places with the hero in the middle (or, when he runs, the place he is running to: Enemy.mark), the band
+##          hanging loose between them
 ##   HEELS   0.75 s: both dig in their heels and lean back; the lane between them (46 wide) is what will hurt,
 ##   SNAP    the band lets fly along the whole line at once and throws the hero out sideways,
 ##   SAT     1.1 s: both sit on their bottoms. This is when you hit them.
@@ -32,7 +33,7 @@ const SLING_NEAR := 120.0
 const SLING_FAR := 200.0
 const SLAPPED := 1.0
 const LOOK_EVERY := 0.4          # seconds between two looks for a partner / for better places
-const LEAD := 0.35               # they set out for where he is going (seconds of his walk, x smart())
+const LEAD := HEELS + 0.3        # they set out for where he is going: so many seconds ahead of him (x Enemy.cut)
 
 static var A_BOY := Brush.art(&"foes", &"band")
 static var A_GIRL := Brush.art(&"foes", &"band_sis")
@@ -171,8 +172,7 @@ func _go(dt: float) -> void:
 ## Two places with the hero in the middle: of eight ways to lay the line through him, the one that costs the two of them the
 ## fewest steps and has both ends in the court.
 func _places() -> void:
-	var p := world.player
-	var pp := Mx.clamp_to_rect(p.position + p.vel * (LEAD * smart()), Cfg.ARENA, Cfg.ARENA_PAD)
+	var pp := Mx.clamp_to_rect(world.hero_at(LEAD * cut()), Cfg.ARENA, Cfg.ARENA_PAD)
 	var cost := INF
 	for i in 16:
 		var d := Mx.dir(float(i) * PI / 8.0) * HALF
@@ -208,14 +208,14 @@ func _outside(at: Vector2) -> float:
 	return at.distance_to(q) * 6.0 + maxf(0.0, at.y - Cfg.FIELD.end.y) * 0.6
 
 
-## Is he between them, and are they the right way apart?
+## Is he between them, or will he be as it snaps, and are they the right way apart?
 func _caught() -> bool:
 	var a := position
 	var b := _mate.position
 	var l := a.distance_to(b)
 	if l < MIN_L or l > MAX_L or not world.in_court(b, 4.0):
 		return false
-	var pp := world.player.position
+	var pp := mark(wind_of(HEELS))
 	var u := (pp - a).dot(b - a) / (l * l)
 	return u > 0.12 and u < 0.88 and Mx.seg_dist(pp, a, b) <= BETWEEN
 
@@ -314,8 +314,9 @@ func _think_alone(dt: float) -> void:
 	var before := position
 	var v := to_player()
 	var d := v.length()
-	if d <= SLING_L - 14.0 and G.t >= _next_at and d > 1.0:
-		_dir = v / d
+	var at := mark(wind_of(SLING_T)) - position
+	if at.length() <= SLING_L - 14.0 and G.t >= _next_at and d > 1.0:
+		_dir = at.normalized() if at.length() > 1.0 else v / d
 		if want_token():
 			facing = 1 if _dir.x >= 0.0 else -1
 			_tele = warn_strip(position, _dir, SLING_L, SLING_W, SLING_T, dmg * SLING_DMG, {"on_fire": _shot})
@@ -324,7 +325,7 @@ func _think_alone(dt: float) -> void:
 			return
 	intent = &"close"
 	if d > SLING_FAR:
-		walk_to(world.player.position, dt, 0.9)
+		walk_to(way_in(SLING_L * 0.5), dt, 0.9)
 	elif d < SLING_NEAR:
 		go(-v / maxf(d, 1.0) * move_speed() * 0.5, dt)
 		separate(dt)

@@ -8,8 +8,8 @@ extends Enemy
 ## Specialist (`poise`): the aim cannot be flinched away; a kill or a stun cancels the shot.
 ## Takes a "ranged" attack slot (World.ranged_limit: one aim line at a time in its first rounds, more later).
 ## Loaded and not its turn, it does not just stand: it steps off a friend's line of fire (Enemy.spread_lane),
-## so two lanes never lie on top of each other. From round 4 the lane LEADS a walking hero a little when
-## it locks (aim_lead: never more than LEAD_T_MAX s of his walk) — keep walking and you walk into it.
+## so two lanes never lie on top of each other. From heat 4 on more and more of his lanes do not follow the
+## hero himself but the place where he will be when the stone gets there (Enemy.ahead, Telegraph.lead).
 
 const HOLD_MIN := 320.0
 const HOLD_MAX := 420.0
@@ -24,8 +24,6 @@ const AIM_TRACK := 0.5          # the lane follows the hero this long, then lock
 const THROW_TIME := 0.3
 const ROOT_TIME := 0.9          # rooted while it loads the next stone
 const COOLDOWN := 2.6           # x Tune.tempo
-const LEAD := 0.6               # share of (lock + flight time) the lane is thrown ahead of a walking hero (x smart())
-const LEAD_T_MAX := 0.4
 const SIDESTEP := 0.45          # share of its walk speed while it sidesteps for an angle
 const STONE_SPEED := 400.0
 const STONE_R := 9.0
@@ -71,13 +69,6 @@ func think(dt: float) -> void:
 			_face(_aim)
 			if not _locked and _tele.t >= _tele.track_until:
 				_locked = true
-				var lead := aim_lead()
-				if lead > 0.0:
-					var av := world.player.position + world.player.vel * lead - _tele.pos
-					if av.length() > 1.0:
-						_tele.dir = av.normalized()
-						_aim = _tele.dir
-						_tele.length = _lane(_aim)
 				Sfx.play(&"telegraph_tick", 0.6, 1.5)
 				_fx_lock()
 		&"throw":
@@ -180,6 +171,7 @@ func _start_aim() -> void:
 	_locked = false
 	_tele = warn_strip(position, _aim, _lane(_aim), LANE_W, AIM_TIME, dmg, {
 		"track": AIM_TRACK * windup_mul(), "track_mode": 2, "on_fire": _release, "knock": STONE_KNOCK,
+		"lead": (AIM_TIME - AIM_TRACK) * windup_mul() + dist_to_player() / STONE_SPEED if ahead() else 0.0,
 	})
 	set_state(&"aim")
 
@@ -216,13 +208,6 @@ func on_flinch() -> void:
 
 func lane_speed() -> float:
 	return STONE_SPEED
-
-
-func aim_lead() -> float:
-	var k := LEAD * smart()
-	if k <= 0.0:
-		return 0.0
-	return minf(k * ((AIM_TIME - AIM_TRACK) * windup_mul() + dist_to_player() / STONE_SPEED), LEAD_T_MAX)
 
 
 func plan(c: Telegraph) -> bool:

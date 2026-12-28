@@ -5,9 +5,11 @@ extends Enemy
 ##   DEPLOY  0.6 s: plants its legs and raises the tube,
 ##   SALVO   every 3.4 s: 3 shells, 0.35 s apart. Each shell is an ownerless world.hazard_circle
 ##           (r 62, lands after 1.15 s): the first on the hero, the next two 90-140 px ahead of the
-##           hero's movement (a random spread when they stand still). The arcing shell is a picture.
+##           hero's movement (a random spread when they stand still). From heat 4 on more and more salvos are meant for where a
+##           running hero will be as they land: there, half way there, there again (Enemy.ahead). The arcing shell is a picture.
 ## It cannot defend itself: with the hero inside 170 px it stops firing, PACKS UP (0.8 s) and walks
-## away. That is the punish window. Its blasts hurt nobody but the hero.
+## away. That is the punish window. If he leaves it alone before it has packed, it lets the tube come up again from where it is and
+## fires what is left of the salvo. Its blasts hurt nobody but the hero.
 ## Every shell asks the director's law before it is fired (World.fair_circle): one that would close the
 ## hero's last way out is put somewhere else, or not fired at all.
 
@@ -32,6 +34,7 @@ var _packing: bool = false           # packing up (a flinch pauses it, it does n
 var _dep: float = 0.0                # 0 = packed (walking) .. 1 = planted
 var _next_salvo: float = 0.0
 var _shot: int = 0                   # shells already fired in the running salvo
+var _rest: bool = false              # it was driven off in the middle of one: the others are still to come
 var _spread: float = 0.0             # last random spread angle (hero standing still)
 var _settle: float = 0.0             # seconds it has stood on a good spot
 var _still: float = 0.0              # seconds it could not move (cornered)
@@ -75,6 +78,9 @@ func think(dt: float) -> void:
 			if _dep <= 0.0:
 				_packing = false
 				set_state(&"walk")
+			elif d > FLEE_R + 50.0 and d < LOST_R and not world.player.dead and world.on_screen(position, 10.0):
+				_packing = false
+				set_state(&"deploy")
 
 
 func _think_walk(dt: float, d: float) -> void:
@@ -110,12 +116,15 @@ func _think_deployed(dt: float, d: float) -> void:
 		_lost = 0.0
 		_start_pack()
 		return
-	if G.t >= _next_salvo and want_token(true):
-		_shot = 0
-		_next_salvo = G.t + tempo(SALVO_EVERY)
+	if (G.t >= _next_salvo or _rest) and want_token(true):
+		if not _rest:
+			_shot = 0
+			_next_salvo = G.t + tempo(SALVO_EVERY)
 		# poise: like any specialist's wind-up, a salvo cannot be flinched away from range
 		armor_until = maxf(armor_until, G.t + SHELL_GAP * float(SHELLS - 1) + 0.05)
 		set_state(&"salvo")
+		st = SHELL_GAP * float(_shot)
+		_rest = false
 		_fx_salvo()
 
 
@@ -126,6 +135,7 @@ func _think_salvo(d: float) -> void:
 		# defenceless at close range: the rest of the salvo is lost and so is the armor
 		armor_until = minf(armor_until, G.t)
 		release_token()
+		_rest = _shot > 0 and _shot < SHELLS
 		_start_pack()
 		return
 	if _shot < SHELLS and st >= float(_shot) * SHELL_GAP:
@@ -136,11 +146,13 @@ func _think_salvo(d: float) -> void:
 		set_state(&"deployed")
 
 
-## Shell `i` of the salvo: 0 lands on the hero, the others ahead of where the hero is going.
+## Shell `i` of the salvo: 0 lands on the hero, the others ahead of where the hero is going; or all three on a runner's way.
 func _fire_shell(i: int) -> void:
 	var p := world.player
 	var at := p.position
-	if i > 0:
+	if _for_a_runner():
+		at = world.hero_at(SHELL_FALL * (0.5 if i == 1 else 1.0))
+	elif i > 0:
 		var dir: Vector2
 		if p.vel.length() > 40.0:
 			dir = p.vel.normalized()
@@ -176,9 +188,13 @@ func bid_bonus() -> float:
 	return 2.0
 
 
-## The first shell of a salvo: on the hero.
+func _for_a_runner() -> bool:
+	return on_the_run() and ahead()
+
+
+## The first shell of a salvo.
 func plan(c: Telegraph) -> bool:
-	c.pos = world.player.position
+	c.pos = world.hero_at(SHELL_FALL) if _for_a_runner() else world.player.position
 	c.r = SHELL_R
 	c.dur = SHELL_FALL
 	c.owner = null

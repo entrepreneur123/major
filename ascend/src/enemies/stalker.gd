@@ -3,7 +3,8 @@ extends Enemy
 ##
 ## Loop: prowls round the hero at 260-340 px for 1.2-2.0 s
 ##   VANISH   0.5 s: the body dissolves and cannot be hit; only a faint mark slides over the ground
-##            toward a point 70 px BEHIND the hero (opposite the way the hero faces),
+##            toward a point 70 px BEHIND the hero (opposite the way the hero faces). A hero who runs he more and more often
+##            overtakes (from heat 4 on, Enemy.ahead): then he comes out in front of him, just past where he will be at the slash,
 ##   APPEAR   a sharp sound + a 0.45 s wind-up: front fan r 95, half-angle 55 deg, aimed at the hero,
 ##   SLASH,
 ##   EXPOSED  1.1 s: stunned pose, takes +25 % damage. This is the punish window,
@@ -22,6 +23,7 @@ const PROWL_SPEED := 0.8         # x speed while circling
 const VANISH := 0.5
 const SIDE_LOCK := 0.15          # for the last part of the vanish the side it comes out on is fixed
 const BEHIND := 70.0
+const FRONT := 34.0
 const WINDUP := 0.45
 const WINDUP_LONG := 0.65        # ... beside a wall, where he has only half the ways out
 const REACH := 95.0
@@ -148,7 +150,7 @@ func _think_vanish() -> void:
 		return
 	if st < VANISH - SIDE_LOCK:
 		_side = -float(p.facing)
-	var dest := _behind(p)
+	var dest := _place(VANISH - st + WINDUP)
 	position = _from.lerp(dest, Mx.ease(Mx.E.IN_OUT_QUAD, clampf(st / VANISH, 0.0, 1.0)))
 	if st >= VANISH:
 		var aim := p.position - dest
@@ -170,6 +172,13 @@ func _think_vanish() -> void:
 		set_state(&"idle")
 		Sfx.play(&"blink", 0.6, 0.9)
 		_fx_appear()
+
+
+## Where he comes out to strike `sec` seconds from now.
+func _place(sec: float) -> Vector2:
+	if on_the_run() and ahead():
+		return Mx.clamp_to_rect(world.hero_at(sec) + world.hero_v.normalized() * FRONT, Cfg.ARENA, Cfg.ARENA_PAD)
+	return _behind(world.player)
 
 
 ## The point 70 px behind the hero (in front of them when their back is against the wall).
@@ -223,11 +232,11 @@ func _start_hop() -> void:
 	_fx_hop()
 
 
-## The fan it will swing after the vanish, from behind the hero as he stands now.
+## The fan it will swing after the vanish.
 func plan(c: Telegraph) -> bool:
 	var p := world.player
 	_side = -float(p.facing)
-	var at := _behind(p)
+	var at := _place(VANISH + WINDUP)
 	var v := p.position - at
 	c.shape = Telegraph.Shape.SECTOR
 	c.pos = at

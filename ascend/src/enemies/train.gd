@@ -4,6 +4,7 @@ extends Enemy
 ## walk exactly where he walked → he stops and pulls the whistle twice (0.95 s) while a track of up to 420 x 46 px lies before
 ## him and the row straightens behind him → the whole train rushes down it, one after the other, each of them hurts → at its
 ## end they run into each other and lie in a heap for 1.2 s, seeing stars, taking 30 % more damage.
+## A hero who runs has the track laid across his way (Enemy.mark), and the row goes round the place he is running to.
 ## How to beat it: leave the track sideways and stay off it until the LAST one is through, then strike into the heap. Kill the
 ## first and the next one puts the cap on; hit him while he whistles and the train does not leave.
 ## One left alone runs about howling and falls on his nose (0.65 s, a circle of 34 px): he lies there for 0.9 s. Or he finds
@@ -261,9 +262,10 @@ func _lead(dt: float) -> void:
 		l.heaped = 0
 		l.lay(position, Vector2.ZERO)
 	intent = &"prowl"
-	var d := dist_to_player()
+	var at := mark(wind_of(WHISTLE) + dist_to_player() / RUSH) - position
+	var d := at.length()
 	if G.t >= l.ready_at and G.t >= _ready_at and d >= START_MIN and d <= START_MAX and not world.player.dead and _seen() and not l.rushing():
-		l.dir = to_player() / d
+		l.dir = at / d
 		l.from = position
 		l.length = minf(TRACK, _wall(l.dir))
 		if l.length >= maxf(TRACK_MIN, d) and want_token(false, true):
@@ -280,7 +282,7 @@ func _lead(dt: float) -> void:
 
 ## Turns `_way` towards a walk round the hero at `ring` px, with a wave in it, and off the walls.
 func _steer(dt: float, ring: float, wave: float) -> void:
-	var v := to_player()
+	var v := world.hero_at(RING_LEAD * cut()) - position
 	var d := v.length()
 	v = v / d if d > 1.0 else _way
 	var want := v.orthogonal() * _side + v * clampf((d - ring) / 90.0, -1.3, 1.3)
@@ -506,9 +508,10 @@ func _alone(dt: float) -> void:
 		_get_on(false)
 		if _line != l:
 			return
-	var d := dist_to_player()
-	if G.t >= _ready_at and d <= TRIP_FROM and not world.player.dead and _seen():
-		var v := to_player() / maxf(d, 1.0)
+	var at := mark(wind_of(TRIP_TIME)) - position
+	var d := at.length()
+	if G.t >= _ready_at and d <= (TRIP_FROM if world.heat < SMART_FROM else TRIP_WAY + TRIP_R) and not world.player.dead and _seen():
+		var v := at / maxf(d, 1.0)
 		_spot = Mx.clamp_to_rect(position + v * minf(d, TRIP_WAY), Cfg.ARENA, Cfg.ARENA_PAD)
 		if want_token():
 			_spot_from = position

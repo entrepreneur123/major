@@ -6,7 +6,8 @@ extends Enemy
 ##   every 4.5 s he takes AIM (0.6 s, the gourd up behind his hat) and LOBS it to whoever is worst off: that one gets 22 % of its
 ##   health back over 0.8 s (an elite half of that, a champ or a boss next to nothing), with small ink crosses. A hit while he aims
 ##   and the gourd breaks on the floor: nobody gets anything, and it takes him a while to find another.
-##   Is everybody well, the next gourd is for the hero: a red one, with the circle it comes down on (r 50).
+##   Is everybody well, the next gourd is for the hero: a red one, with the circle it comes down on (r 50), on him or where he will be
+##   by then (Enemy.mark).
 ##   every 6 s he is OUT OF BREATH: he puts the chest down and sits against it for 1.3 s, fanning himself. That is when you get him.
 ## He never runs for ever: the chest is heavy (he is half as fast as the hero, slower still when nobody is left to hide behind), he
 ## tires, and alone he turns and throws. His gourds die with him.
@@ -29,8 +30,6 @@ const THROW_FLY := 0.95
 const THROW_R := 50.0
 const THROW_KNOCK := 40.0
 const THROW_FAR := 460.0
-const LEAD := 0.4                # share of the flight it is thrown ahead of a walking hero (x smart())
-const LEAD_MAX := 70.0
 const TIRE_EVERY := 6.0
 const TIRE_ALONE := 4.0
 const REST := 1.3
@@ -227,13 +226,12 @@ func _lob_to(e: Enemy) -> void:
 
 
 func _throw() -> void:
-	release_token()
 	_next_throw = G.t + tempo(THROW_EVERY)
 	set_state(&"toss")
-	var p := world.player
-	var at := Mx.clamp_to_rect(p.position + (p.vel * (THROW_FLY * LEAD * smart())).limit_length(LEAD_MAX), Cfg.ARENA, Cfg.ARENA_PAD)
+	var at := Mx.clamp_to_rect(mark(THROW_FLY), Cfg.ARENA, Cfg.ARENA_PAD)
+	release_token()
 	if not world.fair_circle(at, THROW_R, THROW_FLY):
-		at = p.position
+		at = world.player.position
 		if not world.fair_circle(at, THROW_R, THROW_FLY):
 			_next_throw = G.t + 0.8      # it would close his last way out: he keeps this one
 			return
@@ -312,7 +310,7 @@ func _sit() -> void:
 
 ## The gourd for the hero. (Nobody's circle once it flies: he may be struck meanwhile, it comes down all the same.)
 func plan(c: Telegraph) -> bool:
-	c.pos = world.player.position
+	c.pos = Mx.clamp_to_rect(mark(THROW_AIM + THROW_FLY), Cfg.ARENA, Cfg.ARENA_PAD)
 	c.r = THROW_R
 	c.dur = THROW_AIM + THROW_FLY
 	c.owner = null

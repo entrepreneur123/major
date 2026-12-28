@@ -2,7 +2,7 @@ extends Enemy
 ## 칠전팔기 (roly) — a roly-poly toy, all its weight in its bottom, that takes being knocked down personally. Skill tested:
 ## finish what lies on the ground.
 ## Loop: it never walks. It ROCKS towards the hero, a roll to the left, a roll to the right, turning its face about as it goes,
-## to a place beside him → leans far BACK for 0.75 s while a circle fills in front of it → its whole body comes down flat →
+## to a place beside him, or beside where it can head him off when he runs (Enemy.way_in, Enemy.mark) → leans far BACK for 0.75 s while a circle fills in front of it → its whole body comes down flat →
 ## it lies on its face, then swings up and has to swing itself out: 1.1 s in all (the punish window) → 1.6 s cooldown.
 ## THE SECOND LIFE: the first time its health is gone it does not die. It falls over and lies there rocking for 1.6 s with
 ## SLIVER of its health, wider and wider: strike it now and it is over. Else it stands up again with UP_HP of its health, once,
@@ -113,13 +113,14 @@ func _think_rock(dt: float) -> void:
 	var v := to_player()
 	face_player()
 	if G.t >= _cd_until and not world.player.dead:
-		_aim = _slam_dir(v)
+		var at := mark(wind_of(_windup())) - position
+		_aim = _slam_dir(at)
 		# the slam has to land on him, not just near him
-		if v.distance_to(_aim * HIT_AT) <= HIT_R * 0.72 and want_token():
+		if at.distance_to(_aim * HIT_AT) <= HIT_R * 0.72 and want_token():
 			_start()
 			return
 	# to its place beside him; it changes sides when the other one is nearer by far
-	var pp := world.player.position
+	var pp := way_in(HIT_AT)
 	if absf(v.x) > 40.0:
 		_side = -signf(v.x)
 	var goal := pp + Vector2(_side * BESIDE, 0.0)

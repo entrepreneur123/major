@@ -6,8 +6,8 @@ extends Enemy
 ## down the lane at 690 px/s with armor: the BODY is the hit, once, knockback 160; the part of the
 ## lane still ahead of it stays lit → skid 1.2 s stunned, taking +30 % damage (the punish window)
 ## → 4 s cooldown. Takes a "charge" attack slot (World.charge_limit: one charge at a time, two late).
-## The lane is laid a little AHEAD of a hero who is walking (LEAD x the paw time x Enemy.smart(), never
-## more than LEAD_MAX px): it crosses where he is going, so "keep walking" is not the answer.
+## From heat 4 on the lane more and more often lies across the way of a hero who is running, so that both
+## are there at the same time (Enemy.mark): "keep running" is not the answer.
 ## Loaded and not its turn, it paces along its run-up band to line up another lane instead of standing.
 ## Portrait: the lane starts on screen and is cut at the arena wall and at the edge of what the
 ## player can see (never shorter than "through the hero"), so the whole warning is visible when it
@@ -26,8 +26,6 @@ const KNOCK := 160.0
 const SKID_TIME := 1.2
 const SKID_VULN := 0.3
 const COOLDOWN := 4.0          # x Tune.tempo
-const LEAD := 0.7              # share of the paw time the lane is laid ahead of a walking hero (x smart())
-const LEAD_MAX := 110.0
 const PACE := 0.45             # speed share while it paces for another lane
 const NOSE := 30.0             # the hit leads the body centre by this much
 const VIEW_MARGIN := 30.0      # it only starts to paw this far inside the visible area
@@ -88,14 +86,14 @@ func _think_idle(dt: float) -> void:
 		# (then also from below him, where there is no more room in the picture)
 		if d >= near and d <= RUN_MAX and (near == 0.0 or _view(VIEW_MARGIN).has_point(position)):
 			# the lane crosses where he is going
-			var ahead := pl.position + (pl.vel * (PAW_TIME * LEAD * smart())).limit_length(LEAD_MAX)
-			var av := ahead - position
-			if av.length() > 40.0:
-				n = av.normalized()
-			var lane := _lane(n, d)
+			var av := mark(wind_of(PAW_TIME) + d / CHARGE_SPEED) - position
+			var far := av.length()
+			if far > 40.0:
+				n = av / far
+			var lane := _lane(n, far)
 			_plan_dir = n
 			_plan_len = lane
-			if lane >= minf(LANE_MIN, d) and want_token(false, true):
+			if lane >= minf(LANE_MIN, far) and want_token(false, true):
 				_start_paw(n, lane)
 				return
 			# not its turn: pace along the run-up band for another lane

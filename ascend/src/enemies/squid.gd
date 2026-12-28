@@ -5,7 +5,8 @@ extends Enemy
 ##   SWELL   0.5 s: its head fills with ink, red at the last,
 ##   SPIT    a mouthful in a high arc at the hero. The circle where it lands (r 62) is on the floor for as long as it flies;
 ##           where it lands a red puddle stays for 4 s and bites a little whoever stands in it (World.hazard_pool).
-##           Every second time two mouthfuls: one on him and one a step ahead of the way he walks,
+##           Every second time two mouthfuls: one on him and one a step ahead of the way he walks. A hero who runs gets the first
+##           where he will be as it lands (from heat 4 on more and more often, Enemy.ahead) and the second where he was,
 ##   EMPTY   1.2 s: the head hangs down like a wet sock. The moment to hit it,
 ##   then it draws itself up again.
 ## Never more ink than COVER of the court lies about (all of them together): then it spits one, or waits. Every mouthful asks
@@ -103,7 +104,7 @@ func think(dt: float) -> void:
 
 ## The first mouthful as it will be, if he stays where he is.
 func plan(c: Telegraph) -> bool:
-	c.pos = _spot(0)
+	c.pos = _spot(0, SWELL * windup_mul() + FLIGHT)
 	c.r = POOL_R
 	c.dur = SWELL * windup_mul() + FLIGHT
 	c.owner = null
@@ -113,7 +114,7 @@ func plan(c: Telegraph) -> bool:
 func plan_rest(also: Array[Telegraph]) -> void:
 	if _two():
 		var t := Telegraph.new()
-		t.pos = _spot(1)
+		t.pos = _spot(1, SWELL * windup_mul() + FLIGHT)
 		t.r = POOL_R
 		t.dur = SWELL * windup_mul() + FLIGHT
 		also.append(t)
@@ -123,11 +124,14 @@ func _two() -> bool:
 	return _round % 2 == 1 and _room() >= 2
 
 
-## Where mouthful `i` is meant to land: on the hero, and a step ahead of him (beside him if he stands).
-func _spot(i: int) -> Vector2:
+## Where mouthful `i` is meant to land `sec` seconds from now: on the hero, and a step ahead of him (beside him if he stands). One who
+## runs: where he will be, and where he is now.
+func _spot(i: int, sec: float) -> Vector2:
 	var p := world.player
 	var at := p.position
-	if i > 0:
+	if on_the_run() and ahead():
+		at = world.hero_at(sec if i == 0 else 0.0)
+	elif i > 0:
 		var way := p.vel.normalized() if p.vel.length() > 40.0 else Vector2(1.0 if seed_id % 2 == 0 else -1.0, 0.0)
 		at += way * AHEAD
 		if not Cfg.ARENA.grow(-Cfg.ARENA_PAD).has_point(at):
@@ -147,7 +151,7 @@ func _room() -> int:
 
 
 func _spit() -> void:
-	var at := _spot(0)
+	var at := _spot(0, FLIGHT)
 	if _room() < 1 or not world.fair_circle(at, POOL_R, FLIGHT):
 		# it would shut him in, or his friends have used up the floor: hold it a moment, and swallow it if it gets no better
 		_tries += 1
@@ -158,7 +162,7 @@ func _spit() -> void:
 		return
 	_throw(at, FLIGHT)
 	if _two():
-		var next := _spot(1)
+		var next := _spot(1, FLIGHT)
 		if world.fair_circle(next, POOL_R, FLIGHT + 0.12):
 			_throw(next, FLIGHT + 0.12)
 	_round += 1
