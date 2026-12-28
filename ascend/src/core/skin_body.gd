@@ -209,11 +209,13 @@ static func _melon(ci: CanvasItem, part: int, s: float, d: SkinLook.Dress) -> vo
 		var h := _half(part, at, s, d.pen) + 0.5 * s
 		var k := (1.9 if i % 2 == 0 else -1.9) * s
 		_go(at)
-		var a := _p - _x * h - _t * k
+		# (two plain strokes that cross a little in the middle: tapered ones took twice as long, and at this width
+		# nobody can tell)
 		var m := _p + _t * k
-		var b := _p + _x * h - _t * k
-		Ink.taper(ci, a, m, 1.4 * s, 2.9 * s, Pal.BODY_MELON_B)
-		Ink.taper(ci, m, b, 2.9 * s, 1.4 * s, Pal.BODY_MELON_B)
+		var a := _x * h + _t * (k * 2.0)
+		var b := _x * h - _t * (k * 2.0)
+		Ink.seg(ci, m - a, m + a * 0.12, 2.5 * s, Pal.BODY_MELON_B)
+		Ink.seg(ci, m - b * 0.12, m + b, 2.5 * s, Pal.BODY_MELON_B)
 		at += step
 		i += 1
 
@@ -224,21 +226,25 @@ static func _bamboo(ci: CanvasItem, part: int, s: float, d: SkinLook.Dress) -> v
 	var at := (7.0 if part != 2 else 5.0) * s
 	while at < _long - 2.0 * s:
 		var h := _half(part, at, s, d.pen)
-		_band(ci, at - 1.7 * s, h + 0.1 * s, 1.8 * s, 0.0, Pal.BODY_BAMBOO_B)
-		_band(ci, at, h + 1.2 * s, 1.7 * s, 0.0, Pal.DARK)
+		_go(at)
+		var o := _p - _t * (1.7 * s)
+		var x := _x * (h + 0.1 * s)
+		Ink.seg(ci, o - x, o + x, 1.8 * s, Pal.BODY_BAMBOO_B)
+		x = _x * (h + 1.2 * s)
+		Ink.seg(ci, _p - x, _p + x, 1.7 * s, Pal.DARK)
 		at += step
 	if part == 1 or part == 2:
 		return
 	_go((13.0 if part != 3 else 7.0) * s)
 	var side := 1.0 if part == 0 else -1.0
-	var o := _p + _x * (_half(part, 0.0, s, d.pen) * side)
-	var x := (_x * side - _t * 0.55).normalized() * s
-	Ink.form(ci, LEAF, o, x, Vector2(-x.y, x.x), Pal.BODY_BAMBOO, Pal.DARK, 1.7 * s, Vector2(5.0, 0.0), 1)
+	var root := _p + _x * (_half(part, 0.0, s, d.pen) * side)
+	var out := (_x * side - _t * 0.55).normalized() * s
+	Ink.form(ci, LEAF, root, out, Vector2(-out.y, out.x), Pal.BODY_BAMBOO, Pal.DARK, 1.7 * s, Vector2(5.0, 0.0), 1)
 
 
 static var LEAF: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(0.0, 0.0), Vector2(3.6, 2.7), Vector2(7.4, 1.9), Vector2(11.2, -1.0), Vector2(6.6, -2.0), Vector2(2.8, -1.7),
-]), 3)
+]), 2)
 
 
 ## Metal: a dark side, a light side, and a glint that runs over him from head to foot every two seconds.

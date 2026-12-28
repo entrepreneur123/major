@@ -19,7 +19,8 @@ extends Node
 ## phone's state and that one together and sends it when that says anything new; has another phone written meanwhile (409), its document
 ## comes back, is put together too, and it is tried again. Then the result is taken over here. When: at the start, after a run, after
 ## something was bought, when the app comes back after a while and when it goes to the back (then only the one request that sends:
-## the system may stop the app right after). Never in a fight: it costs a few milliseconds.
+## the system may stop the app right after). Never in a fight: it costs a few milliseconds. One that is under way when a run begins
+## goes on at the next page that lies over the fight (_lull).
 ##
 ## THE RANKING. A run asks for its ticket when it starts: the server notes the time (a ticket that comes late is worth less than none,
 ## so after TICKET seconds it is given up). Its result waits in `queue`, which lies on the disk, until it is delivered.
@@ -137,22 +138,26 @@ func _read() -> void:
 			_left_over.append(t)
 
 
-func _store() -> void:
+## False: it is not on the disk (no room left).
+func _store() -> bool:
 	if Save._no_io():
-		return
+		return true
 	var cf := ConfigFile.new()
 	for row: Array in [["base", _base_url], ["token", _token], ["id", id], ["login", login], ["nick", nick], ["nick_next", nick_next], ["out", out],
 			["synced_at", synced_at], ["line", _line], ["worn", Cloud.worn], ["worn_at", Cloud.worn_at], ["queue", queue], ["erasing", erasing],
 			["left_over", _left_over]]:
 		cf.set_value("net", row[0], row[1])
-	Save._save(cf, FILE)
+	return Save._save(cf, FILE)
 
 
 # --- one request -----------------------------------------------------------------------------------------------------
 
-## → {"code": the status (0 = no connection, or an answer that makes no sense), "d": the answer}
-func _ask(method: String, path: String, body: String, token: String) -> Dictionary:
+## → {"code": the status (0 = no connection, or an answer that makes no sense), "d": the answer}. `calm`: what it brings is work, so it is
+## not looked at in the middle of a fight.
+func _ask(method: String, path: String, body: String, token: String, calm: bool = false) -> Dictionary:
 	var got: Array = await wire.call(method, path, body, token) if wire.is_valid() else await _http(method, path, body, token)
+	if calm:
+		await _lull()
 	var json := JSON.new()
 	var r := {"code": 0, "d": {}}
 	if int(got[0]) > 0 and json.parse(String(got[1])) == OK and json.data is Dictionary:
@@ -223,6 +228,12 @@ func playing() -> bool:
 	return G.dir != null and G.dir.phase != Director.Phase.IDLE and G.dir.rid != _over
 
 
+## Waits until no fight is seen: a page is up (his cards, the pause: also when the app is put away), or the run is over.
+func _lull() -> void:
+	while playing() and G.ui.playing():
+		await get_tree().process_frame
+
+
 func _process(_dt: float) -> void:
 	var now := _clock()
 	if not busy and not asking and now >= _sync_at and now >= _calm and not playing():
@@ -284,19 +295,20 @@ func _sync(pull: bool) -> bool:
 	if old or out or (_token == "" and not await _guest()):
 		return false
 	if pull or not _known or erasing:
-		var r := await _ask("GET", "/v1/save" + ("?have=%d" % _rev if _known else ""), "", _token)
+		var r := await _ask("GET", "/v1/save" + ("?have=%d" % _rev if _known else ""), "", _token, true)
 		if int(r.code) != 200:
 			return _refused(r)
 		if not Acct._flag(r.d.get("same")) and not _hear(r.d):
 			return false
 	for i in 6:
+		await _lull()
 		var doc := Cloud.merged(Cloud.build(_line), _base)
 		doc.line = _line
 		var words := Cloud.text(doc)
 		if words == _words:
 			_take_over()
 			return true
-		var r := await _ask("PUT", "/v1/save", '{"rev":%d,"doc":%s}' % [_rev, words], _token)
+		var r := await _ask("PUT", "/v1/save", '{"rev":%d,"doc":%s}' % [_rev, words], _token, true)
 		if int(r.code) == 200:
 			_base = doc
 			_words = words
@@ -361,7 +373,10 @@ func _refused(r: Dictionary) -> bool:
 	return false
 
 
+## (Not when its token could not be kept: the next start would ask for another one, and so every one after it.)
 func _guest() -> bool:
+	if not _store():
+		return false
 	var r := await _ask("POST", "/v1/guest", "{}", "")
 	if int(r.code) != 201 or not _is(r.d):
 		return false
@@ -704,7 +719,7 @@ func _send_scores() -> bool:
 	if _token == "" and not await _guest():
 		return false
 	while not queue.is_empty():
-		var r := await _ask("POST", "/v1/score", JSON.stringify(queue[0]), _token)
+		var r := await _ask("POST", "/v1/score", JSON.stringify(queue[0]), _token, true)
 		var code := int(r.code)
 		if code == 401:
 			return _refused(r)

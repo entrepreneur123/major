@@ -64,6 +64,7 @@ var _touch: int = 0                    # the finger that is touching just now
 var _sheet: DragSheet = null           # the damage and the build
 var _fig_s: float = 1.55
 var _fig_t: float = 0.0                # the figure's own clock
+var _fig_due: float = 0.0              # s since its last picture
 var _b_retry: UiKit.Btn
 var _b_title: UiKit.Btn
 var _b_double: UiKit.Btn
@@ -244,8 +245,11 @@ func tick(dt: float) -> void:
 		_coins_shown = move_toward(_coins_shown, want, maxf(float(_coins), 1.0) * dt / GROW)
 		touch_anim(0.05)
 	if _fig != null and over == null:
-		_fig_t += dt                      # the figure breathes (and holds still under a detail sheet)
-		_fig.queue_redraw()
+		_fig_due += dt                    # the figure breathes (and holds still under a detail sheet)
+		if ui.stale(_fig_due):
+			_fig_t += _fig_due
+			_fig_due = 0.0
+			_fig.queue_redraw()
 
 
 func _draw_figure(ci: CanvasItem) -> void:

@@ -3,8 +3,10 @@ extends Control
 ## The hero as he stands in his land on the home screen: large, in the hat and with the weapon of the job that is chosen, in his
 ## skins. He breathes and has his habits (Job.idle_pose), takes his place when he comes (Job.open_clip) and now and then makes the
 ## gesture he makes when a stage is won (Job.win_clip).
-## A layer of its own: only it is drawn again when he moves. While scripts are read the world rests (Ui._read_home), and so does he:
-## a figure that jerks would show every one of them.
+## A layer of its own: only it is drawn again when he moves. While scripts are read he rests (Ui.reading): a figure that jerks would
+## show every one of them.
+##
+## HOW OFTEN: in every frame of a gesture; while he only breathes as often as Ui.stale says; not at all when something lies over the page.
 ##
 ## The gestures are the game's own, without what they do to a fight: no player is there, so their "events" (sounds, dust, a card
 ## thrown) and "on_start" are left out. An opening that is nothing without them is not made here (NO_OPEN).
@@ -23,6 +25,7 @@ var job: Job = null
 var feet := Vector2.ZERO
 var s := 3.0
 var act: Dictionary = {}
+var covered := false                 # a sheet of the page he stands on lies over him
 
 var _j := Rig.Joints.new()
 var _pose := Rig.new_pose()
@@ -33,6 +36,7 @@ var _act_t := 0.0
 var _blend := INTO                   # how far he is into (or out of) a gesture
 var _next := FIRST
 var _opened := false
+var _due := 0.0                      # s since his last picture
 var _rng := RandomNumberGenerator.new()
 var _dab := PackedVector2Array()
 var _dab_w := PackedFloat32Array()
@@ -82,11 +86,15 @@ func gesture(a: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if job == null:
 		return
-	if G.world.paused:
+	if covered or (get_parent() as UiScreen).over != null or G.ui.reading():
 		if act.is_empty():
 			_next = maxf(_next, _t + READY)
 		return
-	step(delta)
+	_due += delta
+	if act.is_empty() and _blend >= INTO and not G.ui.stale(_due):
+		return
+	step(_due)
+	_due = 0.0
 	queue_redraw()
 
 
