@@ -49,7 +49,7 @@ func _some(coins: int = 1760, gems: int = 85) -> void:
 	Acct.d = Acct._clean({})
 	Acct.give(Acct.COIN, coins)
 	Acct.give(Acct.GEM, gems)
-	for pair: Array in [["stage", 143], ["kill", 1260], ["boss", 23], ["clean", 7], ["fast", 11], ["low", 1], ["prism", 9], ["run", 14]]:
+	for pair: Array in [["stage", 143], ["kill", 5260], ["boss", 23], ["clean", 7], ["fast", 11], ["low", 1], ["prism", 9], ["run", 14]]:
 		Acct.add_stat(pair[0], pair[1])
 	Acct.raise_best("reach1", 24)
 	Acct.d.chars["pirate"] = 1

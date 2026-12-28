@@ -386,6 +386,8 @@ func _act() -> void:
 			if Chars.claim(id):
 				_greet()
 		QUEST:
+			if not Chars.can_buy(id):
+				return
 			var p := Chars.price(id)
 			AskSheet.ask(ui, "%s · 바로 사기" % JobDB.name_of(id), ["%s을 씁니다. 남는 코인은 %s입니다." % [Chars.price_word(id), TallyRows.num(Acct.have(p[0]) - int(p[1]))]], "사기", _buy.bind(id))
 		SHOP_ONLY:
