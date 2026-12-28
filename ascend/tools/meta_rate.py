@@ -40,3 +40,11 @@ for skill, rr in sorted(runs.items()):
     for lo, hi in ((1, 10), (11, 20), (21, 30), (31, 50)):
         s = [r for r in st if lo <= r[0] <= hi]
         if s: print(f'   stages {lo}-{hi}: n {len(s)}  fight {sum(r[1] for r in s) / len(s):.1f}s  fast {sum(r[1] <= FAST for r in s) / len(s):.0%}  clean {sum(r[2] == 0 for r in s) / len(s):.0%}  low {sum(r[3] < LOW for r in s) / len(s):.0%}  kills {sum(r[4] for r in s) / len(s):.1f}  hits {sum(r[2] for r in s) / len(s):.1f}  combo {max(r[7] for r in s):.0f}')
+    # what the quests of today's build ask for, in minutes of this player
+    for name, path in (('QUEST', 'chars.gd'), ('DAILY', 'quests.gd'), ('WEEKLY', 'quests.gd')):
+        src = open(os.path.join(HERE, '..', 'src', 'meta', path)).read()
+        part = re.search(r'^const ' + name + r'\b.*?^[\]}]', src, re.M | re.S).group(0)
+        out = []
+        for who, e, of in re.findall(r'(?:&"(\w+)": )?\{(?:"id": "\w+", )?"ev": "(\w+)", "of": (\d+)', part):
+            if ev.get(e): out.append(f'{who + " " if who else ""}{e} {of}: {int(of) / (ev[e] / h) * 60:.0f}')
+        print(f'   {name}, minutes: ' + ' | '.join(out))

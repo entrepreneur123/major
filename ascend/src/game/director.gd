@@ -252,7 +252,8 @@ func resume_run() -> bool:
 	revived = bool(d.get("revived", false))
 	rid = String(d.get("rid", ""))
 	if rid == "":
-		rid = Acct.new_id()           # (a run from before 0.14)
+		rid = Acct.new_id()           # (a run from before 0.14: it keeps this name from here on, or a stage could pay it twice)
+		Save.patch_run({"rid": rid})
 	coins = maxi(maxi(0, int(d.get("coins", 0))), int(Acct.run_paid(rid)[1]))      # (cut off right after a win: paid, but not yet written here)
 	run_time = maxf(0.0, float(d.get("time", 0.0)))
 	Tally.unpack(d.get("tally", {}))

@@ -23,21 +23,29 @@ const COIN_BASE := 8                  # a stage pays this and its own number ...
 const COIN_LAND := 0.5                # ... half as much again for every land further on
 const COIN_NEW := 2                   # and so many times that when it is further than he had ever been there
 
+# --- how much is asked --------------------------------------------------------------------------------------
+# Measured (tools/meta_rate.py: whole bot runs in land 1, a weak and a good player; an hour = the fights, the faces before them, the
+# cards and the way back to the home page):
+#                  stage   kill  boss  clean  fast  low  prism  run     a run
+#     skill 0.35     120   3000    16     30    50   18      2    12     5 min, to stage 10
+#     skill 0.7      100   3300    19     32    20   10      8     3    17 min, to stage 20 .. 50
+# All three of a day count at once while he plays, so each of them is about the same stretch of play: 20 to 30 minutes. The week's are
+# five such days, some 2 hours. What a weak and a good player do at very different rates (fast, prism, run) lies between the two.
 const DAILY: Array[Dictionary] = [
-	{"id": "stage", "ev": "stage", "of": 15, "text": "스테이지 15번 깨기"},
-	{"id": "kill", "ev": "kill", "of": 300, "text": "적 300마리 잡기"},
-	{"id": "boss", "ev": "boss", "of": 3, "text": "보스 스테이지 3번 깨기"},
-	{"id": "clean", "ev": "clean", "of": 2, "text": "한 대도 맞지 않고 스테이지 2번 깨기"},
-	{"id": "fast", "ev": "fast", "of": 3, "text": "스테이지를 20초 안에 3번 깨기"},
+	{"id": "stage", "ev": "stage", "of": 40, "text": "스테이지 40번 깨기"},
+	{"id": "kill", "ev": "kill", "of": 1000, "text": "적 1,000마리 잡기"},
+	{"id": "boss", "ev": "boss", "of": 6, "text": "보스 스테이지 6번 깨기"},
+	{"id": "clean", "ev": "clean", "of": 8, "text": "한 대도 맞지 않고 스테이지 8번 깨기"},
+	{"id": "fast", "ev": "fast", "of": 10, "text": "스테이지를 20초 안에 10번 깨기"},
 	{"id": "prism", "ev": "prism", "of": 2, "text": "프리즘 증강 2장 고르기"},
 	{"id": "run", "ev": "run", "of": 2, "text": "판 2번 끝까지 하기"},
 ]
 const WEEKLY: Array[Dictionary] = [
-	{"id": "stage", "ev": "stage", "of": 80, "text": "스테이지 80번 깨기"},
-	{"id": "kill", "ev": "kill", "of": 1500, "text": "적 1,500마리 잡기"},
-	{"id": "boss", "ev": "boss", "of": 15, "text": "보스 스테이지 15번 깨기"},
-	{"id": "clean", "ev": "clean", "of": 12, "text": "한 대도 맞지 않고 스테이지 12번 깨기"},
-	{"id": "jobs", "ev": "jobs", "of": 3, "text": "서로 다른 직업 3개로 판 끝내기"},
+	{"id": "stage", "ev": "stage", "of": 200, "text": "스테이지 200번 깨기"},
+	{"id": "kill", "ev": "kill", "of": 6000, "text": "적 6,000마리 잡기"},
+	{"id": "boss", "ev": "boss", "of": 30, "text": "보스 스테이지 30번 깨기"},
+	{"id": "clean", "ev": "clean", "of": 45, "text": "한 대도 맞지 않고 스테이지 45번 깨기"},
+	{"id": "jobs", "ev": "jobs", "of": 4, "text": "서로 다른 직업 4개로 판 끝내기"},      # (four are free: nobody has to own more)
 	{"id": "prism", "ev": "prism", "of": 10, "text": "프리즘 증강 10장 고르기"},
 ]
 const ASKED := 3
@@ -53,7 +61,7 @@ const FEATS: Array[Dictionary] = [
 	{"id": "kill", "ev": "kill", "steps": [1000, 5000, 20000, 60000, 150000], "gem": [20, 30, 50, 80, 150], "text": "적 %s마리 잡기"},
 	{"id": "boss", "ev": "boss", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "text": "보스 스테이지 %s번 깨기"},
 	{"id": "clean", "ev": "clean", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "text": "한 대도 맞지 않고 스테이지 %s번 깨기"},
-	{"id": "prism", "ev": "prism", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "text": "프리즘 증강 %s장 고르기"},
+	{"id": "prism", "ev": "prism", "steps": [5, 20, 60, 150, 400], "gem": [20, 30, 50, 80, 150], "text": "프리즘 증강 %s장 고르기"},
 	{"id": "chars", "ev": "", "steps": [6, 9, 12, 15, 18], "gem": [20, 40, 60, 100, 200], "text": "직업 %s개 모으기"},
 ]
 
