@@ -107,3 +107,19 @@ static func take_gift() -> int:
 	Acct.give(Acct.COIN, GIFT_COINS)
 	Save.write()
 	return GIFT_COINS
+
+
+## The coins of a run that is over can be had once more, ONCE. What he had doubled stands beside the ended runs in his account
+## ("x2_" + the run's name), so neither opening the page again nor a second phone gives them another time.
+static func doubled(rid: String) -> bool:
+	return Acct.run_ended("x2_" + rid)
+
+
+## Returns what came in (0 = he had them already).
+static func take_double(rid: String, coins: int) -> int:
+	if rid == "" or coins <= 0 or doubled(rid):
+		return 0
+	Acct.end_run("x2_" + rid)
+	Acct.give(Acct.COIN, coins)
+	Save.write()
+	return coins

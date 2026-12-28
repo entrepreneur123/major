@@ -82,6 +82,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(measure)
 	CardArt.warm()
 	Brush.warm([&"foes", &"meta"])       # the enemies: on the floor from the first moment of a run; the coin and the gem: on every page
+	Ads.begin(self)                      # the phone's own ads and shop, when it has them
 
 
 ## Instantiate a UI script if it exists (parts of the UI can be absent in tests).

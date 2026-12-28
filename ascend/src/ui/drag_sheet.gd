@@ -66,6 +66,12 @@ func to_top() -> void:
 	_put(0.0)
 
 
+## Go to `to` px down the sheet.
+func at(to: float) -> void:
+	_v = 0.0
+	_put(clampf(to, 0.0, x_max))
+
+
 func to_end() -> void:
 	_v = 0.0
 	_put(x_max)
@@ -103,6 +109,11 @@ func drag(index: int, pos: Vector2) -> bool:
 		_by += by
 		_put(clampf(x + by, 0.0, x_max))
 	return true
+
+
+## The finger that holds it has drawn it: it is no tap any more.
+func far() -> bool:
+	return _far
 
 
 func holds(index: int) -> bool:
@@ -146,6 +157,11 @@ func run(dt: float) -> bool:
 	_put(clampf(x + _v * dt, 0.0, x_max))
 	_v = 0.0 if x <= 0.0 or x >= x_max else _v * exp(-SLOW * dt)
 	return true
+
+
+## A picture with a layer of its own that lies on the sheet and moves with it.
+func hold(pic: Control) -> void:
+	_face.add_child(pic)
 
 
 ## Beside a sheet that goes on: where he is in it.

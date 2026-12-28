@@ -37,6 +37,7 @@ const AGAIN := 20.0                    # after a failed connection it is tried a
 
 const OFFLINE := "스토어에 연결하지 못했습니다. 인터넷을 확인해 주세요"
 const FAILED := "결제가 되지 않았습니다. 돈은 나가지 않았습니다"
+const BUSY := "앞의 결제가 아직 끝나지 않았습니다"
 const WAITS := "아직 결제가 끝나지 않았습니다. 끝나면 저절로 들어옵니다"
 const NO_ROOM := "저장 공간이 없어 아직 넣지 못했습니다. 공간을 비우고 다시 켜면 들어옵니다"
 
@@ -105,7 +106,7 @@ func look() -> void:
 func buy(id: String, done: Callable) -> void:
 	Iap.why = ""
 	if _want != "" or price(id) == "":
-		Iap.why = OFFLINE if _want == "" else ""
+		Iap.why = OFFLINE if _want == "" else BUSY
 		look()
 		done.call(false)
 		return
