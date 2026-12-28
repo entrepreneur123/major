@@ -9,6 +9,7 @@ extends Enemy
 ##           hurts nobody. It stands STAND seconds; whoever leans on it for HOLD seconds, or strikes it twice, has it down in one piece,
 ##   and then he stands in the gap he has left, with his baton:
 ##   SWING   a red fan of BATON px, 0.55 s; whoever comes close is struck, taped in or not. After it he is out of breath for 0.9 s.
+## Whoever just stays in the ring is not safe in it: after COMES seconds in the gap he walks in with the baton.
 ## Only one such ring stands at a time, whoever has laid it.
 ##
 ## Tests: src/test/snag_check.gd (the ring is laid and can be broken), motion_check, resume_check.
@@ -30,6 +31,7 @@ const HALF_DEG := 50.0
 const WIND := 0.55
 const SWING := 0.14
 const REST := 0.9
+const COMES := 1.2               # s he waits in the gap for one who does not come out
 const SWING_CD := 0.8            # x Tune.tempo
 
 var _lay_at: float = 0.0         # when he may lay the next one ...
@@ -68,9 +70,14 @@ func think(dt: float) -> void:
 			if _wall != null and is_instance_valid(_wall) and _wall.up():
 				# in the gap, where the hero has to come out
 				var gap := _c + Mx.dir(_wall.a0 + _wall.sweep + (TAU - _wall.sweep) * 0.5) * (R + 12.0)
-				if walk_to(gap, dt, 0.9) < 12.0:
-					face_player()
-				intent = &"guard"
+				if st > COMES and world.player.position.distance_to(_c) < R:
+					intent = &"close"
+					if d > BATON * 0.8:
+						walk_to(world.player.position, dt, 0.8)
+				else:
+					intent = &"guard"
+					if walk_to(gap, dt, 0.9) < 12.0:
+						face_player()
 			else:
 				intent = &"flank" if surround(dt, 74.0 if G.t < _lay_at else RING, 0.9) > 0.0 else &"wait"
 		&"whistle":

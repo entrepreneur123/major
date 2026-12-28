@@ -349,6 +349,8 @@ func _tape() -> void:
 	var s := mark[0]
 	_yes("tape", "%.0f degrees of a circle round him, a gap in it" % rad_to_deg(s.sweep), s.sweep > 4.5 and s.sweep < TAU - 1.0 and _p.position.distance_to(s.c) < s.r)
 	_yes("tape", "it hurts nobody", _p.hp >= _p.max_hp - 0.01)
+	t = await _until(func() -> bool: return e.state == &"wind", 4.0)
+	_yes("tape", "who stays in it is fetched (%.1f s)" % t, t < 3.6 and _stands(s))
 	e.no_token_until = INF
 	var mid := s.a0 + s.sweep * 0.5
 	_stick(Mx.dir(mid))
@@ -360,17 +362,15 @@ func _tape() -> void:
 func _porcupine() -> void:
 	var e := _one(&"porcupine", Vector2(0.0, -160.0))
 	_stick(Vector2.ZERO)
-	var bursts := [0]
+	var bursts := [0]                          # (one that would shut him in it lets go: then they are fewer than its goes)
 	var was := [e.state]
-	var at := [0.0]
 	var count := func() -> void:
 		if e.state != was[0]:
 			bursts[0] += 1 if e.state == &"back" else 0
 			was[0] = e.state
-			at[0] = G.t
 		_p.position = Vector2(cos(G.t) * 100.0, 120.0 + sin(G.t) * 100.0)
 	var t := await _until(func() -> bool: return e.state == &"flat", 14.0, count)
-	_yes("porcupine", "three bursts, then it lies flat (%d)" % bursts[0], t < 14.0 and bursts[0] == 3)
+	_yes("porcupine", "three goes (%d of them bursts), then it lies flat" % bursts[0], t < 14.0 and int(e.get("_n")) == 3 and bursts[0] >= 2)
 	_yes("porcupine", "and hurts nobody then", e.thorn_r <= 0.0)
 	t = await _until(func() -> bool: return e.state != &"flat", 4.0)
 	_yes("porcupine", "for %.2f s" % t, absf(t - 1.3) < 0.1)
