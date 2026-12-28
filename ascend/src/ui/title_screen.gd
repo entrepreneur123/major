@@ -100,7 +100,6 @@ var _door_y: float = 0.0
 var _panel := Rect2()
 var _rules: PackedFloat32Array = PackedFloat32Array()
 var _waits: Array[int] = [0, 0, 0, 0, 0, 0]          # what lies ready behind each door (a number on its picture)
-var _job_waits: int = 0
 var _swipe: int = -1                 # the finger that went down on the place itself
 var _swipe_at := Vector2.ZERO
 var _b_go: UiKit.Btn                 # 이어하기 (a saved run) or 시작
@@ -245,9 +244,6 @@ func _sync() -> void:
 	_goal = _goal_line()
 	_waits[0] = Quests.waiting()
 	_waits[2] = Season.waiting()
-	_job_waits = 0
-	for id in JobDB.playable():
-		_job_waits += 1 if Chars.waiting(id) else 0
 
 
 ## The land one looks at.
@@ -300,8 +296,10 @@ func layout() -> void:
 	_b_who.rect = Rect2(x, py, clampf(UiKit.tw(_b_who.label, _b_who.fs, false) + 40.0, UiKit.TOUCH, rx - x), TOP_H)
 	# the bottom, from below: the pages, the way in, the lands' line, the lands, which one it is
 	_door_y = cv.y - ui.inset_bottom - DOOR_H
+	var door_w := floorf(w / float(_b_doors.size()))
+	var door_x := x + (w - door_w * _b_doors.size()) * 0.5
 	for i in _b_doors.size():
-		_b_doors[i].rect = Rect2(x + w * float(i) / float(_b_doors.size()), _door_y, w / float(_b_doors.size()), DOOR_H)
+		_b_doors[i].rect = Rect2(door_x + door_w * i, _door_y, door_w, DOOR_H)
 	var y := _door_y - 14.0 - BIG
 	if _has_run():
 		var new_w := floorf(w * 0.3)
@@ -615,7 +613,6 @@ func _draw_job() -> void:
 	var r := _b_job.rect
 	UiKit.text(self, r.get_center().x, r.position.y + 14.0, JobDB.name_of(_hero.job.id), UiKit.T_BODY, UiKit.INK, true, UiKit.C)
 	UiKit.text(self, r.get_center().x, r.position.y + 48.0, "직업 바꾸기", UiKit.T_CAP - 3, UiKit.a(UiKit.INK, MUTED), false, UiKit.C)
-	_count(Vector2(r.end.x - 4.0, r.position.y + 4.0), _job_waits)
 
 
 ## What a land's tile says besides its number: a tick on a finished one, a lock on a closed one.

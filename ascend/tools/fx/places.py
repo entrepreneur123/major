@@ -159,7 +159,7 @@ def alley(seed=11):
 
     # the road's own marks: the drain cover, a crack
     s.ink = (104, 92, 84)
-    cover(s, -196, 14, 70)
+    cover(s, -204, -18, 66)
     crack = (186, 170, 152)
     s.pen([(130, 60), (198, 44), (246, 53), (310, 38)], 4.6, crack, press=QUICK)
     s.pen([(198, 44), (224, 28)], 3.4, crack, press=QUICK)
@@ -589,7 +589,7 @@ TOP = (-460, -330, 460, 8)
 SIDE = (-20, 0, 36, 1260)
 MARK = (-110, -80, 110, 80)
 LINE1, FILL1 = (246, 237, 225), (253, 249, 242)
-LINE2, FILL2 = (224, 243, 220), (243, 250, 240)
+LINE2, FILL2 = (226, 244, 223), (243, 250, 240)
 
 
 def pale(line, fill, seed, box):
@@ -761,7 +761,7 @@ def zoo_side(right):
 
 def zoo_mark(right):
     s, a, b = pale(LINE2, FILL2, 40 + right, MARK)
-    ink = (240, 238, 222)
+    ink = (243, 241, 228)
     pts = ((-64, 40, -.5), (-6, 34, -.5), (28, -6, -.6), (78, -26, -.6)) if not right else ((-70, -16, .4), (-22, -26, .4), (14, 14, .5), (66, 14, .5))
     for x, y, t in pts:
         ca, sa = math.cos(t), math.sin(t)

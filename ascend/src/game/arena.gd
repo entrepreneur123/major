@@ -23,7 +23,7 @@ static func home_of(n: int) -> String:
 class Pic:
 	var path := ""                       # what is wanted
 	var tex: Texture2D = null            # ... once it is there
-	var _reading := false
+	var _on := ""                        # what the thread reads: one at a time, and always fetched (what is not stays in memory)
 
 	## From now on this one ("" = none). `now`: wait for it (nobody would see it come).
 	func want(p: String, now: bool = false) -> void:
@@ -31,21 +31,38 @@ class Pic:
 			return
 		path = p
 		tex = null
-		_reading = false
 		if p == "" or not ResourceLoader.exists(p):
 			return
 		if now:
 			tex = load(p)
-		else:
-			_reading = ResourceLoader.load_threaded_request(p) == OK
+		elif _on == "":
+			_read()
 
-	## Asked every frame while something is on its way: true, once, when it has come.
+	func _read() -> void:
+		if ResourceLoader.load_threaded_request(path) == OK:
+			_on = path
+
+	## Asked every frame: true, once, when what is wanted has come.
 	func came() -> bool:
-		if not _reading or ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if _on == "" or ResourceLoader.load_threaded_get_status(_on) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return false
-		_reading = false
-		tex = ResourceLoader.load_threaded_get(path) as Texture2D
-		return tex != null
+		var got := ResourceLoader.load_threaded_get(_on) as Texture2D
+		var right := _on == path
+		_on = ""
+		if right:
+			tex = got
+			return tex != null
+		if path != "" and tex == null and ResourceLoader.exists(path):      # (he has gone on to another one meanwhile)
+			_read()
+		return false
+
+	## Its owner goes.
+	func drop() -> void:
+		if _on != "":
+			ResourceLoader.load_threaded_get(_on)
+			_on = ""
+		tex = null
+		path = ""
 
 
 # --- under a fight -------------------------------------------------------------------------------------------
@@ -77,6 +94,9 @@ class Ground extends Node2D:
 		self_modulate = Color(EVENING if big else Color.WHITE, self_modulate.a)
 		_pic.want("" if land == 0 or _calm else GROUND % land)
 		queue_redraw()
+
+	func _exit_tree() -> void:
+		_pic.drop()
 
 	func _process(delta: float) -> void:
 		if Save.reduce_fx != _calm:          # (the switch lies on the pause page)
@@ -154,6 +174,9 @@ void fragment() {
 			_mat.shader = Shader.new()
 			_mat.shader.code = SHADER
 		material = _mat
+
+	func _exit_tree() -> void:
+		_pic.drop()
 
 	## `now`: there is nothing to see yet, so nothing has to turn into it.
 	func show_land(n: int, open: bool, now: bool = false) -> void:

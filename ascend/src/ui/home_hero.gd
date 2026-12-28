@@ -15,7 +15,8 @@ const INTO := 0.12                   # from what he was doing into the gesture a
 const HALO := 5.0                    # the white edge that keeps him off the place he stands in, px at scale 1
 const LIKES_NOT: Array[StringName] = [&"chain"]     # (his weight flies by where it was in the fight before; he has a swing of his own while he stands)
 
-const DAB: Array[float] = [6.0, 13.0, 5.0]
+const DAB: Array[Vector3] = [Vector3(-40, -1, 1), Vector3(-31, 0, 7), Vector3(-12, 1, 12), Vector3(10, 1.5, 13), Vector3(34, 1, 9), Vector3(50, -1, 4), Vector3(60, -2.5, 1)]     # x, y, width
+const SHADE := Color(0.07, 0.07, 0.09, 0.13)
 
 var job: Job = null
 var feet := Vector2.ZERO
@@ -32,13 +33,15 @@ var _blend := INTO                   # how far he is into (or out of) a gesture
 var _next := FIRST
 var _opened := false
 var _rng := RandomNumberGenerator.new()
-var _dab := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
-var _dab_w := PackedFloat32Array([0.0, 0.0, 0.0])
+var _dab := PackedVector2Array()
+var _dab_w := PackedFloat32Array()
 
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	material = Ink.mat()
+	_dab.resize(DAB.size())
+	_dab_w.resize(DAB.size())
 
 
 ## `id` as the one who stands here.
@@ -134,11 +137,11 @@ func paint(ci: CanvasItem, at: Vector2, k: float, time: float) -> void:
 	var opening: bool = act.get("beat", &"") == &"open"
 	job.open_shown = f if opening else -1.0
 	job.win_shown = -1.0 if opening else f
-	# his shadow: one flat dab of the brush
-	for i in 3:
-		_dab[i] = at + Vector2((float(i) - 1.0) * 31.0 + 3.0, 1.5) * k
-		_dab_w[i] = DAB[i] * k
-	Ink.pressed(ci, _dab, _dab_w, Color(0.07, 0.07, 0.09, 0.13))
+	# his shadow: one flat dab of the brush, away from the light
+	for i in DAB.size():
+		_dab[i] = at + Vector2(DAB[i].x, DAB[i].y) * k
+		_dab_w[i] = DAB[i].z * k
+	Ink.pressed(ci, _dab, _dab_w, SHADE)
 	ci.draw_set_transform(at, 0.0, Vector2(k, k))
 	Rig.draw_flat(ci, _j, Pal.LIGHT, Rig.LW + HALO)
 	ci.draw_set_transform(Vector2.ZERO)
