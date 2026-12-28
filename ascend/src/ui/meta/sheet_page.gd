@@ -23,6 +23,8 @@ var _had := {Acct.COIN: 0, Acct.GEM: 0}
 var _has := {Acct.COIN: 0, Acct.GEM: 0}
 var _has_at := -9.0
 var _again := false                    # something changed: the page is laid anew with the next frame
+var _left := ""                        # what is left of the day, in words: they change every hour, and at midnight
+var _look := 0.0
 var b_close: UiKit.Btn
 var _said: Said
 
@@ -127,6 +129,11 @@ func _changed() -> void:
 func tick(dt: float) -> void:
 	var miss := Brush.missed
 	super.tick(dt)
+	if t >= _look:                         # midnight may pass while he looks at it: other offers, other prices, another season
+		_look = t + 1.0
+		var left := Cal.left_word(Cal.left_day())
+		_again = _again or (_left != "" and _left != left)
+		_left = left
 	if _again:
 		_again = false
 		for c: StringName in _has:

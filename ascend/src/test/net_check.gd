@@ -163,7 +163,8 @@ func _doc() -> Dictionary:
 		"stats": _some(["kill", "boss"], func() -> Dictionary: return _some(["a", "b", "c"], few)), "best": _some(["reach1", "reach2"], few),
 		"day": {"n": few.call(), "c": _some(["kill", "run"], few), "got": _some(["d1", "d2"], mixed)}, "week": {"n": few.call(), "c": _some(["kill", "run"], few), "got": _some(["d1", "d2"], mixed)},
 		"season": {"n": _rng.randi_range(1, 3), "xp": few.call() * 100, "paid": _rng.randf() < 0.3, "got": _some(["f1", "p1", "f2"], mixed)},
-		"moon": {"buys": _some(["m1", "m2", "m3"], func() -> int: return _rng.randi_range(100, 180)), "last": _rng.randi_range(90, 200)},
+		"past": _some(["1", "2", "3", "4"], func() -> Dictionary: return {"n": _rng.randi_range(0, 4), "xp": few.call() * 100, "paid": _rng.randf() < 0.3, "got": _some(["f1", "p1", "f2"], mixed)}),
+		"moon": {"buys": _some(["m1", "m2", "m3"], func() -> int: return _rng.randi_range(100, 180)), "took": _some(["m1", "m2", "m3"], few)},
 		"noads": _pick([true, false, false, "yes"]), "job": _pick(["", "ninja", "mage"]), "job_at": few.call()}
 
 
@@ -278,8 +279,9 @@ func _purchases() -> void:
 		_say("bought", "round %d: the pass" % round, passes > 0, bool(all.season.paid))
 	# the season ends: what lay there untaken is given once, though both phones close it
 	Acct.d = Acct._clean({})
-	Acct.d.season = {"n": Season.number() + 5, "xp": Season.LEVEL_XP * 4, "paid": false, "got": {}}
+	Season.gain(Season.LEVEL_XP * 4)
 	var docs2: Array = [Acct.d.duplicate(true), Acct.d.duplicate(true)]
+	Cal.fake = [Cal.now() + Cal.SEASON_WEEKS * 7 * Cal.DAY, 540]
 	for p in 2:
 		Acct.d = docs2[p]
 		Acct.dev = "phone%d" % p
@@ -288,8 +290,9 @@ func _purchases() -> void:
 	var one: int = Acct.sum(docs2[0], Acct.COIN)
 	_yes("bought", "the rest of a season is paid out", one > 0)
 	_say("bought", "... once, on two phones", one, Acct.sum(Acct.merged(docs2[0], docs2[1]), Acct.COIN))
+	Cal.fake = []
 	# days of monthly gems that nobody took are not lost when it is bought again after a while
-	Acct.d = Acct._clean({"moon": {"buys": {"old": Cal.today() - 50}, "last": Cal.today() - 45}})
+	Acct.d = Acct._clean({"moon": {"buys": {"old": Cal.today() - 50}, "took": {"old": 6}}})
 	Iap.grant("moon", "new")
 	_say("bought", "monthly gems: 24 old days and today", 25, Iap.moon_due())
 	Iap.take_moon()
@@ -335,7 +338,7 @@ func _first() -> void:
 	Acct.give(Acct.COIN, 500)
 	Save.lands[0].jobs["ninja"] = 14
 	Save.seen_enemies["brute"] = true
-	Skins.take(&"face_smile")
+	Skins.take(&"face_cat")
 	Save.put_run(1, _run(Acct.new_id(), Cal.now() - 50))
 	_yes("first", "the first sync", await _sync())
 	_yes("first", "it is a guest with an id and a token", Net.id != "" and Net._token != "" and Net.login == "")
@@ -355,7 +358,7 @@ func _first() -> void:
 	_use("B")
 	r = await _call(func(done: Callable) -> void: Net.log_in(id, "a good password", done))
 	_yes("first", "a phone nobody has played on logs in without a question", r.ok and not r.has("choose") and not Net.asking)
-	_say("first", "... and has everything", [500, 14, true, true, 1], [Acct.coins(), Save.reached(1), Save.enemy_seen(&"brute"), Skins.owns(&"face_smile") and Skins.worn(Skins.FACE) == &"face_smile", Save.saved().size()])
+	_say("first", "... and has everything", [500, 14, true, true, 1], [Acct.coins(), Save.reached(1), Save.enemy_seen(&"brute"), Skins.owns(&"face_cat") and Skins.worn(Skins.FACE) == &"face_cat", Save.saved().size()])
 	_yes("first", "... and nothing to send back", await _sync() and Net._rev == int(_phones.A._rev))
 	r = await _call(func(done: Callable) -> void: Net.make_id(_name(), "a good password", done))
 	_say("first", "an account has one ID", "linked", String(r.get("error", "")))
@@ -464,13 +467,13 @@ func _runs() -> void:
 
 func _dress() -> void:
 	_use("A")
-	Skins.take(&"shoes_rain")
+	Skins.take(&"shoes_cloud")
 	Skins.wear(Skins.FACE, &"face_smile")
 	await _sync()
 	_use("B")
 	Cloud.worn_at -= 5
 	await _sync()
-	_say("dress", "B puts on what A has put on", &"shoes_rain", Skins.worn(Skins.SHOES))
+	_say("dress", "B puts on what A has put on", &"shoes_cloud", Skins.worn(Skins.SHOES))
 	Skins.wear(Skins.SHOES, &"")
 	Cloud.build(Net._line)
 	Cloud.worn_at += 5                       # (some seconds later)
@@ -478,7 +481,7 @@ func _dress() -> void:
 	_use("A")
 	await _sync()
 	_say("dress", "A takes off what B has taken off", [&"", &"face_smile"], [Skins.worn(Skins.SHOES), Skins.worn(Skins.FACE)])
-	_yes("dress", "... and still owns it", Skins.owns(&"shoes_rain"))
+	_yes("dress", "... and still owns it", Skins.owns(&"shoes_cloud"))
 
 
 func _res(rid: String, stage: int) -> Dictionary:

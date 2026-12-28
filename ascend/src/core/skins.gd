@@ -102,6 +102,7 @@ const LIST: Array[Dictionary] = [
 
 static var _row: Dictionary = {}             # id -> its row of LIST
 static var _owned: Dictionary = {}           # id -> true (the free ones do not stand in it)
+static var turn: int = 0                     # goes up whenever that changes: who works something out from it knows when it is stale
 static var _worn: Array[StringName] = [&"", &"", &"", &""]
 static var _dress: SkinLook.Dress = null     # how he looks now (null = to be put together again)
 
@@ -188,15 +189,16 @@ static func worn(slot: int) -> StringName:
 
 
 ## The skin becomes the account's (bought, earned, given: every way ends here), and he puts it on unless `put_on` is false.
-## False = there is no such skin, or it was owned already. Whether it could also be stored says Save.stored: a purchase
-## must not be closed with the store before that is true.
+## False = there is no such skin, or it was owned already. It is kept with the next write: whoever sells or gives it writes once,
+## when all that belongs to it is done (a file written in between would hold the one half of it only).
 static func take(id: StringName, put_on: bool = true) -> bool:
 	if row(id).is_empty() or owns(id):
 		return false
 	_owned[id] = true
+	turn += 1
 	if put_on:
 		_put(int(row(id).slot), id)
-	Save.write()
+	Save.soil()
 	return true
 
 
@@ -243,6 +245,7 @@ static var _foreign: Array[String] = []
 ## owned: they are everybody's now and are not written again.)
 static func unpack(own: Variant, on: Variant) -> void:
 	_owned = {}
+	turn += 1
 	_foreign.clear()
 	_worn = [&"", &"", &"", &""]
 	if own is Dictionary:

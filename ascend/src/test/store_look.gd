@@ -133,7 +133,7 @@ func _main() -> void:
 		# all sorts of things owned: the monthly gems with three days waiting, no ads, everything of the day bought, the gifts taken
 		Acct.d.noads = 1
 		Iap.grant("moon", "look_moon")
-		Acct.d.moon.last = int(Acct.d.moon.last) - 3
+		Acct.d.moon.buys["look_moon"] = Cal.today() - 2
 		for id in Shop.offers().slice(0, 2):
 			Skins.take(id, false)
 		for i in 3:
@@ -156,7 +156,7 @@ func _main() -> void:
 		Season.gain(Season.LEVEL_XP * 11 + Season.LEVEL_XP / 2)
 		Season.claim(1, false)
 		await _page(&"season", {}, "season_rows", 700.0)
-		Season.open_paid()
+		Iap.grant("season", "look_season")
 		Season.claim(1, true)
 		await _page(&"season", {}, "season_paid", 560.0)
 		Season.gain(99999)

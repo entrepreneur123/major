@@ -29,10 +29,11 @@ static var _packed: Dictionary = {}    # rid -> [at, z]: a run that has not chan
 
 static func build(line: String) -> Dictionary:
 	Season.roll()
+	Acct.fold()
 	var skins := Skins.pack()
 	if skins.worn != worn:
 		worn = skins.worn
-		worn_at = Cal.now()
+		worn_at = maxi(Cal.now(), worn_at + 1)       # (a clock that was set back: it is still the later choice)
 	var runs: Array = []
 	for n in range(1, Save.SLOTS + 1):
 		var d := Save.slot_run(n)

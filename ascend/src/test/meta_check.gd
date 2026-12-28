@@ -9,6 +9,9 @@ extends Node
 ##                goes below zero; with no room on the disk a purchase is there whole or not at all
 ##   --mc=days    midnight, Monday and the season in every time zone; a clock that is set back, ahead and to and fro; which quests are
 ##                asked: the same all day and for everybody, others tomorrow
+##   --mc=once    what is given once is given once: on two phones that do not see each other, with the clock four weeks ahead and back again,
+##                in a season that is closed twice; a date that cannot be wins over nothing; the monthly gems pay every day that was sold;
+##                every feat to its last step, with the skins; the price he was told is the price he pays
 ##   --mc=pages   the three pages under a finger: every way through them, what they give, choose and throw away
 ##   --mc=fight   (a bot) what the quests count is what happened in the fight, and the coins of a run are the sum of its stages
 ##   --mc=paid    (a bot) a run that was cut off at any moment around a win pays that stage once; a run that is over stays over
@@ -42,7 +45,7 @@ func _main() -> void:
 	_p = _w.player
 	_d = _w.director
 	_r.seed = int(G.args.get("seed", "1"))
-	for part in String(G.args.get("mc", "doc,money,days,pages")).split(",", false):
+	for part in String(G.args.get("mc", "doc,money,days,once,pages")).split(",", false):
 		_fresh()
 		await call("_mc_" + part)
 	Cal.fake = []
@@ -117,11 +120,12 @@ func _junk() -> Variant:
 func _full_doc() -> Dictionary:
 	var day := Cal.today()
 	return Acct._clean({
-		"w": {"coin": {"phoneone": [9000, 3000], "phonetwo": [500, 100]}, "gem": {"phoneone": [400, 100]}},
+		"w": {"coin": {"phoneone": [9000, 3000], "phonetwo": [500, 100], "s1_f1": [150, 0], "c_pirate": [0, 3000]}, "gem": {"phoneone": [400, 100], "o_GPA.2": [300, 0]}},
 		"chars": {"pirate": 1, "ninja": 1}, "orders": {"GPA.1": "gems_s"}, "done": {"stage_0": 1}, "ended": {"aa": day}, "paid": {"bb": [4, 90]},
 		"stats": {"stage": {"phoneone": 70, "phonetwo": 9}, "kill": {"phoneone": 1500}}, "best": {"reach1": 22, "combo": 90},
 		"day": {"n": day, "c": {"stage": 50}, "got": {}}, "week": {"n": Cal.week_of(day), "c": {"stage": 60}, "got": {"j_boxer": 1}},
-		"season": {"n": Cal.season_of(day), "xp": 420, "paid": true, "got": {"f1": 1}}, "moon": {"until": day + 9, "last": day - 1}, "noads": true, "job": "ninja", "job_at": 77,
+		"season": {"n": Cal.season_of(day), "xp": 420, "paid": true, "got": {"f1": 1}}, "past": {"7": {"n": 7, "xp": 90, "paid": false, "got": {}}},
+		"moon": {"buys": {"GPA.2": day - 4}, "took": {"GPA.2": 2}}, "noads": true, "job": "ninja", "job_at": 77,
 	})
 
 
@@ -587,6 +591,346 @@ func _clocks() -> void:
 	var t := Cal.now()
 	_yes("a run left before midnight: %s; earlier today: %s; long ago: %s; to come: %s" % [Cal.ago(t - 1200), Cal.ago(t - 300), Cal.ago(t - 3 * Cal.DAY), Cal.ago(t + 999)],
 		Cal.ago(t - 1200) == "어제 23:50" and Cal.ago(t - 300) == "오늘 00:05" and Cal.ago(t - 3 * Cal.DAY) == "3일 전" and Cal.ago(t + 999) == "방금")
+
+
+# --- once -------------------------------------------------------------------------------------------------------------------
+
+## Everything that can be taken today, taken. Returns what the wallet holds then.
+func _take_all() -> Array:
+	for q in Quests.daily():
+		Quests.claim(&"day", q.id)
+	for q in Quests.weekly():
+		Quests.claim(&"week", q.id)
+	for id: StringName in Chars.QUEST:
+		Chars.claim(id)
+	for i in 5:
+		for f in Quests.feats():
+			Quests.claim_feat(f.id)
+	Season.claim_all()
+	Iap.take_moon()
+	Ads.take_double("a_run", 412)
+	return [_coins_in(Acct.d), _coins_in(Acct.d, Acct.GEM)]
+
+
+## A day on which there is much to be taken.
+func _rich_day() -> void:
+	for ev: StringName in [&"stage", &"kill", &"boss", &"clean", &"fast", &"prism", &"run"]:
+		Quests.note(ev, 200000)
+	for id in ["knight", "gunner", "boxer", "chain"]:
+		Quests.week().got[Quests.JOB_MARK + id] = 1
+	Acct.raise_best("reach1", 50)
+	Acct.raise_best("reach2", 50)
+	Season.gain(Season.LEVEL_XP * 12)
+	Iap.grant("moon", "GPA.moon")
+	Iap.grant("season", "GPA.pass")
+
+
+## The app is started anew: what is in memory is gone, and nobody has said yet what day it is.
+func _anew() -> void:
+	Acct.d = _disk()
+	Cal.sure = false
+	Cal.offset = 0.0
+
+
+func _mc_once() -> void:
+	Skins.unpack({}, {})
+	_once_phones()
+	_once_clock()
+	_once_ahead()
+	_once_moon()
+	_once_feats()
+	_once_fold()
+	await _once_asked()
+	Skins.unpack({}, {})
+
+
+func _once_phones() -> void:
+	_at(2027, 1, 20, 12, 0, 0, 540)
+	_rich_day()
+	var base := Acct.d.duplicate(true)
+	var had := [_coins_in(base), _coins_in(base, Acct.GEM)]
+	var one := _take_all()
+	var a := Acct.d
+	_yes("there is much to be taken: %d coins, %d gems" % [one[0] - had[0], one[1] - had[1]], one[0] - had[0] > 9000 and one[1] - had[1] > 2500)
+	_yes("... and nothing is left then", _take_all() == one and Quests.waiting() == 0 and Season.waiting() == 0 and Iap.moon_due() == 0)
+	# (the second phone has not heard of it, nor has it the skins)
+	Skins.unpack({}, {})
+	Acct.d = base.duplicate(true)
+	Acct.dev = "phonetwo"
+	var two := _take_all()
+	Acct.take_in(a)
+	_yes("both phones took all of it before they heard of each other: %s, once it is %s" % [[_coins_in(Acct.d), _coins_in(Acct.d, Acct.GEM)], one], two == one and [_coins_in(Acct.d), _coins_in(Acct.d, Acct.GEM)] == one)
+	# bought on both
+	_fresh()
+	_at(2027, 1, 20, 12, 0, 0, 540)
+	Skins.unpack({}, {})
+	Acct.give(Acct.COIN, 9000)
+	Acct.give(Acct.GEM, 2000)
+	base = Acct.d.duplicate(true)
+	var skin: StringName = Shop.offers()[0]
+	var sides: Array[Dictionary] = []
+	for dev: String in ["phoneone", "phonetwo"]:
+		Acct.d = base.duplicate(true)
+		Acct.dev = dev
+		Skins.unpack({}, {})
+		Chars.buy(&"archer")
+		Chars.buy(JobDB.playable().filter(func(id: StringName) -> bool: return JobDB.rarity(id) == Rarity.PRISM)[0])
+		Shop.buy_skin(skin)
+		sides.append(Acct.d)
+	var m := Acct.merged(sides[0], sides[1])
+	_yes("two characters and a skin bought on both phones are paid for once: %d coins, %d gems" % [_coins_in(m), _coins_in(m, Acct.GEM)],
+		_coins_in(sides[0]) < 9000 and _coins_in(m) == _coins_in(sides[0]) and _coins_in(m, Acct.GEM) == _coins_in(sides[0], Acct.GEM) and m.chars.size() == 2)
+	# the same order handed out on both, and an ad seen on each
+	for i in 2:
+		Acct.d = base.duplicate(true)
+		Acct.dev = ["phoneone", "phonetwo"][i]
+		Iap.grant("gem_450", "GPA.7")
+		Ads.take_gift()
+		Ads.take_gift()
+		sides[i] = Acct.d
+	Acct.d = Acct.merged(sides[0], sides[1])
+	_yes("an order both phones found is paid once: %d gems" % Acct.gems(), Acct.gems() == 2450)
+	_yes("two gifts seen on each are four, and then there is none left today: %d coins" % Acct.coins(), Acct.coins() == 9000 + 4 * Ads.GIFT_COINS and Ads.gifts_left() == 0)
+
+
+## The clock stands a season ahead, and is right again.
+func _once_clock() -> void:
+	for told: bool in [false, true]:
+		_fresh()
+		_at(2027, 1, 20, 12, 0, 0, 540)
+		Skins.unpack({}, {})
+		Season.gain(2500)
+		Iap.grant("season", "GPA.pass")
+		Season.claim(3, true)
+		Save.write()
+		var sums: Array = []
+		var bad := ""
+		for i in 4:
+			_anew()
+			Cal.fake[0] += 28 * Cal.DAY
+			if told:
+				Cal.heard(Cal.fake[0])                # (he moves it while the app is in the back: what the server said is wrong from then on)
+			if Season.number() != 2 or Season.level() != i or Season.paid():
+				bad += "ahead: season %d level %d paid %s  " % [Season.number(), Season.level(), Season.paid()]
+			Season.gain(100)
+			Save.write()
+			_anew()
+			Cal.fake[0] -= 28 * Cal.DAY
+			Cal.heard(Cal.fake[0])
+			if Season.number() != 1 or int(Season.now().xp) != 2500 or not Season.paid() or Season.waiting() != 0 or Iap.has("season") != true:
+				bad += "back: season %d xp %d paid %s waiting %d  " % [Season.number(), Season.now().xp, Season.paid(), Season.waiting()]
+			sums.append([_coins_in(Acct.d), _coins_in(Acct.d, Acct.GEM)])
+			Save.write()
+		_yes("four weeks ahead and back, four times: the season is as he left it (%s)" % bad, bad == "")
+		_yes("... and what it owed came in once: %s" % str(sums), sums[0] == sums[3] and int(sums[0][0]) > 5000)
+		_anew()
+		Cal.fake[0] += 28 * Cal.DAY
+		_yes("when that season comes, what he played for then is there: %d" % int(Season.now().xp), Season.number() == 2 and int(Season.now().xp) == 400)
+	# day by day into the future, and the days come: each is paid once
+	_fresh()
+	_at(2027, 1, 20, 12, 0, 0, 540)
+	Save.write()
+	for i in 10:
+		for k in Ads.GIFTS:
+			Ads.take_gift()
+		_do_all()
+		Cal.fake[0] += Cal.DAY
+	var ten := Acct.coins()
+	Cal.fake[0] -= 10 * Cal.DAY
+	Cal.heard(Cal.fake[0])
+	var n := 0
+	for i in 10:
+		n += _do_all() + Ads.take_gift()
+		Cal.fake[0] += Cal.DAY
+	_yes("ten days taken ahead of time are not paid again when they come (%d coins, had %d)" % [Acct.coins(), ten], n == 0 and ten > 0 and Acct.coins() == ten)
+	_yes("... the eleventh is", _do_all() == 3 and Ads.gifts_left() == Ads.GIFTS)
+
+
+## A date weeks ahead has reached the cloud. It must win over nothing.
+func _once_ahead() -> void:
+	_fresh()
+	_at(2027, 1, 20, 12, 0, 0, 540)
+	var base := Acct.d.duplicate(true)
+	Cal.fake[0] += 90 * Cal.DAY
+	Quests.note(&"stage", 1)
+	Season.gain(10)
+	Acct.end_run("a_far_run")
+	Iap.grant("moon", "GPA.far")
+	var cloud := Acct.d.duplicate(true)
+	Cal.fake[0] -= 90 * Cal.DAY
+	Cal.heard(Cal.fake[0])
+	Acct.d = base
+	var bad := ""
+	for i in 3:
+		Quests.note(&"stage", 20)
+		Season.gain(500)
+		Acct.end_run("a_run_%d" % i)
+		if i == 1:
+			Iap.grant("season", "GPA.p")
+		Acct.take_in(cloud)
+		cloud = Acct.d.duplicate(true)
+		if int(Quests.day().c.stage) != 20 * (i + 1) or int(Quests.week().c.stage) != 20 * (i + 1) or int(Season.now().xp) != 500 * (i + 1) or Season.paid() != (i > 0):
+			bad = "round %d: %s %s xp %d paid %s" % [i, Quests.day().c, Quests.week().c, Season.now().xp, Season.paid()]
+	_yes("a day three months ahead in the cloud takes nothing from today, this week and this season (%s)" % bad, bad == "")
+	_yes("... no run that is over is forgotten for it", ["a_run_0", "a_run_1", "a_run_2", "a_far_run"].all(Acct.run_ended))
+	_yes("... and gems bought on such a day begin today: %d days, %d due" % [Iap.moon_left(), Iap.moon_due()], Iap.moon_left() == Iap.MOON_DAYS and Iap.moon_due() == 1)
+	_yes("... what was played for then waits for its time", int(Acct.d.past.get(str(Cal.season_of(Cal.today() + 90)), {}).get("xp", 0)) == 10)
+
+
+func _once_moon() -> void:
+	# his month is over with some days left there; he takes them and buys the next at once
+	_fresh()
+	_at(2027, 3, 1, 12, 0, 0, 540)
+	Iap.grant("moon", "m1")
+	for i in 25:
+		Iap.take_moon()
+		Cal.fake[0] += Cal.DAY
+	Cal.fake[0] += 8 * Cal.DAY
+	_yes("the five days he missed lie there", Iap.take_moon() == 5 * Iap.MOON_DAY and Iap.moon_left() == 0)
+	Iap.grant("moon", "m2")
+	_yes("bought again on that day: it begins that day (%d due)" % Iap.moon_due(), Iap.moon_due() == 1)
+	_yes("... and pays all its days", _moon_days(40) == Iap.MOON_DAYS)
+	# the clock stood 90 days ahead once
+	_fresh()
+	_at(2027, 3, 1, 12, 0, 0, 540)
+	Iap.grant("moon", "m1")
+	Cal.fake[0] += 90 * Cal.DAY
+	Iap.take_moon()
+	Cal.fake[0] -= 90 * Cal.DAY
+	Cal.heard(Cal.fake[0])
+	_yes("taken with the clock 90 days ahead: nothing more of that month", _moon_days(31) == 0)
+	Iap.grant("moon", "m2")
+	_yes("... the month he buys after it pays all its days", _moon_days(40) == Iap.MOON_DAYS)
+	_yes("... in all what was sold: %d gems" % Acct.gems(), Acct.gems() == 2 * (Iap.MOON_NOW + Iap.MOON_DAY * Iap.MOON_DAYS))
+
+
+## So many days go by, each with a look at the shop. Returns for how many of them the monthly gems paid.
+func _moon_days(n: int) -> int:
+	var gems := 0
+	for i in n:
+		gems += Iap.take_moon()
+		Cal.fake[0] += Cal.DAY
+		Cal.heard(Cal.fake[0])
+	return gems / Iap.MOON_DAY
+
+
+## Every feat to its last step. The skins that are to be had nowhere else come with the step they stand at, not worn, and stay.
+func _once_feats() -> void:
+	_fresh()
+	Skins.unpack({}, {})
+	_at(2027, 3, 9, 12, 0, 0, 540)
+	_rich_day()
+	Acct.d.w.gem = {}
+	for id in JobDB.playable():
+		Acct.d.chars[String(id)] = 1
+	var bad := ""
+	var steps := 0
+	var skins := {}
+	for turn in 6:
+		for f in Quests.feats():
+			var row: Dictionary = Quests.FEATS.filter(func(r: Dictionary) -> bool: return r.id == f.id)[0]
+			var skin: StringName = row.skin[1] if not f.over and row.has("skin") and int(row.skin[0]) == int(f.step) else &""
+			var had := skin != &"" and Skins.owns(skin)
+			var pay := Quests.claim_feat(f.id)
+			if pay.is_empty() != bool(f.over) or StringName(pay.get("skin", &"")) != skin or had or (skin != &"" and not Skins.owns(skin)):
+				bad += "%s step %d: %s  " % [f.id, f.step, pay]
+			steps += 0 if pay.is_empty() else 1
+			if skin != &"":
+				skins[skin] = f.id
+	var all := 0
+	var gems := 0
+	for f in Quests.FEATS:
+		all += (f.steps as Array).size()
+		for n: int in f.gem:
+			gems += n
+	_yes("every step of every feat pays once: %d, %d gems (%s)" % [steps, Acct.gems(), bad], bad == "" and steps == all and Acct.gems() == gems)
+	var quest := Skins.LIST.filter(func(r: Dictionary) -> bool: return r.from == &"quest").map(func(r: Dictionary) -> StringName: return r.id)
+	_yes("the skins that only a quest gives: %d, each by one feat" % quest.size(), quest.size() == skins.size() and quest.all(func(id: StringName) -> bool: return skins.has(id) and Quests.skin_feat(id) != ""))
+	_yes("... none is put on him without being asked", range(Skins.SLOTS).all(func(s: int) -> bool: return Skins.worn(s) == &""))
+	var cf := ConfigFile.new()
+	cf.load(Save.PATH)
+	_yes("... and they are on the disk", quest.all(func(id: StringName) -> bool: return (cf.get_value("skins", "owned", {}) as Dictionary).has(String(id))))
+
+
+## Two years of play: the document stays small, the sums stay right, and a phone that comes back with old rows brings nothing twice.
+func _once_fold() -> void:
+	_fresh()
+	_at(2027, 1, 4, 12, 0, 0, 540)
+	Cal.heard(Cal.fake[0])
+	var coins := 0
+	var old := {}
+	var most := 0
+	var then := 0
+	for i in 730:
+		for ev: StringName in [&"stage", &"kill", &"boss", &"clean", &"fast", &"prism", &"run"]:
+			Quests.note(ev, 2000)
+		for q in Quests.daily():
+			coins += int(Quests.claim(&"day", q.id).get("coin", 0))
+		for q in Quests.weekly():
+			coins += int(Quests.claim(&"week", q.id).get("coin", 0))
+		coins += Ads.take_gift() + Ads.take_gift() + Ads.take_gift()
+		for n in 4:
+			coins += Quests.stage_won({"land": 1, "stage": 20, "job": "knight", "boss": false, "time": 30.0, "hurt": 1, "hp": 0.9, "kills": 4, "combo": 3, "best": 50, "rid": "%016x" % (i * 4 + n)})
+			Acct.end_run("%016x" % (i * 4 + n))
+		if i == 100:
+			old = Acct.d.duplicate(true)
+		Cal.fake[0] += Cal.DAY
+		Cal.heard(Cal.fake[0])
+		Season.roll()
+		then = _coins_in(Acct.d)
+		Acct.fold()
+		if _coins_in(Acct.d) != then:
+			break
+		most = maxi(most, JSON.stringify(Acct.d).length())
+	_yes("folding the old rows changes no sum", _coins_in(Acct.d) == then)
+	_yes("two years of play: the account is never longer than %d bytes" % most, most < 60000)
+	var had := _coins_in(Acct.d)
+	Acct.take_in(old)
+	_yes("a phone comes back with the rows of long ago: %d, was %d" % [_coins_in(Acct.d), had], _coins_in(Acct.d) == had)
+	Acct.take_in(old)
+	_yes("... a second time too", _coins_in(Acct.d) == had)
+
+
+## He says yes, and in that moment the day is over.
+func _once_asked() -> void:
+	_fresh()
+	Skins.unpack({}, {})
+	_at(2027, 3, 9, 23, 59, 30, 540)
+	Acct.give(Acct.COIN, 50000)
+	Acct.give(Acct.GEM, 5000)
+	G.ui.go_title()
+	G.ui.open_page(&"shop", {"tab": &"offers"})
+	await _wait(0.6)
+	var id: StringName = Shop.offers()[0]
+	var p := Shop.skin_price(id)
+	G.ui.screen.call(&"_skin", id)
+	await _wait(0.4)
+	Cal.fake[0] += 60
+	G.ui._top().call(&"_answer", true)
+	await _wait(1.4)
+	_yes("the price he was told is over: nothing is taken, nothing given", not Skins.owns(id) and Acct.have(p.cur) == (50000 if p.cur == Acct.COIN else 5000))
+	_yes("... the page says so and shows the new day's offers", String(G.ui.screen._said.words) != "" and G.ui.screen._cards.any(func(c: Dictionary) -> bool: return c.id == Shop.offers()[0]))
+	# the pass, paid for in the last minute of a season
+	_fresh()
+	_at(2027, 1, 24, 23, 59, 30, 540)
+	Season.gain(2500)
+	G.ui.open_page(&"season")
+	await _wait(0.5)
+	G.ui.screen.call(&"_pay")
+	await _wait(0.4)
+	Cal.fake[0] += 45
+	G.ui._top().call(&"_end", true)
+	await _wait(0.4)
+	var skins := range(1, 26).filter(func(lv: int) -> bool: return Season.PAID_SKIN.has(lv)).all(func(lv: int) -> bool: return Skins.owns(Season.reward(lv, true, 1).skin))
+	_yes("a pass bought in the last minute of season 1 gives what the page promised (%d coins)" % Acct.coins(), Season.number() == 2 and Acct.d.passes.values() == [1] and Acct.coins() > 5000 and skins)
+	_yes("... and season 2 has none, and can be bought", not Season.paid() and not Iap.has("season") and String(G.ui.screen._title) == "시즌 2")
+	# another account with as many skins
+	_fresh()
+	Skins.unpack({"face_mustache": true}, {})
+	id = Shop.offers()[0]
+	Skins.unpack({String(id): true}, {})
+	_yes("logged in to an account that owns what was on offer: it is not offered", not id in Shop.offers())
+	G.ui.go_title()
 
 
 # --- the pages -----------------------------------------------------------------------------------------------------------

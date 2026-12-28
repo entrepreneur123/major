@@ -3,8 +3,9 @@ class_name Season
 ## Every level has a reward for everybody and another for those who bought this season's pass (Iap "season"). Bought late, the
 ## pass gives everything up to the level reached at once.
 ##
-## A reward is taken by the player (claim). What he had reached but not taken when the season ends is given to him then (roll): nobody
-## loses what he played for.
+## A reward is taken by the player (claim). What he had reached but not taken when the season ends is given to him then (close): nobody
+## loses what he played for. Each reward stands in the wallet under its own name ("s3_f7"), so none is paid twice, however often a
+## season is closed: by each of his phones, or because the date was wrong once.
 ##
 ## The skins are the season's own (Skins.season_skins of Cal.season_set): FREE_SKIN of them on the free side, the others on the
 ## paid one. When a season's skins come round again and he has one already, he gets SKIN_GEMS in its place.
@@ -48,12 +49,6 @@ static func paid() -> bool:
 	return bool(now().paid)
 
 
-## The pass is bought (Iap).
-static func open_paid() -> void:
-	now().paid = true
-	Acct.touch()
-
-
 ## What a level gives: {"cur", "n"} or {"skin", "cur", "n"} (the gems he gets if he has it).
 static func reward(lv: int, on_paid: bool, season: int = 0) -> Dictionary:
 	var which := PAID_SKIN if on_paid else FREE_SKIN
@@ -69,6 +64,11 @@ static func reward(lv: int, on_paid: bool, season: int = 0) -> Dictionary:
 
 static func _key(lv: int, on_paid: bool) -> String:
 	return ("p%d" if on_paid else "f%d") % lv
+
+
+## The name in the wallet of what is paid once in the season of that day (Acct "w").
+static func row_of(day: int, what: String) -> String:
+	return "s%d_%s" % [Cal.season_of(day), what]
 
 
 static func got(lv: int, on_paid: bool) -> bool:
@@ -107,10 +107,11 @@ static func waiting() -> int:
 static func _give(s: Dictionary, lv: int, on_paid: bool) -> void:
 	s.got[_key(lv, on_paid)] = 1
 	var r := reward(lv, on_paid, int(s.n))
+	var what := "s%d_%s" % [int(s.n), _key(lv, on_paid)]
 	if r.has("skin") and not Skins.owns(r.skin):
 		Skins.take(r.skin, false)
-		return
-	Acct.give(r.cur, int(r.n))
+	elif not Acct.paid_for(what):
+		Acct.give(r.cur, int(r.n), what)
 
 
 static func _rest(s: Dictionary) -> int:
@@ -124,19 +125,27 @@ static func _rest(s: Dictionary) -> int:
 	return n
 
 
-## A new season has begun: what was reached in the old one is given out, then the count starts anew. (The day comes from Quests.day(), which
-## writes it down: a clock that jumps ahead and back again must not bring the old season back, empty and without its bought pass.)
+## A new season has begun: the old one goes to the others he has played in (Acct "past"), and the count starts anew. Or the date was wrong
+## and is right again: then the season it is now is found there as he left it. (The day comes from Quests.day(), which writes it down.)
 static func roll() -> void:
 	var n := Cal.season_of(int(Quests.day().n))
 	var s: Dictionary = Acct.d.season
 	if int(s.n) == n:
 		return
-	Acct.d.season = {"n": n, "xp": 0, "paid": false, "got": {}}
+	var past: Dictionary = Acct.d.past
 	if int(s.n) > 0:
-		var me := Acct.dev
-		Acct.dev = "s%d" % int(s.n)       # (written down under the season's name: each of his phones closes it, and it is paid once)
-		var some := _rest(s) > 0
-		Acct.dev = me
-		if some:
-			Save.news.append("지난 시즌에 받지 않은 보상을 모두 넣어 두었습니다")
+		past[str(int(s.n))] = s
+	Acct.d.season = past.get(str(n), {"n": n, "xp": 0, "paid": false, "got": {}})
+	past.erase(str(n))
+	Acct.settle(Acct.d)                       # (whether its pass is his follows from what he has bought)
+	close()
 	Save.soil()
+
+
+## Everything that was reached in the seasons before this one and not taken.
+static func close() -> void:
+	var some := 0
+	for s: Dictionary in Acct.d.past.values():
+		some += _rest(s) if int(s.n) < int(Acct.d.season.n) else 0
+	if some > 0:
+		Save.news.append("지난 시즌에 받지 않은 보상을 모두 넣어 두었습니다")
