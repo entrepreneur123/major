@@ -4,8 +4,8 @@ export const LANDS = 8; //        Land.COUNT
 export const STAGES = 50; //      Land.STAGES
 export const STARTS = [1, 13]; // a run begins at stage 1, or at Land.SKIP in a finished land
 const STAGE_MOST = 120 + 40; //   s: the round's limit (Director.ROUND_LIMIT), and room for its beginning, its end and a revival
-export const STAGE_LEAST = 3; //  s a stage takes at least, over the whole run (measured: README)
-const LATE = 15; //               s the ticket may have been under way, and the clocks may differ
+export const STAGE_LEAST = 5; //  s a stage takes at least, over the whole run (README: an unhurt bot with the strongest jobs needs 11 for its quickest)
+const LATE = 20; //               s the ticket may have been under way (net.gd: TICKET), and what the clocks may differ
 
 /** The order of the ranking in one number, the smallest first: the higher stage, then the shorter time. The last stage WON is one more. */
 export function rankKey(stage: number, won: boolean, secs: number): number {

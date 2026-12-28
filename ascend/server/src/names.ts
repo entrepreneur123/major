@@ -23,7 +23,7 @@ const IN: string[] = [
 ];
 const WHOLE: string[] = ["ass", "sex", "sexy", "cum", "tit", "tits", "fag", "gay", "spic", "coon", "anal", "anus", "gm", "mod", "dev", "system", "root", "null", "undefined", "느금마", "애자", "운영", "관리", "공지", "없음"];
 // words that hold one of the above and mean no harm
-const FINE: string[] = ["peacock", "hancock", "cocktail", "cockpit", "dickens", "grape", "drape", "보지마", "보지말", "자지마", "자지말", "자위대", "애미야", "수박씨발"];
+const FINE: string[] = ["peacock", "hancock", "cocktail", "cockpit", "dickens", "grape", "drape", "보지마", "보지말", "자지마", "자지말", "자위대", "애미야", "수박씨발라"];
 
 const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "9": "g" };
 

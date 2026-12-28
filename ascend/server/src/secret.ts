@@ -32,7 +32,8 @@ export function newToken(): string {
 
 // --- the password ------------------------------------------------------------------------------------------------------------
 
-/** The most rounds Workers do in one call (more is refused by the runtime). Stored with each password, so it can be raised later. */
+/** The most rounds Workers are known to do in one call; the runtime on this machine does more (README: 비밀번호). About 17 ms of CPU, more
+ *  than the Free plan's 10 ms a request. Stored with each password, so it can be changed at any time: the old ones go on working. */
 export const ITER = 100_000;
 
 export interface Pass {
