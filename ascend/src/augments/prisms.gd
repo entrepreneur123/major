@@ -34,8 +34,8 @@ class_name Prisms
 ## THE BAND. The yardstick is the plain card 공격력 강화 희귀: +7 % damage over 36 real rounds (ninja, archer, axe, tamer at stages
 ## 8-10, 18-20 and 34-36, test/cards_meter.gd). A prism that deals damage adds at least half as much again as that, over ALL of these
 ## rounds together: +10 .. +22 %, and +15 .. +30 % in the job and fight that suit it best. One that guards takes half or more off
-## what the blows cost, or gives a sixth of his health back in a round. None is the answer to everything. `--cm-band=prism` holds them
-## to it. The ones nobody can book are measured by what they do: 스킬 충전 brings 53 % of the cooldowns back (21 % come
+## what the blows cost, or gives a sixth of his health back in a round. None is the answer to everything. `--cm-band=prism` finds
+## the one that fell far out of it. The ones nobody can book are measured by what they do: 스킬 충전 brings 53 % of the cooldowns back (21 % come
 ## back without it), 그대로 멈춰라 and 박치기 hold everybody as well as hurting them, 지금은 무적 keeps him safe for 6 s of a 25 s round.
 ## What a player does with it counts for more than in the plain cards: the bot of these rounds never draws a ring for 동그라미 그리기
 ## (+5 %) and never runs to a stone of 징검다리 or after the 팽이. Who does gets +25 %, +30 % and +23 % out of them

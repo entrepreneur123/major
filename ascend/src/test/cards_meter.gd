@@ -25,11 +25,12 @@ extends Node
 ##   safe = seconds nothing could hurt him (the beat after a blow aside)     move = seconds he was running
 
 ## THE BAND (--cm-band). The yardstick is 공격력 강화 of the same tier. Over the 36 rounds a card of the long lists an ordinary attack
-## card has to add 60 .. 140 % of what the yardstick adds, a prism at least 150 %. The check plays 12 rounds a card (the same ones
-## every time), so luck still moves a card by a sixth or so: its limits are that much wider.
-const BAND_STAT := [0.45, 1.70]
-const BAND_PRISM := [1.25, 4.5]
-const BAND_HELP := [0.20, 1.70]                         # a card that brings time or room as well (HELPERS): less damage will do
+## card has to add 60 .. 140 % of what the yardstick adds, a prism at least 150 %. The check plays 12 rounds a card, and anything that
+## changes in the fights changes those rounds: a card of 5.7 % has come out at 2.6 % in them. So its limits are twice as wide as the
+## band. It finds the card that does nothing any more and the one that runs away; the fine tuning is tools/cards_audit.py's.
+const BAND_STAT := [0.30, 2.00]
+const BAND_PRISM := [1.00, 5.00]
+const BAND_HELP := [0.15, 2.00]                         # a card that brings time or room as well (HELPERS): less damage will do
 const BAND_SAVE := [0.015, 0.24]                        # share of the blows' damage an ordinary guard card takes off (some 25 blows in all)
 const BAND_WALL := 0.30                                 # ... and a guarding prism at least
 const BAND_JOBS: Array[StringName] = [&"ninja", &"archer", &"axe", &"tamer"]

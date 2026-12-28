@@ -378,7 +378,9 @@ func _rule(c: Dictionary) -> void:
 		if scene == _scenes(id)[0] and Perks.CAPS.has(c.mods[0][0]):
 			# as many copies as it takes to get past the cap of the card
 			var n := int(ceil(cap / x)) + 1
-			var most := cap if id != &"killrun" else minf(cap, float(Stats.CAPS[&"move"]) / zero - 1.0)
+			var most := cap
+			if id == &"killrun" or id == &"still":                      # (... or past what a hero can have of it)
+				most = minf(cap, float(Stats.CAPS[&"move" if id == &"killrun" else &"aspd"]) / zero - 1.0)
 			_say(id, "%s x%d: the cap" % [scene, n], most * k, s * (_scene(id, n, scene) / zero - 1.0), 0.004)
 
 
@@ -1170,10 +1172,18 @@ func _check_toy_more(id: StringName, x: float, x2: float) -> void:
 				_toys_fresh(id, n)
 				_p.input_locked = false
 				_p.position = Vector2(Cfg.ARENA.end.x - Cfg.ARENA_PAD - 60.0, Cfg.ARENA.get_center().y)
+				Pad.stick = Vector2.RIGHT
+				for i in 60:                             # (they come when he is in the air: a shooter would stop for them)
+					if _p.z > 5.0:
+						break
+					_w._step(DT)
 				var under := _dummy(Vector2(Cfg.ARENA.end.x - Cfg.ARENA_PAD - PerksToysMore.SPRING_FAR, _p.position.y + 60.0))
 				var off := _dummy(under.position + Vector2(-200.0, 0.0))
-				Pad.stick = Vector2.RIGHT
-				_run(0.9)
+				var spot := under.position
+				for i in 42:
+					if _toy_dealt.is_empty():
+						under.position = spot            # (a pistol would push it away)
+					_w._step(DT)
 				Pad.stick = Vector2.ZERO
 				_say(id, "comes down on one, in ATK x%d" % n, _second(id) * n, (_toy_dealt[0] if not _toy_dealt.is_empty() else 0.0) / _p.atk(), 0.01)
 				_say(id, "... and on nobody else x%d" % n, 1.0, float(_toy_who == [under.get_instance_id()] and off.hp == off.max_hp))

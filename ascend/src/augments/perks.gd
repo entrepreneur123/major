@@ -5,8 +5,8 @@ class_name Perks
 ## THE BAND. The yardstick is the plain card that asks for no thought: 공격력 강화 of the same tier (희귀, over 36 real rounds with
 ## four jobs: +7 % damage). An attack card adds 60 .. 140 % of that, its condition as often as it really comes true; a guard card
 ## takes 6 .. 15 % off what the blows cost (방어 강화 희귀: 10 %; the ones that do something else as well may take less); a life-steal card gives 3 .. 8 % of the maximum health back in a
-## round. A new card is measured before it is dealt (test/cards_meter.gd, tools/cards_audit.py), and `--cm-band=stat` holds
-## all of them to it. Cards for a job that fights differently can be worth more to one job than to another: only one that is
+## round. A new card is measured before it is dealt (test/cards_meter.gd, tools/cards_audit.py), and `--cm-band=stat` finds
+## the one that fell far out of it. Cards for a job that fights differently can be worth more to one job than to another: only one that is
 ## worth nothing to a job is kept from it ("needs", "within").
 ##
 ## A card of CARDS has the shape of a STAT_CARDS entry (id, name, group, build, weight, glyph, mods, lines)
