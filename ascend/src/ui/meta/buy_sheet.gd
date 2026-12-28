@@ -1,9 +1,9 @@
-class_name AskSheet
+class_name BuySheet
 extends UiScreen
 ## THE ONE QUESTION before something is paid for, and the kind answer when he has not enough: what it is, large; what it costs; the two
 ## answers beside each other. It lies at the bottom, where the thumb is; 닫기, a tap beside it and Android back all say no.
 ##
-##   AskSheet.open(ui, {"skin": id | "job": id | "icon": name, "title": "…", "chip": grade, "lines": ["…", …],
+##   BuySheet.open(ui, {"skin": id | "job": id | "icon": name, "title": "…", "chip": grade, "lines": ["…", …],
 ##                      "yes": "사기", "cur": Acct.COIN, "n": 700, "no": "닫기"}, func(yes: bool) -> void: …)
 ## `cur`, `n`: the price, written on the button before its word. "yes": "" = there is nothing to say yes to.
 
@@ -37,8 +37,8 @@ class Body extends Control:
 		words.call(self)
 
 
-static func open(root: Ui, about: Dictionary, done: Callable) -> AskSheet:
-	var s := AskSheet.new()
+static func open(root: Ui, about: Dictionary, done: Callable) -> BuySheet:
+	var s := BuySheet.new()
 	s._a = about
 	s._done = done
 	s._b_no = s.add_button(&"no", String(about.get("no", "닫기")))

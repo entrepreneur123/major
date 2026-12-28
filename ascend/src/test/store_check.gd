@@ -381,7 +381,7 @@ func _fingers() -> void:
 	_say(p.over == null and not Skins.owns(card.id), "a drag over a card opens nothing")
 	p.sheet.to_top()
 	await _tap(p, _on_sheet(p, card.r))
-	_say(p.over is AskSheet, "a tap on an offer asks")
+	_say(p.over is BuySheet, "a tap on an offer asks")
 	await _wait(0.4)
 	var has := [Acct.coins(), Acct.gems()]
 	p.over.back()
@@ -389,7 +389,7 @@ func _fingers() -> void:
 	_say(p.over == null and not Skins.owns(card.id) and [Acct.coins(), Acct.gems()] == has, "back says no, nothing is paid")
 	await _tap(p, _on_sheet(p, card.r))
 	await _wait(0.4)
-	await _tap(p.over, (p.over as AskSheet)._b_yes.rect.get_center())
+	await _tap(p.over, (p.over as BuySheet)._b_yes.rect.get_center())
 	_say(Skins.owns(card.id) and [Acct.coins(), Acct.gems()] != has, "yes buys it")
 	# the gift: an ad broken off, then one seen
 	var gift := p._here.filter(func(b: UiKit.Btn) -> bool: return b.id == &"gift")[0] as UiKit.Btn
@@ -415,14 +415,14 @@ func _fingers() -> void:
 	p.over.pressed_button(&"yes")
 	await _wait(0.4)
 	var who := StringName(String(b.id).substr(5))
-	_say(Chars.open(who) and p.over is AskSheet, "the character is his, and he is asked whether to play it")
+	_say(Chars.open(who) and p.over is BuySheet, "the character is his, and he is asked whether to play it")
 	p.over.pressed_button(&"yes")
 	await _frames()
 	_is(Chars.chosen(), who, "yes chooses it")
 	b = p._here[2]
 	await _tap(p, _on_sheet(p, b.rect))
 	await _wait(0.4)
-	_say(p.over is AskSheet and String((p.over as AskSheet)._a.title).contains("모자랍니다"), "too few gems: he is told how many are missing")
+	_say(p.over is BuySheet and String((p.over as BuySheet)._a.title).contains("모자랍니다"), "too few gems: he is told how many are missing")
 	p.over.pressed_button(&"yes")
 	await _frames()
 	_is(p.get("_tab"), &"gems", "... and led to where they are")

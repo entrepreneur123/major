@@ -312,7 +312,7 @@ func _skin(id: StringName) -> void:
 	if Acct.have(p.cur) < int(p.n):
 		_short(p.cur, int(p.n) - Acct.have(p.cur))
 		return
-	AskSheet.open(ui, {"skin": id, "title": Skins.name_of(id), "chip": Skins.grade_of(id), "cur": p.cur, "n": p.n,
+	BuySheet.open(ui, {"skin": id, "title": Skins.name_of(id), "chip": Skins.grade_of(id), "cur": p.cur, "n": p.n,
 		"lines": ["%s 꾸미기입니다. 겉모습만 바뀌고 능력은 그대로입니다." % Skins.SLOT_NAME[int(Skins.row(id).slot)], "사면 바로 입습니다."]}, func(yes: bool) -> void:
 			if yes and Shop.buy_skin(id):
 				_got("%s: 입었습니다" % Skins.name_of(id)))
@@ -327,7 +327,7 @@ func _char(id: StringName) -> void:
 	if not Chars.can_buy(id):
 		_short(p[0], int(p[1]) - Acct.have(p[0]))
 		return
-	AskSheet.open(ui, {"job": id, "title": JobDB.name_of(id), "chip": Rarity.PRISM, "cur": p[0], "n": p[1],
+	BuySheet.open(ui, {"job": id, "title": JobDB.name_of(id), "chip": Rarity.PRISM, "cur": p[0], "n": p[1],
 		"lines": ["%s에 %s %s개를 씁니다." % [JobDB.name_of(id), Acct.CUR_NAME[p[0]], MetaArt.num(int(p[1]))], "한 번 사면 계속 쓸 수 있습니다."]},
 		func(yes: bool) -> void:
 			if yes and Chars.buy(id):
@@ -338,7 +338,7 @@ func _char(id: StringName) -> void:
 func _welcome(id: StringName) -> void:
 	Sfx.play(&"ui_confirm")
 	G.haptic(2)
-	AskSheet.open(ui, {"job": id, "title": "%s: 이제 내 직업입니다" % JobDB.name_of(id), "yes": "이 직업으로 하기", "no": "나중에",
+	BuySheet.open(ui, {"job": id, "title": "%s: 이제 내 직업입니다" % JobDB.name_of(id), "yes": "이 직업으로 하기", "no": "나중에",
 		"lines": ["다음 판부터 이 직업으로 시작할 수 있습니다."]}, func(yes: bool) -> void:
 			if yes:
 				_char(id))
@@ -348,7 +348,7 @@ func _welcome(id: StringName) -> void:
 func _short(cur: StringName, n: int) -> void:
 	Sfx.play(&"ui_deny", 0.6)
 	var coin := cur == Acct.COIN
-	AskSheet.open(ui, {"icon": &"coins" if coin else 2, "title": "%s %s개가 모자랍니다" % [Acct.CUR_NAME[cur], MetaArt.num(n)],
+	BuySheet.open(ui, {"icon": &"coins" if coin else 2, "title": "%s %s개가 모자랍니다" % [Acct.CUR_NAME[cur], MetaArt.num(n)],
 		"yes": "퀘스트 보기" if coin or _tab == &"gems" else "보석 사기", "no": "닫기",
 		"lines": ["코인은 스테이지를 깰 때마다 나옵니다.", "퀘스트를 하면 더 많이 받습니다."] if coin
 		else ["보석은 퀘스트와 시즌 보상으로 모을 수 있습니다.", "바로 필요하면 살 수도 있습니다."]}, func(yes: bool) -> void:
