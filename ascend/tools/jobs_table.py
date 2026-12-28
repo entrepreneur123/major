@@ -8,7 +8,7 @@ health lost, + = better than the middle. With two directories: before -> after. 
 five bodies, % shorter fights, % less health lost, all stages put together; and the middle of all of them."""
 import collections, glob, json, math, os, re, statistics as st, sys
 
-GRADE = {k: g for g, ks in {"일반": "knight batter cook boxer", "희귀": "archer axe fireman fisher tamer driver", "영웅": "ninja pirate mage medic carp",
+GRADE = {k: g for g, ks in {"일반": "knight batter cook boxer", "희귀": "pirate archer medic fireman fisher", "영웅": "ninja mage axe driver carp tamer",
                             "프리즘": "chain hacker magic"}.items() for k in ks.split()}
 
 

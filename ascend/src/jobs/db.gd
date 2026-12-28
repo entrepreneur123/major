@@ -92,6 +92,16 @@ static func playable() -> Array[StringName]:
 	return out
 
 
+## The same jobs from the plain ones to the 프리즘 ones: how a page that shows all of them lays them out.
+static func by_grade() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for g in [Rarity.COMMON, Rarity.RARE, Rarity.EPIC, Rarity.PRISM]:
+		for id in playable():
+			if rarity(id) == g:
+				out.append(id)
+	return out
+
+
 static func rarity(id: StringName) -> int:
 	return int(RARITY.get(id, Rarity.COMMON))
 

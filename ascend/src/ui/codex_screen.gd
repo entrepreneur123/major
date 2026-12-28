@@ -116,7 +116,7 @@ func setup(tab: int = JOB) -> void:
 		_figs.append(_make_fig(kind, _figs.size()) if met and EnemyDB.known(kind) else null)
 		if met and _figs[-1] == null:
 			_due.append(_figs.size() - 1)
-	_jobs = JobDB.playable()
+	_jobs = JobDB.by_grade()
 	for jid in _jobs:
 		_owned.append(JobFacts.owned(jid))
 	for u: Dictionary in JobDB.UPCOMING:

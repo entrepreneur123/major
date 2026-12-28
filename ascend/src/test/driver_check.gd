@@ -245,7 +245,7 @@ func _car() -> void:
 	yes("car", "and it can again afterwards", not p.is_invuln())
 	yes("car", "%.2f s in all" % (G.t - t0), G.t - t0 < 1.3)
 	check("car", "he drove this far", 430.0, from.distance_to(p.position), 0.03)
-	check("car", "x attack", 3.0, dealt(&"driver_car"))
+	check("car", "x attack", D.SK_MULT, dealt(&"driver_car"))
 	check("car", "bodies on the way, once each", 4.0, float(count(&"driver_car")))
 	yes("car", "nobody off the way", hits.filter(func(h: Dictionary) -> bool: return h.e == off).is_empty())
 	check("car", "he gets out in gear", 5.0, float(gear()))
@@ -300,7 +300,7 @@ func _racer() -> void:
 	var at := p.position
 	await cast()
 	await finish()
-	check("racer", "x attack, each way", 2.6, dealt(&"driver_car"))
+	check("racer", "x attack, each way", D.SK2_MULT, dealt(&"driver_car"))
 	check("racer", "three bodies, there and back", 6.0, float(count(&"driver_car")))
 	check("racer", "he is back where he was", 0.0, at.distance_to(p.position) / 100.0, 0.05)
 	check("racer", "he gets out in gear", 5.0, float(gear()))

@@ -529,7 +529,7 @@ func _p_double_shot(late: bool) -> void:
 	var far := dummy(p.position + Vector2(-60.0, -220.0))
 	await swing(3)
 	await run(1.2)
-	check("double_shot", "the target fell to the first: the second goes to the next enemy", 0.72, mult_of(&"pirate_s4", 1))
+	check("double_shot", "the target fell to the first: the second goes to the next enemy", Pirate.B_MULT[3] * Pirate.TR_SHOT2, mult_of(&"pirate_s4", 1))
 	check("double_shot", "... and hits it", 1, count(&"pirate_s4", far.seed_id))
 	fresh(["double_shot"], late)
 	await swing(3)
