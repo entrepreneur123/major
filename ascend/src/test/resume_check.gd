@@ -11,7 +11,7 @@ extends Node
 ##                five leaves in a row give nothing
 ##   --rc=between left in the clear beat, on the card screen, in the awakening, at the face-off: the next fight begins the same
 ##   --rc=pause   the button, a call that comes in and the back key at every kind of moment: nothing moves, everything goes on
-##   --rc=old     runs saved before 0.10 (no word of all this in them) and broken ones load
+##   --rc=old     runs saved before the lands (no word of all this in them) and broken ones load
 ##   --rc=foes    every kind of enemy (--rc-from, --rc-n: a part of them): left in the middle of its attack, while it recovers from
 ##                it, and when all is quiet: a wait, an open moment, a full belly, a stolen skill go on as they were
 ##   --rc=twice   the same in a second process, as the phone does it; a killed app loses AUTOSAVE seconds at most
@@ -783,13 +783,9 @@ func _rc_old() -> void:
 			continue
 		_yes(id, "round %d" % _d.stage, _d.stage == int(d.stage))
 		_yes(id, "his health (%.3f, was %.3f)" % [_p.hp / _p.max_hp, d.hp], absf(_p.hp / _p.max_hp - float(d.hp)) < 0.01)
-		var foes: Array = (d.fight as Dictionary).get("foes", [])
-		if not foes.is_empty() and Save.RUN_VERSION > 2:          # (since the lands: that fight is not one of theirs)
-			_yes(id, "the stage opens from its start", _d.phase == Director.Phase.INTRO and _d.stage_time == 0.0)
-		elif not foes.is_empty():
-			_yes(id, "%d enemies, were %d" % [_w.alive_count(), foes.size()], _w.alive_count() == foes.size() and _d.phase == Director.Phase.FIGHT)
-			_yes(id, "the round's clock %.2f: the two minutes of now begin here" % _d.stage_time, _d.stage_time == 0.0)
-			_yes(id, "the skill's wait %.2f, was %.2f" % [_p.cd_skill.left(), d.fight.hero.cd[0]], absf(_p.cd_skill.left() - float(d.fight.hero.cd[0])) < TOL)
+		_yes(id, "land 1, from its first stage", Land.cur == 1 and _d.from_stage == 1)
+		if not (d.fight as Dictionary).is_empty():      # (the enemies he fought are not that stage's any more)
+			_yes(id, "the stage opens from its start", _d.phase == Director.Phase.INTRO and _d.stage_time == 0.0 and _p.cd_skill.ready())
 		if not (d.hand as Array).is_empty() and not d.picked:
 			_yes(id, "the cards on the table", str(_d._hand.map(func(c: Dictionary) -> String: return c.id)) == str(d.hand))
 		G.bot_node.set("_idle", false)
@@ -803,16 +799,20 @@ func _rc_old() -> void:
 	_go(60)
 	_yes("a round of 130 s, from before the limit", "and is not over at once (%s, %.0f s left)" % [Director.Phase.keys()[_d.phase], _d.time_left()], not _p.dead and _d.time_left() > 115.0)
 	var broken: Dictionary = (old[0][1] as Dictionary).duplicate(true)
-	broken.fight.foes[0].kind = "gone_kind"
-	_yes("broken fight", "the round opens from its start", _reload(broken) and _d.phase == Director.Phase.INTRO)
-	broken = (old[0][1] as Dictionary).duplicate(true)
 	broken.picks[0] = "job:gone"
 	_yes("no such job", "it says no", not _reload(broken))
 	# what 0.10 adds may be missing one by one, or be nonsense
 	_run(&"mage", 14, "prism:orbit,prism:bomb", "ice")
 	await _until(_moment.bind("calm"))
 	var good := _leave()
-	for k: String in ["hero", "keep", "now", "rng", "best"]:
+	_yes("a fight", "it is taken up", _reload(good.duplicate(true)) and _d.phase == Director.Phase.FIGHT)
+	broken = good.duplicate(true)
+	broken.fight.foes[0].kind = "gone_kind"
+	_yes("broken fight", "the round opens from its start", _reload(broken) and _d.phase == Director.Phase.INTRO)
+	broken = good.duplicate(true)
+	broken.land = Land.COUNT
+	_yes("a land that is not made", "it says no", not _reload(broken))
+	for k: String in ["hero", "keep", "now", "rng", "from", "began"]:
 		var less := good.duplicate(true)
 		less.erase(k)
 		_yes("without %s" % k, "it is taken up", _reload(less) and _d.phase == Director.Phase.FIGHT)

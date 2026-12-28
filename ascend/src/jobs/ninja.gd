@@ -420,7 +420,7 @@ func card_lines() -> Array[String]:
 
 
 func awaken_lines() -> Array[String]:
-	return ["평타마다 그림자가 한 번 더 벤다. 30%", "스킬이 아홉 번 베고, 끝나면 2초간 이동 +25%", "평타로 터진 표식마다 스킬 쿨 -0.15초(최대 -2.5초)"]
+	return ["평타마다 그림자가 한 번 더 벤다. 30%", "스킬이 아홉 번 베고, 끝나면 2초간 이동 +25%", "평타로 터진 표식마다 스킬 쿨타임 -0.15초(최대 -2.5초)"]
 
 
 func win_clip() -> Dictionary:
@@ -1091,7 +1091,7 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"recharge", "name": "베고 바로 채우기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "스킬로 쓰러뜨릴 때마다 스킬 쿨 -3초",
+			"desc": "스킬로 쓰러뜨릴 때마다 스킬 쿨타임 -3초",
 			"detail": "그림자 베기의 베기와 마지막 폭발로 쓰러뜨린 적을 센다. 정예와 보스도 똑같이 센다.",
 		},
 		{
@@ -1255,7 +1255,7 @@ func legacies() -> Array[Dictionary]:
 			"detail": "치명타면 2개를 새긴다. 터지면 그 적은 공격력 40%, 화면 폭의 1/10쯤 안의 다른 적은 24% 피해를 받는다.", "apply": func(p: Player) -> void: _legacy_mark(p)},
 		{"id": &"ambush", "kind": "basic", "name": "기습", "desc": "2.5초마다 다음 평타가 치명타. +30%",
 			"detail": "쓰고 2.5초 뒤에 준비되고, 평타가 맞을 때까지 남는다. 그 평타에 맞은 적 모두에게 붙는다. 평타가 치명타면 0.4초 빨리 준비된다.", "apply": func(p: Player) -> void: _legacy_ambush(p)},
-		{"id": &"slash", "kind": "skill", "name": "그림자 베기", "desc": "세 번 베고 터뜨린다. 쿨 12초",
+		{"id": &"slash", "kind": "skill", "name": "그림자 베기", "desc": "세 번 베고 터뜨린다. 쿨타임 12초",
 			"detail": "공격력 60%씩 베고, 그 적을 벤 횟수마다 50%로 터뜨린다. 0.6초 동안 맞지 않고, 끝나면 제자리로 돌아온다.", "apply": func(p: Player) -> void: _legacy_slash(p)},
 	]
 	return out
@@ -1946,13 +1946,14 @@ func _fx_ambush_ready(p: Player) -> void:
 ## 기습 spent: the strike that connects, at the first enemy's chest.
 func _fx_ambush_hit(at: Vector2) -> void:
 	G.fx.play(A_GLINT, at, Vector2.RIGHT, 62.0, 0.14, {"mode": Brush.GOLD})
-	G.fx.text(at + Vector2(0.0, -52.0), "기습", Pal.CRIT, 22, 0.55)
 
 
 ## 표식 폭발 at ground point c, true radius r, `hits` enemies caught. e = the marked enemy if alive.
 func _fx_mark_pop(c: Vector2, r: float, hits: int, e: Enemy) -> void:
 	var m := (e.chest() if e != null else c + MID)
-	G.fx.play(A_POP, m, Vector2.from_angle(G.rng_fx.randf_range(-0.3, 0.3)), r * 0.86, 0.2, {"col": Pal.NINJA})
+	var way := Vector2.from_angle(G.rng_fx.randf_range(-0.3, 0.3))
+	if not G.fx.piled(A_POP, m, r * 0.86):
+		G.fx.play(A_POP, m, way, r * 0.86, 0.2, {"col": Pal.NINJA})
 	if hits > 0:
 		G.fx.hitstop(0.02)
 		G.haptic(1)
@@ -1998,7 +1999,7 @@ func _fx_skill_sheathe(p: Player, from: Vector2, to: Vector2, hold: float) -> vo
 
 ## "착": the detonation. spots = ground points of every cut enemy, r = pop radius.
 func _fx_skill_finish(p: Player, spots: PackedVector2Array, r: float) -> void:
-	G.fx.impact_frame(2)
+	Feel.auto_frame(2, p.chest())
 	G.fx.hitstop(0.11, true)
 	G.fx.shake(0.6)
 	G.fx.zoom_punch(0.06)
@@ -2009,7 +2010,8 @@ func _fx_skill_finish(p: Player, spots: PackedVector2Array, r: float) -> void:
 	var i := 0
 	for c in spots:
 		mid += c
-		G.fx.play(A_BLOOM, c + MID, Vector2.from_angle(0.5 * float(i % 3) - 0.4), r * 1.12, 0.24, {"col": Pal.NINJA, "hand": i % 2})
+		if not G.fx.piled(A_BLOOM, c + MID, r * 1.12):
+			G.fx.play(A_BLOOM, c + MID, Vector2.from_angle(0.5 * float(i % 3) - 0.4), r * 1.12, 0.24, {"col": Pal.NINJA, "hand": i % 2})
 		i += 1
 	if awakened and not spots.is_empty():
 		_moon_cut(mid / float(spots.size()) + Vector2(0.0, -200.0), -20.0, 0.4)
@@ -2078,7 +2080,6 @@ func _fx_legacy_ambush_ready(p: Player) -> void:
 
 func _fx_legacy_ambush_hit(at: Vector2) -> void:
 	G.fx.play(A_GLINT, at, Vector2.RIGHT, 62.0, 0.14, {"mode": Brush.GOLD})
-	G.fx.text(at + Vector2(0.0, -52.0), "기습", Pal.CRIT, 22, 0.55)
 
 
 # --- fx hooks: 각성 「무영」 ------------------------------------------------------------------------------------

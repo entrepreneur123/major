@@ -81,7 +81,7 @@ func think(dt: float) -> void:
 					set_state(&"idle")
 				else:
 					pop_squash(1.25, 0.7)
-					G.fx.dust(position, 3, 70.0)
+					G.fx.foe_dust(position, 3, 70.0)
 					Sfx.play(&"jump_land", 0.4, 1.3)
 					set_state(&"flop")
 		&"flop":
@@ -727,7 +727,7 @@ func _sack(at: Vector2) -> void:
 	Kit.free = false
 	if full and not Kit.solid:
 		var beat := 1.0 + 0.14 * sin(Kit.t * 9.0)
-		Brush.put(self, A_STAR, int(Kit.t * 5.0) % 2, 0, at + down * 21.0, Vector2.from_angle(0.25 * sin(Kit.t * 4.0)), Kit.PIC * 0.86 * beat, Pal.LIGHT)
+		Brush.put(self, A_STAR, int(Kit.t * 5.0) % 2, 0, at + down * 21.0, Vector2.from_angle(0.25 * sin(Kit.t * 4.0)), Kit.PIC * 0.86 * beat, Pal.LIGHT, Brush.FOE)
 
 
 ## His cap over the place where it belongs. It is lifted with his head, goes on when the head stops, and comes down when it is ready.
@@ -773,13 +773,13 @@ func _put(i: int, x: float) -> void:
 	_late[i * 2 + 1] = 0.0
 
 
-## Eyes in a black mask: open they are two white balls, shut they are two white lines (a black one would not show).
+## Eyes in a dark mask: open they are two white dabs, shut they are two white lines.
 func _eyes(x: float, y: float, m: int = Kit.AUTO) -> void:
 	if Kit.solid:
 		return
 	var mm := Kit.mood if m == Kit.AUTO else m
 	if mm != Kit.OUCH and mm != Kit.SHUT and not Kit.blink:
-		Kit.eyes_on(self, x, y, 10.6, 4.9, Kit.Eye.BALL, mm)
+		Kit.eyes_on(self, x, y, 10.6, 4.9, Kit.Eye.LIGHT, mm)
 		return
 	for i in 2:
 		var s := -1.0 if i == 0 else 1.0

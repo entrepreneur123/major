@@ -358,6 +358,8 @@ func _process(_delta: float) -> void:
 			_dead_rt = G.rt
 		elif G.rt - _dead_rt >= 2.4:
 			finish("dead")
+	elif w.director.won and w.director.phase == Director.Phase.DEAD:
+		finish("won")                     # (the last stage of a land: with a UI the result page is up by now)
 	elif w.paused:
 		_neutral()
 
@@ -1641,4 +1643,4 @@ func draw_debug(ci: CanvasItem) -> void:
 	if _target_ok():
 		Ink.ring(ci, _target.position, _target.radius + 8.0, 2.0, Pal.ELITE)
 	var label := "skill %.2f  %s  aware %d" % [skill_lv, "MASH" if _mash else "calm", _aware.size()]
-	ci.draw_string(G.font_bold, pp + Vector2(-70.0, 34.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Pal.DARK)
+	ci.draw_string(G.font_text, pp + Vector2(-70.0, 34.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Pal.DARK)

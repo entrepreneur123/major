@@ -115,8 +115,8 @@ func _landed(_hit: bool) -> void:
 	z = 0.0
 	position = _leap_to
 	pop_squash(1.5, 0.5)
-	G.fx.dust(position, 5)
-	G.fx.ring(position, 10.0, HIT_R + 8.0, 0.18, Ink.INK, 4.0)
+	G.fx.foe_dust(position, 5)
+	G.fx.ring(position, 10.0, HIT_R + 8.0, 0.18, Pal.ENEMY, 4.0)
 	Sfx.play(&"jump_land", 0.6)
 	release_token()
 	set_state(&"rest")

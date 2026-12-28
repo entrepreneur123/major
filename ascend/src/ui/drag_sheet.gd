@@ -19,6 +19,8 @@ var _from := Vector2.ZERO
 var _last: float = 0.0
 var _far: bool = false
 var _ran: bool = false                # it was running when the finger came down: that finger stops it, it taps nothing
+var _by: float = 0.0                  # px the finger drew it since the last frame
+var _step: float = 1.0 / 60.0         # ... and how long that frame was
 var _rest: float = 0.0                # s the finger that holds it has not moved
 var _face: Face = null
 
@@ -64,6 +66,11 @@ func to_top() -> void:
 	_put(0.0)
 
 
+func to_end() -> void:
+	_v = 0.0
+	_put(x_max)
+
+
 func _put(to: float) -> void:
 	x = to
 	_face.position.y = -x
@@ -76,6 +83,7 @@ func grab(index: int, pos: Vector2) -> bool:
 	_ran = absf(_v) > 40.0
 	_v = 0.0
 	_rest = 0.0
+	_by = 0.0
 	_far = false
 	_from = pos
 	_last = pos.y
@@ -92,7 +100,7 @@ func drag(index: int, pos: Vector2) -> bool:
 		_rest = 0.0
 		var by := _last - pos.y
 		_last = pos.y
-		_v = lerpf(_v, by * 60.0, 0.5)
+		_by += by
 		_put(clampf(x + by, 0.0, x_max))
 	return true
 
@@ -105,6 +113,7 @@ func holds(index: int) -> bool:
 func let_go(pos: Vector2) -> float:
 	_finger = -1
 	if _far:
+		_pull()
 		if _rest > HELD:
 			_v = 0.0
 		return -1.0
@@ -118,9 +127,18 @@ func drop() -> void:
 	_finger = -1
 
 
+## How fast the finger draws it, whatever the frames a second (절전: 30).
+func _pull() -> void:
+	if _by != 0.0:
+		_v = lerpf(_v, _by / _step, 0.5)
+		_by = 0.0
+
+
 ## Let go it runs on. True while it does.
 func run(dt: float) -> bool:
+	_step = maxf(dt, 0.004)
 	if _finger >= 0:
+		_pull()
 		_rest += dt
 		return false
 	if absf(_v) <= 4.0:

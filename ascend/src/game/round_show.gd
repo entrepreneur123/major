@@ -1,6 +1,6 @@
 class_name RoundShow
 extends CanvasLayer
-## THE ROUND'S STAGING: how every round starts and how it ends. One quiet layer of Pretendard type and
+## THE ROUND'S STAGING: how every round starts and how it ends. One quiet layer of brush lettering and
 ## thin rules between the world and the UI (CanvasLayer 6: over the fight and the screen flashes, under
 ## the HUD, the buttons and every overlay screen). The Director owns the FLOW and tells this file what
 ## to show; this file owns the PICTURE and the CLOCK of each beat.
@@ -35,7 +35,7 @@ extends CanvasLayer
 ## a rise / a stamp, accent a slash / a rule snap / a ring of ticks, upper or lower row) are picked by
 ## the round's number, so neighbouring rounds never look the same.
 ##
-## THE LOOK: ink on the plain field, Pretendard only (Black for the big word, SemiBold for the small
+## THE LOOK: ink on the plain field, the game's two hands (UiKit.font: the brush for the big word, the pen for the small
 ## ones), one rule of the HUD's line weight, no panel, no shadow, no fade: things move in, hold, move
 ## out. Red only on a boss's rule; gold only on a boss clear's accent.
 ##
@@ -74,7 +74,7 @@ const SKIP_FROM_START := 0.1   # a press this early in a beat is still the last 
 const SKIP_FROM_CLEAR := 0.24
 
 # --- type ---------------------------------------------------------------------------------------------------
-const CAP := 0.72              # height of Pretendard's figures above the baseline, in em
+const CAP := 0.72              # height of the figures above the baseline, in em
 const HAN_UP := 0.8            # a Hangul line: its top above the baseline ...
 const HAN_DOWN := 0.13         # ... and what hangs under it, in em
 const SIDE := 44.0             # the type's side margin, canvas px
@@ -588,7 +588,7 @@ func _label_pos() -> Vector2:
 
 
 func _tw(s: String, size: int, heavy: bool) -> float:
-	var f: Font = G.font_black if heavy else G.font_bold
+	var f: Font = UiKit.font(heavy, size)
 	return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x
 
 
@@ -673,7 +673,7 @@ func _caption() -> String:
 			var word := String(v).rstrip("0123456789").strip_edges()
 			if word != "":
 				return word
-	return "라운드"
+	return "스테이지"
 
 
 ## Where the hero stands, canvas px across (the middle of the screen when there is no hero to ask).
@@ -873,13 +873,13 @@ static func _leave(u: float) -> float:
 
 func _word(ci: CanvasItem, x: float, base: float, s: String, size: int, heavy: bool, col: Color) -> void:
 	if _beat == Beat.DEATH:                   # (somebody may stand behind it all the same)
-		ci.draw_string_outline(G.font_black if heavy else G.font_bold, Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, 14 if heavy else 10, ground())
-	ci.draw_string(G.font_black if heavy else G.font_bold, Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, col)
+		ci.draw_string_outline(UiKit.font(heavy, size), Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, 14 if heavy else 10, ground())
+	ci.draw_string(UiKit.font(heavy, size), Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, col)
 
 
 func _bar(ci: CanvasItem, x0: float, x1: float, y: float, w: float, col: Color) -> void:
 	if x1 - x0 > 0.5:
-		ci.draw_rect(Rect2(x0, y - w * 0.5, x1 - x0, w), col)
+		UiKit.rule(ci, x0, x1, y, col, w)
 
 
 ## The rule's span when it has grown `k` (0..1) from its origin.

@@ -49,9 +49,9 @@ var _pending_banner: Dictionary = {}
 var _pending_at: float = -1.0
 var _last_rt: float = 0.0
 const RUN_LOST := "저장된 진행을 불러오지 못했습니다"
+const NO_ROOM := "저장 공간이 부족해 진행을 저장하지 못했습니다"
 var _safe_seen := Rect2i()          # the display's safe area at the last measure() (mobile)
 var _safe_poll: float = 0.0
-var _run_best: int = -1             # the mode's best round when this run started (the result page's 신기록)
 
 
 func _ready() -> void:
@@ -159,6 +159,7 @@ func playing() -> bool:
 # --- screens -----------------------------------------------------------------------------------------------
 
 func show_screen(s: UiScreen) -> void:
+	_rests = false                       # (who opens a page over the home page has said already whether the world stands)
 	close_screen()
 	screen = s
 	if G.dir != null and G.dir.phase == Director.Phase.AUGMENT:
@@ -175,6 +176,11 @@ func show_screen(s: UiScreen) -> void:
 
 
 func close_screen() -> void:
+	if _rests:
+		G.world.paused = false
+	_rests = false
+	_at_home = false
+	_then = Callable()
 	if screen != null:
 		screen.queue_free()
 		screen = null
@@ -209,22 +215,34 @@ func open_title() -> void:
 	_show_play_ui(false)
 	s.call("setup")
 	show_screen(s)
+	_at_home = true
+	_warm_at = 0.0                       # (a run ends with "nothing left to read": here there is again)
+	_home_form = {}
+	if Save.has_run():
+		_home_land = int(Save.run.get("land", 1))
+		_home_form = Formations.stage(maxi(int(Save.run.get("stage", 1)), int(Save.run.get("from", 1))), _home_land)
 	if Save.run_lost:
 		Save.run_lost = false
 		s.call("say", RUN_LOST)
+	elif not Save.run_stored and Save.has_run():
+		s.call("say", NO_ROOM)
+	elif not Save.news.is_empty():
+		s.call("say", Save.next_news())
 
 
-## A NEW run, in the mode chosen on the home screen (a saved run is replaced).
-func start_game() -> void:
+## A NEW run (a saved run is replaced), in the land chosen on the home screen unless `land` says another. `from`: 1,
+## or Land.SKIP in a land that was finished before.
+func start_game(from: int = 1, land: int = 0) -> void:
 	close_screen()
 	_show_play_ui(true)
-	if not G.args.has("mode"):
-		Mode.set_cur(Save.mode)
+	if not G.args.has("land"):
+		Land.set_cur(land if land > 0 else Save.land)
+	from = from if Save.land_done(Land.cur) or G.args.has("from") else 1
 	var main := get_parent()
 	if main != null and main.has_method("start_run"):
-		main.call("start_run")
+		main.call("start_run", from)
 	else:
-		G.dir.start_run()
+		G.dir.start_run(from)
 
 
 ## 이어하기: the saved run, where it was left. A run that cannot be rebuilt is never replaced by a new one
@@ -235,19 +253,16 @@ func resume_game() -> void:
 	if G.dir.resume_run():
 		return
 	Save.clear_run()
+	Save.run_lost = true                 # (the home screen says so)
 	G.dir.to_title()
 	open_title()
-	if screen != null:
-		screen.call("say", RUN_LOST)
 
 
 ## 저장하고 나가기 (pause): keep the run, back to the home screen.
 func save_and_quit() -> void:
 	if G.dir != null:
 		G.dir.save_on_leave()
-	go_title()
-	if not Save.run_stored and Save.has_run() and screen != null:
-		screen.call("say", "저장 공간이 부족해 진행을 저장하지 못했습니다")
+	go_title()                           # (it says so if there was no room for it)
 
 
 func open_codex(tab: int = 0) -> void:
@@ -281,7 +296,7 @@ func restart() -> void:
 	close_screen()
 	G.world.paused = false
 	G.world.time_scale = 1.0
-	start_game()
+	start_game(G.dir.from_stage, Land.cur)      # the same land from the same stage, whatever the home screen shows by now
 
 
 ## Director contract. If the screen script is missing the round resolves itself (first open card).
@@ -312,11 +327,6 @@ func open_result(res: Dictionary) -> void:
 	var s := _open(RESULT)
 	if s == null:
 		return
-	# The Director stores the record at every round's CLEAR, so its own "new_record" at the hero's
-	# death always finds the record already there. What the page wants to know is whether this run
-	# got further than the best one before it: compare with the record the run started from.
-	if _run_best >= 0 and int(res.get("stage", 1)) - 1 > _run_best:
-		res["new_record"] = true
 	s.call("setup", res)
 	# the result is a page of its own: no HUD and no buttons over it. Its white sheet covers the field
 	# whole, so the fight under it rests: enemies nobody sees must not keep the phone working.
@@ -372,7 +382,6 @@ func toast(text: String) -> void:
 
 
 func on_run_start() -> void:
-	_run_best = G.dir.run_best
 	close_screen()
 	_show_play_ui(true)
 	if hud != null:
@@ -395,11 +404,13 @@ func on_back() -> void:
 ## Back from the background: the screen that was standing still is drawn again for a moment (its
 ## surface may have been thrown away while the app was hidden).
 func on_focus_gained() -> void:
+	_away = false
 	if screen != null:
 		screen.touch_anim(0.6)
 
 
 func on_focus_lost() -> void:
+	_away = true
 	_release()
 	if screen != null:
 		_top().release_all()
@@ -410,10 +421,72 @@ func on_focus_lost() -> void:
 
 # --- frame ------------------------------------------------------------------------------------------------------
 
+var _warm_at: float = 0.0
+var _warm_job: bool = false
+var _at_home: bool = false
+var _rests: bool = false               # the figure on the home page stands still while the jobs are read
 ## False in test runs that must not be slowed (headless, --fast): see _process.
-var _kinds_left: bool = true
-var _kind_at: float = 0.0
 var _lazy_ok: bool = DisplayServer.get_name() != "headless" and G.fast <= 1
+
+
+const LIT := 60.0                      # seconds a page is read before the phone may put its display out
+var _lit: bool = true
+var _home_form: Dictionary = {}        # the stage of the saved run: whoever stands in it is met the moment it goes on
+var _home_land: int = 1
+var _then: Callable = Callable()       # what a tap on the home page asked for: it waits for the last of the reading
+var _pages: Array[Resource] = []       # the page scripts that were read ahead: held, so that they stay read
+var _books: int = 0                    # ... and how many lands' stages
+var _stir_at: float = 0.0              # G.rt of the last touch
+var _away: bool = false                # the app is not in front (a call, the notification shade)
+
+
+## The script of a job or an enemy takes long enough to read to be seen: one of them at a time, a few times a second. On the home
+## page the figure moves under the buttons, so he rests meanwhile, and only what comes at once is read there (_read_home). The
+## others come while the later cards lie on the table.
+func _warm() -> void:
+	if _at_home:
+		_warm_at = G.rt + (0.04 if _read_home() or _read_pages() else 0.5)
+		return
+	_warm_job = not _warm_job
+	var land := Save.land if G.dir == null or G.dir.phase == Director.Phase.IDLE else Land.cur
+	var more := JobDB.warm() or EnemyDB.warm(land) if _warm_job else EnemyDB.warm(land) or JobDB.warm()
+	_warm_at = G.rt + (0.2 if more else 1e9)
+
+
+## Reads one of what a run needs at once: the enemies of the saved stage, the jobs (the first cards show five of them) and the
+## enemies of the first stages. False = it is all there.
+func _read_home() -> bool:
+	_rests = EnemyDB.read_next(_home_form, _home_land) if not _home_form.is_empty() else false
+	_rests = _rests or JobDB.warm() or EnemyDB.warm(Save.land, 4)
+	G.world.paused = _rests
+	return _rests
+
+
+## ... and, after all that, the pages a tap opens from here and the pause page, one at a time, with the books of the other lands that
+## the codex looks into: read on the tap itself, each stood still for as long as it took. No run waits for these (when_read).
+func _read_pages() -> bool:
+	const PAGES: Array[String] = [CODEX, SKINS, PAUSE]
+	var more := _pages.size() < PAGES.size()
+	if more:
+		_pages.append(load(PAGES[_pages.size()]))
+	elif _books < Land.last_made():
+		_books += 1
+		Formations.debuts(_books)
+		more = true
+	if more:
+		_rests = true
+		G.world.paused = true
+	return more
+
+
+## Does `then` once that is all there: now, or (false) in a moment, one script a frame. A run that began without it would stand
+## still for as long as all of it takes, in the middle of the first fight.
+func when_read(then: Callable) -> bool:
+	if not _at_home or not _read_home():
+		then.call()
+		return true
+	_then = then
+	return false
 
 
 func _process(delta: float) -> void:
@@ -444,10 +517,28 @@ func _process(delta: float) -> void:
 	var still := screen != null and _lazy_ok
 	if OS.low_processor_usage_mode != still:
 		OS.low_processor_usage_mode = still
-	# ... and nobody sees a frame that takes long then: the enemies to come are loaded, one of them a few times a second
-	if _kinds_left and screen != null and not screen.live and screen.t > screen.anim_until + 0.4 and G.rt >= _kind_at:
-		_kind_at = G.rt + 0.2
-		_kinds_left = EnemyDB.warm(G.dir.stage + 3 if G.dir != null else 3)
+	# ... and a page on which only a figure breathes is drawn 30 times a second: five of them in their skins cost as much as a fight,
+	# for as long as somebody reads. 60 again with the finger that touches it, and for whatever moves.
+	if _lazy_ok and not Save.saver:
+		var top := _top() if screen != null else null
+		var calm := top != null and not top.runs and top.t > top.anim_until + 0.4 and G.rt > _stir_at + 0.6
+		_pace(30 if calm else 60)
+	# ... and one that was left lying does not keep the display lit for ever: the phone's own time-out counts again
+	var lit := not still or screen.t < LIT
+	if lit != _lit:
+		_lit = lit
+		DisplayServer.screen_set_keep_on(lit)
+	# ... and while it stands still nobody sees a frame that takes long
+	if _then.is_valid():
+		if not _read_home():
+			var then := _then
+			_then = Callable()
+			then.call()
+	elif screen != null and not screen.live and not screen.stirs and screen.over == null and screen.t > screen.anim_until + 0.4 and G.rt >= _warm_at:
+		_warm()
+	# Put away while a page was still closing (a card just picked, the jobs being read): the round it let go of waits as well.
+	if _away and playing() and not G.bot:
+		open_pause()
 	if Pad.take(&"pause", 0.3):
 		on_back()
 	var play_ui := hud != null and hud.visible
@@ -468,7 +559,18 @@ func _process(delta: float) -> void:
 		tally.tick(dt)
 
 
+func _pace(fps: int) -> void:
+	if Engine.max_fps != fps:
+		Engine.max_fps = fps
+
+
 func _input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch or ev is InputEventScreenDrag:
+		_stir_at = G.rt
+		if ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
+			_away = false                # (whoever puts a finger on it is there, whether the phone has said so or not)
+		if _lazy_ok and not Save.saver:
+			_pace(60)
 	if ev is InputEventScreenTouch:
 		var e := ev as InputEventScreenTouch
 		if e.canceled and not e.pressed and (screen != null or tally.holds(e.index)):

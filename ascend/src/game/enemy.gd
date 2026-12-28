@@ -55,7 +55,8 @@ const LEASH_GROW := 30.0             # ... by this many px per second ...
 const LEASH_MAX := 3.0               # ... up to this many times its length: it keeps to its part of the court
 const LEASH_HOLD_FAR := 3.0          # ... but as far as it takes for a hero who has been out of its reach for this long
 const SAFE_R := 120.0                # nothing arrives closer to the hero than this
-const SMART_FROM := 4                # rounds 1-3 teach: no kind shows any of its cleverness before this round
+const FIRM_FROM := 12                # the STAGE from which nobody who winds up can be pushed any more (the cards' limits name it)
+const SMART_FROM := 4                # (these are World.heat, not stages) below it the land teaches: no kind shows any of its cleverness
 const SMART_FULL := 14               # ... and all of it from this one (smart() grows evenly in between)
 const FLINCH_LOCK := 0.6             # rounds 1-3: a hit buys this many seconds without an attack from that body
 const FLINCH_LOCK_LATE := 0.45       # ... SMART_FROM: this, shrinking by 0.02 a round ...
@@ -417,9 +418,9 @@ func keep_range(dt: float, d_min: float, d_max: float, speed_mult: float = 1.0, 
 	return inside
 
 
-## How much of its cleverness a kind shows: 0 in rounds 1-3 (they teach), growing to 1 at round SMART_FULL.
+## How much of its cleverness a kind shows: 0 below heat SMART_FROM (the first stages teach), growing to 1 at SMART_FULL.
 func smart() -> float:
-	return clampf(float(world.stage - SMART_FROM + 1) / float(SMART_FULL - SMART_FROM + 1), 0.0, 1.0)
+	return clampf((world.heat - SMART_FROM + 1.0) / float(SMART_FULL - SMART_FROM + 1), 0.0, 1.0)
 
 
 ## One of the kind's own cooldowns, on the difficulty's tempo dial (Tune.tempo; wind-ups never shrink).
@@ -542,9 +543,9 @@ func spread_lane(dt: float, min_deg: float = 28.0, speed_mult: float = 0.7) -> b
 
 ## Seconds after a flinch before it may ask for a turn again.
 func flinch_lock() -> float:
-	if world.stage < SMART_FROM:
+	if world.heat < SMART_FROM:
 		return FLINCH_LOCK
-	return maxf(FLINCH_LOCK_MIN, (FLINCH_LOCK_LATE - 0.02 * float(world.stage - SMART_FROM)) * Tune.tempo)
+	return maxf(FLINCH_LOCK_MIN, (FLINCH_LOCK_LATE - 0.02 * (world.heat - SMART_FROM)) * Tune.tempo)
 
 
 ## Will the wind-up it starts now be carried through, whatever hits it? In rounds 1-3 never (a hit always
@@ -553,9 +554,9 @@ func flinch_lock() -> float:
 func committed() -> bool:
 	if G.t < grit_until:
 		return true
-	if world.stage < SMART_FROM:
+	if world.heat < SMART_FROM:
 		return G.t - _flinch_at > BUSY_AFTER_EARLY
-	return G.t - _flinch_at > maxf(0.35, BUSY_AFTER - 0.08 * float(world.stage - SMART_FROM))
+	return G.t - _flinch_at > maxf(0.35, BUSY_AFTER - 0.08 * (world.heat - SMART_FROM))
 
 
 ## Ask the attack director for a token. Bosses always get one.
@@ -660,7 +661,7 @@ func _make_tele(windup: float, amount: float, opts: Dictionary) -> Telegraph:
 	telegraphs.append(t)
 	world.add_telegraph(t)
 	last_atk_at = G.t
-	if is_elite or poise or world.stage >= 12 or banner_buffed() or committed():
+	if is_elite or poise or world.stage >= FIRM_FROM or banner_buffed() or committed():
 		armor_until = maxf(armor_until, G.t + t.dur)
 	grit_until = 0.0
 	flash = 0.08
@@ -907,7 +908,7 @@ func flinch(dur: float = FLINCH_TIME) -> void:
 	stagger_t = maxf(stagger_t, dur)
 	var lock := flinch_lock()
 	_flinches = _flinches + 1 if G.t - _flinch_at <= GRIT_WINDOW else 1
-	if _flinches >= (GRIT_HITS if world.stage < 9 else GRIT_HITS_LATE):
+	if _flinches >= (GRIT_HITS if world.heat < 9 else GRIT_HITS_LATE):
 		_flinches = 0
 		grit_until = G.t + GRIT_TIME
 	if G.t < grit_until:
@@ -920,7 +921,7 @@ func flinch(dur: float = FLINCH_TIME) -> void:
 
 
 ## Apply a resolved hit (h.amount is final). Called by the world only.
-## The body's answer is the same for every enemy: it BLINKS (flat white, then flat black, no
+## The body's answer is the same for every enemy: it BLINKS (flat white, then flat ink, no
 ## fade), it is squashed along the hit and springs back, and it is knocked away with a snap —
 ## bigger bodies slide less, elites half, bosses and armoured ones not at all.
 func apply_hit(h: Hit) -> void:
@@ -928,23 +929,23 @@ func apply_hit(h: Hit) -> void:
 		h.amount *= 0.6
 		plating -= 1
 		if plating == 0:
-			G.fx.shards(chest(), 6, Pal.DARK)
-			G.fx.text(chest() + Vector2(0, -30), "강철 파괴", Pal.DARK, 20)
+			G.fx.shards(chest(), 6, Pal.ENEMY)
 	if banner_buffed() and h.src != &"dot" and not h.settled:
 		h.amount *= 0.8
 	Tally.hit(h, self, minf(h.amount, hp))
 	hp -= h.amount
 	last_hit = h
-	hp_bar_until = G.t + 2.5
+	if armor:
+		hp_bar_until = G.t + 2.5      # (only a body in armour of its own says how much is left: a bar over everyone is a second crowd)
 	if h.src != &"dot":
 		var row: Dictionary = Feel.row(h.feel)
 		var d := h.dir if h.dir != Vector2.ZERO else (position - h.origin)
 		if d.length_squared() < 0.0001:
 			d = Vector2(-facing, 0.0)
 		var small := h.feel == &"proc"
-		# white, then black. The white frame needs a drawing behind the body to stand on (the
-		# starburst, a blast); on bare paper it would only make the body vanish, so small hits
-		# go straight to black.
+		# white, then its own ink all over. The white frame needs a drawing behind the body to stand on
+		# (the starburst, a blast); on bare paper it would only make the body vanish, so small hits
+		# go straight to ink. Never black: a black figure on the field is the hero.
 		var style: StringName = row.style
 		var pw: float = row.power
 		var touch := Touch.of(h)               # whose hand it was: how the body gives, slides and shakes
@@ -960,7 +961,7 @@ func apply_hit(h: Hit) -> void:
 		hurt_dir = d.normalized()
 		hurt_until = G.t + (0.07 if small else HURT_LOOK)
 		_solid_until = G.rt + 0.03 if radius * draw_scale >= BIG_BODY else -1.0
-		hit_blink(Pal.LIGHT if backed else Pal.DARK, Pal.DARK, 0.017 if total >= 1.6 else 0.0, 0.017 if small else 0.034)
+		hit_blink(Pal.LIGHT if backed else Pal.ENEMY, Pal.ENEMY, 0.017 if total >= 1.6 else 0.0, 0.017 if small else 0.034)
 		var sq: float = float(row.squash) + (0.06 if h.crit else 0.0)
 		if touch.is_empty():
 			shake_kind = &""
@@ -1215,8 +1216,12 @@ func _land() -> void:
 	_fx_land()
 
 
+func _floor_dust(n: int, speed: float) -> void:
+	G.fx.foe_dust(position, n, speed)
+
+
 func _fx_land() -> void:
-	G.fx.dust(position, 5)
+	G.fx.foe_dust(position, 5)
 	G.fx.shake(0.1, 0.35)
 	Sfx.play(&"jump_land", 0.45, 0.85 + float(seed_id % 5) * 0.06)
 
@@ -1275,7 +1280,7 @@ func tick_body_light(dt: float) -> void:
 #              with Kit calls Kit.begin(self) first, which takes the transform back to uniform and
 #              deforms the SHAPE instead, so its line keeps one weight.
 #   draw_at    where the feet are drawn this frame (hit jitter, height above the ground)
-# Above the head, only when there is something to say: stun, a thin HP bar once it has been hurt,
+# Above the head, only when there is something to say: stun, a thin HP bar on elites and armoured bodies,
 # the elite mark, status pips. No frames, no labels.
 
 const POP_FROM := 0.7            # share of SPAWN_TIME at which the body sprouts (the last 0.18 s)
@@ -1372,13 +1377,13 @@ func _draw() -> void:
 	var top := -(body_h * draw_scale) - z - 12.0
 	if stun_t > 0.0:
 		# a dry scrawl going round over the head, another drawing twelve times a second
-		Brush.put(self, A_DAZE, int(G.t * 12.0 + float(seed_id)) % 3, 0, Vector2(0.0, top - 1.0), Vector2.RIGHT, 17.0, Pal.DARK)
+		Brush.put(self, A_DAZE, int(G.t * 12.0 + float(seed_id)) % 3, 0, Vector2(0.0, top - 1.0), Vector2.RIGHT, 17.0, Pal.ENEMY, Brush.FLAT)
 		top -= 10.0
 	if not is_boss and (G.t < hp_bar_until or is_elite) and hp < max_hp:
 		var w := BAR_W * (1.4 if is_elite else 1.0)
 		var x0 := -w * 0.5
 		Ink.seg(self, Vector2(x0, top), Vector2(x0 + w, top), BAR_H, Pal.TRACK)
-		Ink.seg(self, Vector2(x0, top), Vector2(x0 + w * clampf(hp / max_hp, 0.0, 1.0), top), BAR_H, Pal.DARK)
+		Ink.seg(self, Vector2(x0, top), Vector2(x0 + w * clampf(hp / max_hp, 0.0, 1.0), top), BAR_H, Pal.ENEMY)
 		top -= 9.0
 	if is_elite:
 		_elite_mark(Vector2(0.0, top - 4.0))

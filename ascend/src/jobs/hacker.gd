@@ -1033,7 +1033,7 @@ func traits() -> Array[Dictionary]:
 		{"id": &"weak", "name": "힘 빠진 적", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "감염된 적이 주는 피해가 12% 준다", "detail": "보스도 약해지고, 이미 준비하던 공격도 약해진다."},
 		{"id": &"haste", "name": "옮으면 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "바이러스가 옮을 때마다 스킬 쿨 -0.3초", "detail": "바이러스를 받은 적 한 명마다 센다. 두 명이면 0.6초, 특성 '셋에게 옮기기'가 있으면 0.9초까지 준다."},
+			"desc": "바이러스가 옮을 때마다 스킬 쿨타임 -0.3초", "detail": "바이러스를 받은 적 한 명마다 센다. 두 명이면 0.6초, 특성 '셋에게 옮기기'가 있으면 0.9초까지 준다."},
 		{"id": &"bounce", "name": "튕기는 커서", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "첫 번째 커서가 옆 적에게 튕긴다", "detail": "화면 폭의 1/3쯤 안의 가장 가까운 다른 적에게 간다. 피해는 절반이고 바이러스도 1개 심는다."},
 		{"id": &"run", "name": "끄고 달리기", "group": "유", "build": "기동", "rarity": Rarity.RARE,

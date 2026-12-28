@@ -939,11 +939,11 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"ball", "kind": "basic", "name": "공 치기", "desc": "평타 4번마다 공을 쳐서 날린다. 80%",
-			"detail": "빗나간 평타도 세고, 센 수는 다음 라운드로 이어진다. 앞으로 화면 폭의 3/5쯤 날아가 공격력 80% 피해를 준다. 특성·프리즘 피해로 친다.",
+			"detail": "빗나간 평타도 세고, 센 수는 다음 스테이지로 이어진다. 앞으로 화면 폭의 3/5쯤 날아가 공격력 80% 피해를 준다. 특성·프리즘 피해로 친다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"ball"),
 		},
 		{
-			"id": &"homer", "kind": "skill", "name": "홈런", "desc": "크게 쳐서 날려 보낸다. 280%, 쿨 12초",
+			"id": &"homer", "kind": "skill", "name": "홈런", "desc": "크게 쳐서 날려 보낸다. 280%, 쿨타임 12초",
 			"detail": "맞은 적은 날아가 0.7초 기절한다. 날아간 적에 부딪힌 다른 적은 한 번만 공격력 100% 피해를 받는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"homer"),
 		},

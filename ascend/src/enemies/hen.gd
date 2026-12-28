@@ -120,7 +120,7 @@ func _lay() -> void:
 	if e != null and e.has_method(&"lie"):
 		e.call(&"lie", _no)
 	pop_squash(0.8, 1.25)
-	G.fx.dust(at, 3)
+	G.fx.foe_dust(at, 3)
 	Sfx.play(&"mark_pop", 0.45, 0.75)
 
 
@@ -128,7 +128,7 @@ func _pecked(_landed: bool) -> void:
 	_tele = null
 	release_token()
 	Sfx.play(&"enemy_swing", 0.4, 1.35)
-	G.fx.dust(position + Vector2(44.0 * facing, 2.0), 3)
+	G.fx.foe_dust(position + Vector2(44.0 * facing, 2.0), 3)
 
 
 func plan(c: Telegraph) -> bool:

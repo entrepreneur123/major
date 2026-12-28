@@ -13,6 +13,7 @@ class_name Perks
 ##   "perk"   the id of the rule in start() that reads those keys ("" / missing = the stat sheet does it all)
 ##   "needs"  "skill" = only dealt while the hero has a skill button
 ##            "proc"  = only dealt while his trait / prisms really do damage (Growth's meter)
+##            "far"   = only dealt once the land has enemies that attack from a distance (land 2 has none for long)
 ##
 ## HOW A RULE IS WRITTEN. start(id, p) runs once per run, when the first copy is taken. It registers hooks
 ## with owner &"perk" and reads its strength from the sheet EVERY time (p.stats.get_stat(&"fx_…")): then a
@@ -47,7 +48,7 @@ const CAPS := {
 }
 
 ## The second line of every life-steal card: their shared budget (Player.LS_ROUND; cards_check compares the two).
-const LEECH_LINE := "한 라운드에 체력의 24%까지"
+const LEECH_LINE := "한 스테이지에 체력의 24%까지"
 
 const CARDS: Array[Dictionary] = [
 	# --- 흡혈: the only ordinary cards that give health back (Player.leech holds their shared budget) ---
@@ -83,7 +84,7 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_windup", 0.28, 0.40, 0.60]], "lines": ["공격하려는 적에게 피해 +{0}%"], "perk": &"windup"},
 	{"id": &"lone", "name": "외톨이 잡기", "group": "공", "build": "강적", "weight": 5.0, "glyph": "혼",
 		"mods": [[&"fx_lone", 0.09, 0.13, 0.18]], "lines": ["옆에 다른 적이 없는 적에게 피해 +{0}%"], "perk": &"lone"},
-	{"id": &"ranged", "name": "원거리 적 잡기", "group": "공", "build": "", "weight": 4.0, "glyph": "원",
+	{"id": &"ranged", "name": "원거리 적 잡기", "group": "공", "build": "", "weight": 4.0, "glyph": "원", "needs": "far",
 		"mods": [[&"fx_ranged", 0.28, 0.40, 0.56]], "lines": ["멀리서 공격하는 적에게 피해 +{0}%"], "perk": &"ranged"},
 	{"id": &"wall", "name": "벽에 몰아 치기", "group": "공", "build": "", "weight": 8.0, "glyph": "벽",
 		"mods": [[&"fx_wall", 0.13, 0.19, 0.27]], "lines": ["벽 가까이 있는 적에게 피해 +{0}%"], "perk": &"wall"},
@@ -99,7 +100,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"after", "name": "스킬 뒤 평타", "group": "공", "build": "스킬", "weight": 8.0, "glyph": "뒤", "needs": "skill",
 		"mods": [[&"fx_after", 0.19, 0.28, 0.40]], "lines": ["스킬이 끝난 뒤 3초 동안 평타 피해 +{0}%"], "perk": &"after"},
 	{"id": &"long", "name": "오래 싸우기", "group": "공", "build": "강적", "weight": 8.0, "glyph": "긴",
-		"mods": [[&"fx_long", 0.02, 0.03, 0.045]], "lines": ["라운드 5초마다 피해 +{0}%, 5번까지"], "perk": &"long"},
+		"mods": [[&"fx_long", 0.02, 0.03, 0.045]], "lines": ["싸움 5초마다 피해 +{0}%, 5번까지"], "perk": &"long"},
 	{"id": &"extra", "name": "치명타 덤", "group": "공", "build": "치명", "weight": 8.0, "glyph": "덤",
 		"mods": [[&"fx_extra", 0.20, 0.28, 0.40]], "lines": ["치명타가 나면 그 피해의 {0}%를 한 번 더 준다"], "perk": &"extra"},
 	{"id": &"combo", "name": "평타 뒤 스킬", "group": "공", "build": "스킬", "weight": 8.0, "glyph": "콤", "needs": "skill",
@@ -116,8 +117,8 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_revenge", 0.12, 0.18, 0.26]], "lines": ["맞은 뒤 4초 동안 피해 +{0}%"], "perk": &"revenge"},
 	# --- what hits him ---
 	{"id": &"shell", "name": "시작 보호막", "group": "방", "build": "생존", "weight": 8.0, "glyph": "막",
-		"mods": [[&"fx_shell", 0.04, 0.06, 0.09]], "lines": ["라운드 시작 때 체력의 {0}%만큼 보호막"], "perk": &"shell"},
-	{"id": &"shots", "name": "원거리 방어", "group": "방", "build": "생존", "weight": 7.0, "glyph": "화",
+		"mods": [[&"fx_shell", 0.04, 0.06, 0.09]], "lines": ["스테이지 시작 때 체력의 {0}%만큼 보호막"], "perk": &"shell"},
+	{"id": &"shots", "name": "원거리 방어", "group": "방", "build": "생존", "weight": 7.0, "glyph": "화", "needs": "far",
 		"mods": [[&"fx_shots", 0.20, 0.30, 0.42]], "lines": ["멀리서 온 공격에 받는 피해 -{0}%"], "perk": &"shots"},
 	{"id": &"heavy", "name": "큰 공격 방어", "group": "방", "build": "생존", "weight": 8.0, "glyph": "대",
 		"mods": [[&"fx_heavy", 0.08, 0.12, 0.17]], "lines": ["체력을 10% 넘게 깎는 공격의 피해 -{0}%"], "perk": &"heavy"},
@@ -156,7 +157,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"coins", "name": "동전 줍기", "group": "공", "build": "치명", "weight": 12.0, "glyph": "동",
 		"mods": [[&"fx_coins", 0.10, 0.125, 0.166667]], "units": ["every"], "lines": ["쓰러진 적의 동전을 {0}개 주우면 다음 평타는 피해 2배 치명타"], "perk": &"coins"},
 	{"id": &"rps", "name": "가위바위보", "group": "유", "build": "", "weight": 9.0, "glyph": "가",
-		"mods": [[&"fx_rps", 0.09, 0.13, 0.19]], "lines": ["라운드마다 가위는 공격 속도, 바위는 방어, 보는 스킬 충전 +{0}%"], "perk": &"rps"},
+		"mods": [[&"fx_rps", 0.09, 0.13, 0.19]], "lines": ["스테이지마다 가위는 공격 속도, 바위는 방어, 보는 스킬 충전 +{0}%"], "perk": &"rps"},
 	{"id": &"scare", "name": "허수아비", "group": "방", "build": "스킬", "weight": 12.0, "glyph": "허", "needs": "skill",
 		"mods": [[&"fx_scare", 1.6, 2.0, 2.5]], "units": ["n"], "lines": ["스킬을 쓴 자리에 {0}초 동안 허수아비가 서서 적을 속인다"], "perk": &"scare"},
 	{"id": &"plane", "name": "종이비행기", "group": "공", "build": "특성", "weight": 12.0, "glyph": "종",
@@ -164,18 +165,18 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"close", "name": "아슬아슬", "group": "유", "build": "스킬", "weight": 12.0, "glyph": "아", "needs": "skill",
 		"mods": [[&"fx_close", 0.70, 1.00, 1.40]], "units": ["n"], "lines": ["공격을 아슬아슬하게 피하면 스킬 쿨타임 -{0}초"], "perk": &"close"},
 	{"id": &"balloon", "name": "풍선", "group": "방", "build": "생존", "weight": 12.0, "glyph": "풍",
-		"mods": [[&"fx_balloon", 0.25, 0.35, 0.50]], "lines": ["라운드마다 처음 맞을 때 풍선이 대신 터져 피해 -{0}%, 가까운 적은 밀려난다"], "perk": &"balloon"},
+		"mods": [[&"fx_balloon", 0.25, 0.35, 0.50]], "lines": ["스테이지마다 처음 맞을 때 풍선이 대신 터져 피해 -{0}%, 가까운 적은 밀려난다"], "perk": &"balloon"},
 	{"id": &"spring", "name": "용수철 신발", "group": "유", "build": "기동", "weight": 12.0, "glyph": "용",
 		"mods": [[&"fx_spring", 0.22, 0.32, 0.45]], "lines": ["벽으로 달려가면 튕겨 난다. 내려선 뒤 1초까지 이동 속도 +{0}%, 받는 피해도 그만큼 감소"], "perk": &"spring"},
 	{"id": &"star", "name": "별 줍기", "group": "공", "build": "", "weight": 12.0, "glyph": "별",
-		"mods": [[&"fx_star", 0.07, 0.10, 0.15]], "lines": ["라운드마다 별이 하나 떨어진다. 8초 안에 주우면 라운드 끝까지 피해 +{0}%"], "perk": &"star"},
+		"mods": [[&"fx_star", 0.07, 0.10, 0.15]], "lines": ["스테이지마다 별이 하나 떨어진다. 8초 안에 주우면 스테이지 끝까지 피해 +{0}%"], "perk": &"star"},
 	{"id": &"flick", "name": "딱밤", "group": "방", "build": "생존", "weight": 12.0, "glyph": "딱",
 		"mods": [[&"fx_flick", 2.0, 2.5, 3.0], [&"fx_flick_dmg", 2.5, 3.5, 5.0]], "units": ["n", ""],
-		"lines": ["라운드가 시작되면 가장 가까운 적에게 딱밤! {0}초 동안 어질어질, 피해 {1}%"], "perk": &"flick"},
+		"lines": ["스테이지가 시작되면 가장 가까운 적에게 딱밤! {0}초 동안 어질어질, 피해 {1}%"], "perk": &"flick"},
 	{"id": &"pebble", "name": "돌멩이 줍기", "group": "공", "build": "평타", "weight": 12.0, "glyph": "돌",
 		"mods": [[&"fx_pebble", 0.40, 0.55, 0.80]], "lines": ["평타와 함께 돌멩이를 던져 두 번 맞힌다. 피해 {0}%씩. 주우면 바로 또 던진다"], "perk": &"pebble"},
 	{"id": &"giftbox", "name": "깜짝 상자", "group": "유", "build": "", "weight": 12.0, "glyph": "깜",
-		"mods": [[&"fx_giftbox", 0.16, 0.24, 0.34]], "lines": ["라운드마다 깜짝 상자! 10초 동안 이동 속도, 공격 속도, 피해, 방어 중 하나 +{0}%"], "perk": &"giftbox"},
+		"mods": [[&"fx_giftbox", 0.16, 0.24, 0.34]], "lines": ["스테이지마다 깜짝 상자! 10초 동안 이동 속도, 공격 속도, 피해, 방어 중 하나 +{0}%"], "perk": &"giftbox"},
 	{"id": &"ouch", "name": "엄살", "group": "방", "build": "생존", "weight": 12.0, "glyph": "엄",
 		"mods": [[&"fx_ouch", 1.0, 1.4, 1.8]], "units": ["n"], "lines": ["맞으면 엄살을 부린다. 가까운 적이 {0}초 동안 멍하니 쳐다본다 (5초마다)"], "perk": &"ouch"},
 	{"id": &"three", "name": "하나 둘 셋", "group": "공", "build": "스킬", "weight": 6.0, "glyph": "셋", "needs": "skill",
@@ -233,6 +234,8 @@ static func allowed(c: Dictionary, p: Player) -> bool:
 		"proc":
 			var st := Growth.attach(p)
 			return st.total <= 0.0 or st.proc >= st.total * PROC_SHARE
+		"far":
+			return G.dir == null or G.dir.stage >= Formations.first_far(Land.cur)
 	return true
 
 

@@ -46,16 +46,8 @@ const GROW := 0.45                 # a number of the spec counts up in this time
 const GLOW := 1.1                  # ... and is back in ink after this long
 const POP := 0.32                  # a new skin: he gives in the knees and springs up
 
-const NOTE := "입은 스킨만 더해져 어떤 직업이든 처음부터 적용"
-const NOTE_S := "입은 스킨만 더해져 모든 직업에 적용"
-
-## A padlock, 20 px wide, its own centre at (0, 0): the bow, and the body under it.
-static var _LOCK_BOW := Ink.open_curve(PackedVector2Array([
-	Vector2(-5.6, 0.0), Vector2(-5.7, -5.4), Vector2(-3.4, -9.6), Vector2(0.4, -10.8), Vector2(4.0, -9.4), Vector2(5.9, -5.2), Vector2(5.6, 0.0)]), 3)
-static var _LOCK_BODY := Ink.closed_curve(PackedVector2Array([
-	Vector2(-7.8, -1.6), Vector2(0.0, -2.2), Vector2(7.9, -1.5), Vector2(9.4, 0.6), Vector2(8.9, 8.6), Vector2(7.0, 10.6),
-	Vector2(0.0, 11.2), Vector2(-7.1, 10.5), Vector2(-9.0, 8.4), Vector2(-9.3, 0.5)]), 3)
-
+const NOTE := "입은 스킨만 능력치를 준다. 모든 직업에 적용"
+const NOTE_S := "입은 스킨만 능력치를 준다"
 
 ## The live figure's own layer: it clips what leaves the stage, and only it is redrawn every frame.
 class Stage extends Control:
@@ -146,6 +138,7 @@ var _b_next: UiKit.Btn
 
 
 func setup() -> void:
+	stirs = true
 	_hero = JobDB.create(&"novice")
 	for s in Skins.SLOTS:
 		_on.append(Skins.worn(s))
@@ -428,7 +421,7 @@ func _view() -> Vector4:
 	var h := _stage_r.size.y
 	match _slot:
 		Skins.FACE:
-			return Vector4(0.5, 0.45, 90.0, clampf(h / 78.0, 3.6, 6.4))
+			return Vector4(0.5, 0.45, 84.0, clampf(h / 108.0, 3.0, 4.3))
 		Skins.SHOES:
 			return Vector4(0.5, 0.86, 0.0, clampf(h * 0.74 / Rig.BODY_H, 2.3, 3.6))
 		Skins.TRAIL:
@@ -466,6 +459,7 @@ func tick(dt: float) -> void:
 		_trail.tick(dt, Vector2(_x, 0.0), _j, 0.0, 1.0, 1.0, Vector2(v, 0.0), true)
 	if v <= 0.0 and (_trail == null or not _trail.alive()):
 		_x = 0.0                       # nothing lies on the way any more: start counting again
+	runs = v > 0.0 or _pop_t < POP or (_trail != null and _trail.alive())
 	_cam = _cam.lerp(_view(), 1.0 - exp(-dt * 13.0))
 	_stage.queue_redraw()
 	_tick_spec()
@@ -500,7 +494,7 @@ func _paint_stage(ci: CanvasItem) -> void:
 func _draw() -> void:
 	wash()
 	UiKit.text(self, _head_at.x, _head_at.y, "꾸미기", UiKit.T_TITLE, UiKit.INK, false)
-	Ink.rrect(self, _stage_r, UiKit.RADIUS, UiKit.SOFT)
+	UiKit.tile(self, _stage_r, UiKit.SOFT, UiKit.RADIUS)
 	_draw_spec()
 	for i in _tiles.size():
 		_draw_tile(i)
@@ -547,7 +541,7 @@ func _draw_tile(i: int) -> void:
 	var mine := Skins.owns(id)
 	var chosen := id == _pick
 	var bg := UiKit.SOFT if id == &"" else (Rarity.tint(grade, 0.1) if mine else UiKit.PAPER)
-	Ink.rrect(self, r, UiKit.RADIUS_S, bg)
+	UiKit.tile(self, r, bg, UiKit.RADIUS_S)
 	if id != &"" or chosen:
 		Rarity.frame(self, r, grade, UiKit.LINE_BOLD if chosen else UiKit.LINE, UiKit.RADIUS_S)
 	# its picture: it hops when it is chosen
@@ -556,20 +550,14 @@ func _draw_tile(i: int) -> void:
 	var ps := side * (1.0 + 0.14 * sin(pop * PI))
 	var pc := Vector2(r.get_center().x, r.position.y + 14.0 + side * 0.5)
 	_picture(i, id, Rect2(pc - Vector2(ps, ps) * 0.5, Vector2(ps, ps)))
-	UiKit.text(self, r.get_center().x, r.end.y - 58.0 + float(UiKit.T_CAP - _name_fs[i]) * 0.5, _names[i], _name_fs[i], UiKit.INK, false, UiKit.C, _name_w[i])
+	UiKit.text(self, r.get_center().x, r.end.y - 65.0 + float(UiKit.T_CAP - _name_fs[i]) * 0.5, _names[i], _name_fs[i], UiKit.INK, false, UiKit.C, _name_w[i])
 	if id != &"":
-		UiKit.text(self, r.get_center().x, r.end.y - 31.0, Rarity.name_of(grade), UiKit.T_CAP, Rarity.ink(grade), false, UiKit.C, _grade_w[i])
+		UiKit.text(self, r.get_center().x, r.end.y - 38.0, Rarity.name_of(grade), UiKit.T_CAP, Rarity.ink(grade), false, UiKit.C, _grade_w[i])
 	var mark := Vector2(r.end.x - 24.0, r.position.y + 24.0)
 	if id == Skins.worn(_slot):
 		UiKit.check(self, mark, 13.0, UiKit.INK)
 	elif not mine:
-		_lock(mark)
-
-
-func _lock(c: Vector2) -> void:
-	Ink.line_form(self, _LOCK_BOW, c, Vector2.RIGHT, Vector2.DOWN, 2.6, UiKit.TEXT2)
-	Ink.form(self, _LOCK_BODY, c, Vector2.RIGHT, Vector2.DOWN, UiKit.PAPER, UiKit.TEXT2, 2.4, Vector2(0.0, 4.5), 1)
-	Ink.stroke(self, c + Vector2(0.0, 3.2), c + Vector2(0.0, 6.2), 2.8, UiKit.TEXT2)
+		UiKit.lock(self, mark, 1.0, UiKit.TEXT2)
 
 
 func _picture(i: int, id: StringName, r: Rect2) -> void:

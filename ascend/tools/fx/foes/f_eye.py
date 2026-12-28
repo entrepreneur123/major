@@ -30,12 +30,8 @@ def cord(f, v):
 def iris(f, v):
     """0 looking, 1 glaring (all its white shows), 2 swimming in water"""
     p = pg(44, 21, 51 + f, 21)
-    r = [13.5, 11.0, 14.5][f]
-    disc(p, 0, 0, r, GRY, 3.0)
-    dab(p, .4, .3, [7.2, 4.4, 8.4][f])
-    dab(p, -4.4, -5.2, [3.0, 2.2, 3.6][f], WHT)
-    if f == 2:
-        dab(p, 4.6, 4.8, 2.2, WHT)
+    dab(p, 0, 0, [8.6, 6.4, 9.6][f])
+    dab(p, -2.8, -3.4, [2.2, 1.6, 2.6][f], WHT)
     return p
 
 

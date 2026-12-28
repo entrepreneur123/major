@@ -4,8 +4,8 @@ extends "res://src/test/job_kit.gd"
 ##   walk    keeps walking across the line and never reacts        turn    walks, turns back after the delay
 ##   stop    walks, lets go after the delay                         stand   stands, steps aside after the delay
 ##   PROJ=<proj> run.sh 100 headless --tool=dodge_probe --play --nosave --noui --fixed --stage=13 --job=knight
-##        [--mode=0|1|2] [--react=0.30,0.40] [--shots=12]
-## Prints "DODGE mode=.. react=.. walk=<hit>/<shots> stop=.. turn=.. stand=..".
+##        [--land=1|2] [--react=0.30,0.40] [--shots=12]
+## Prints "DODGE land=.. stage=.. react=.. walk=<hit>/<shots> stop=.. turn=.. stand=..".
 
 const HOWS: Array[String] = ["walk", "stop", "turn", "stand"]
 
@@ -19,7 +19,7 @@ func _main() -> void:
 	G.bot = true                         # the pad reads bot_stick (no autopilot is running: this tool moves it)
 	var shots := int(G.args.get("shots", "12"))
 	for rs in String(G.args.get("react", "0.30,0.40")).split(",", false):
-		var line := "DODGE mode=%d stage=%d react=%.2f" % [Mode.cur, int(G.args.get("stage", "13")), float(rs)]
+		var line := "DODGE land=%d stage=%d react=%.2f" % [Land.cur, int(G.args.get("stage", "13")), float(rs)]
 		for how in HOWS:
 			line += "  %s=%d/%d" % [how, await _shoot(how, float(rs), shots), shots]
 		print(line)

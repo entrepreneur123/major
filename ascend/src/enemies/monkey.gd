@@ -189,8 +189,8 @@ func _pitch(t: Telegraph) -> void:
 	_ban = Banana.new()
 	_ban.launch(self, t.pos, t.dir, t.length, _out_time())
 	pop_squash(1.2, 0.84)
-	G.fx.dust(position + t.dir * 14.0, 3, 90.0, t.dir)
-	G.fx.custom(_fx_lane, _ban.out_t + _ban.back_t + 0.3, true)
+	G.fx.foe_dust(position + t.dir * 14.0, 3, 90.0, t.dir)
+	G.fx.lane(_fx_lane, _ban.out_t + _ban.back_t + 0.3)
 	Sfx.play(&"enemy_shot", 0.6, 0.8)
 	set_state(&"wait")
 
@@ -278,6 +278,7 @@ class Banana extends Projectile:
 		position = p0
 		vel = dir * (len / t_out * 1.5)
 		material = Ink.mat()
+		z_index = Player.HERO_Z + 1            # seen until it hits, like every shot (World.shoot)
 		world.ents.add_child(self)
 		world.projectiles.append(self)
 		# what is still to come is told to whoever asks whether the hero can walk out (Escape): the way back
@@ -340,6 +341,7 @@ class Banana extends Projectile:
 	func _come_home() -> void:
 		position = from
 		lost = true
+		z_index = 0
 		lob = true                         # (nobody has to fear it or strike at it any more)
 		lob_dur = 0.0
 		_end_t = 0.0
@@ -358,6 +360,7 @@ class Banana extends Projectile:
 		if lost or dead:
 			return
 		lost = true
+		z_index = 0
 		lob = true
 		lob_dur = 0.0
 		_end_t = 0.0
@@ -386,15 +389,18 @@ class Banana extends Projectile:
 		elif _end_t >= FALL + LIE:
 			dead = true
 
+	func paint_spot(ci: CanvasItem, at: Vector2) -> void:
+		if not lost:
+			super.paint_spot(ci, at)
+
 	func _draw() -> void:
 		if lost and not _home and _end_t >= FALL:
 			# what is left of it: a skin
 			var k := 1.0 - smoothstep(FALL + LIE - 0.12, FALL + LIE, _end_t)
-			Brush.put(self, A_BANANA, 1, 0, Vector2(0.0, -4.0), Vector2.RIGHT, Kit.PIC * k * (1.0 + 0.25 * Kit.spring(_end_t - FALL, 4.0, 9.0)), Kit.GREY_L)
+			Brush.put(self, A_BANANA, 1, 0, Vector2(0.0, -4.0), Vector2.RIGHT, Kit.PIC * k * (1.0 + 0.25 * Kit.spring(_end_t - FALL, 4.0, 9.0)), Kit.GREY_L, Brush.FOE)
 			return
-		if not lost:
-			Brush.put(self, Projectile.A_DAB, 0, 2, Vector2.ZERO, Vector2.RIGHT, radius * 1.1, Pal.tint(Pal.DANGER, SPOT), Brush.FLAT, 0.42)
-		Brush.put(self, A_BANANA, 0, 0, Vector2(0.0, -height), Vector2.RIGHT.rotated(spin), Kit.PIC * (1.12 if not lost else 1.0), Kit.GREY_L if lost else Pal.DANGER)
+		Brush.put(self, A_BANANA, 0, 0, Vector2(0.0, -height), Vector2.RIGHT.rotated(spin), Kit.PIC * (1.12 if not lost else 1.0), Kit.GREY_L if lost else Pal.DANGER,
+				Brush.FOE)
 
 
 # ======== LOOK ========

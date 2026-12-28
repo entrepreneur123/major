@@ -36,13 +36,10 @@ def head(f, v):
     form(p, [(-15, 6), (-19, -8), (-19.6, -26), (-17, -38), (16, -39), (19.6, -26), (21.4, -8), (18, 5), (6, 9.6), (-7, 9.4)])
     # the flat-top
     form(p, [(-21, -29), (-23, -53), (0, -54.6), (23, -54), (20.6, -35), (3, -34), (-9, -33.4), (-12, -25), (-13, -17), (-18.6, -17)], INK, 1.2, (0, 1, 3, 4, 6, 8, 9))
-    disc(p, -11, -13, 4.6, WHT, 2.8, 1.25)                                                                      # an ear
     q = {} if f < 2 else {"x": 9, "y": -12.4, "deg": 13}
     o = (0, 0) if f < 2 else (7, -21)
     s = lambda pts: [(a - o[0], b - o[1]) for a, b in pts]
     if f == 2:
-        for x in (2.6, 14.6):                                                                                   # small eyes, without them
-            dab(p, x, -24.4, 2.3)
         ln(p, [(-2, -30), (4, -29.4)], 2.4)
         ln(p, [(12.6, -29.6), (18.4, -30)], 2.4)
     ln(p, s([(-10, -21), (0, -22.4), (6, -22)]), 3.4, head=.03, tail=.03, **q)
@@ -60,6 +57,14 @@ def head(f, v):
         wet(p, [(3.6, 1.2), (9, .6), (15.6, 1), (9, 3.2)], WHT)
     else:
         form(p, [(3.6, -1.6), (9, -3.4), (14.6, -1.2), (14, 3.6), (9, 5.4), (4.2, 3.6)], INK, 1.0)
+    return p
+
+
+def eyes(f, v):
+    """His small eyes, on the page of his head: they show when the glasses have slipped. Apart from it because eyes are black."""
+    p = pg(72, 62, 35, 18)
+    for x in (2.6, 14.6):
+        dab(p, x, -24.4, 2.4)
     return p
 
 
@@ -94,5 +99,5 @@ def leg(f, v):
     return p
 
 
-BOOK = {"brute": (torso, 1, 1, False), "brute_tie": (tie, 1, 1, False), "brute_head": (head, 3, 1, False), "brute_sleeve": (sleeve, 1, 1, False), "brute_fist": (fore, 1, 1, False),
+BOOK = {"brute": (torso, 1, 1, False), "brute_tie": (tie, 1, 1, False), "brute_head": (head, 3, 1, False), "brute_eyes": (eyes, 1, 1, False), "brute_sleeve": (sleeve, 1, 1, False), "brute_fist": (fore, 1, 1, False),
         "brute_leg": (leg, 1, 1, False)}

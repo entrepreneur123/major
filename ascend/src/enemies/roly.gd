@@ -185,8 +185,8 @@ func _landed(_hit: bool) -> void:
 	set_state(&"flat")
 	pop_squash(0.76, 1.24)           # (its own height lies along the floor now)
 	var at := _foot + _aim * HIT_AT
-	G.fx.dust(at, 6, 150.0)
-	G.fx.ring(at, 12.0, HIT_R + 6.0, 0.18, Ink.INK, 4.0)
+	G.fx.foe_dust(at, 6, 150.0)
+	G.fx.ring(at, 12.0, HIT_R + 6.0, 0.18, Pal.ENEMY, 4.0)
 	G.fx.shake(0.14)
 	Sfx.play(&"jump_land", 0.8, 0.7)
 
@@ -233,7 +233,7 @@ func _topple(h: Hit) -> void:
 
 func _fx_topple() -> void:
 	pop_squash(0.8, 1.2)
-	G.fx.dust(position, 6, 140.0)
+	G.fx.foe_dust(position, 6, 140.0)
 	G.fx.shake(0.12)
 	Sfx.play(&"shield_break", 0.45, 1.3)
 
@@ -474,7 +474,7 @@ func _show(rot: float, turn: float, off: Vector2, act: Vector2, lean: float, f: 
 	if Kit.solid or cos(turn) < 0.1:
 		return
 	# what is painted on it moves over by the sine and grows narrow by the cosine of the turn; its belly is rounder than its head,
-	# so the buttons go further than the face: the drawing is laid slanted
+	# so the buttons go further than the face: the drawing is laid slanted. (Its eyes are in it: so it stays in the dark ink all eyes have)
 	var s := sin(turn)
 	var o := Kit.on(0.0, 0.0)
 	var x := Kit.on(1.0, 0.0) - o

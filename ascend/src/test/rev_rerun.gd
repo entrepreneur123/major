@@ -52,7 +52,7 @@ func _note(what: String) -> void:
 	var fx := w.fx
 	var live := 0
 	var pooled := 0
-	for k: String in ["_parts", "_shapes", "_under_shapes", "_ground_shapes", "_texts", "_ghosts", "_corpses"]:
+	for k: String in ["_parts", "_shapes", "_under_shapes", "_ground_shapes", "_lanes", "_texts", "_ghosts", "_corpses"]:
 		var a: Variant = fx.get(k)
 		if a is Array:
 			live += (a as Array).size()

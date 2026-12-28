@@ -197,7 +197,7 @@ func _lick(t: Telegraph) -> void:
 		_stuck_until = G.t + STUCK
 		add_vuln(&"tongue", STUCK_VULN, STUCK)
 		set_state(&"stuck")
-		G.fx.dust(_tip, 3, 80.0)
+		G.fx.foe_dust(_tip, 3, 80.0)
 	Sfx.play(&"thrust", 0.7, 0.8)
 
 
@@ -517,11 +517,12 @@ func _draw_tongue(m: Vector2, to: Vector2, hot: float, home: float = -1.0, slack
 		q += side * (sin(u * TAU * 1.5 + 0.7) * 17.0 * slack * u * (1.0 - u) * 3.0 + sin(u * PI) * sin(G.t * 60.0) * 2.4 * (1.0 - slack) * (1.0 - hot))
 		_pts[i] = q
 	var col := Pal.DANGER if hot > 0.5 and not Kit.solid else Kit.shade
+	var mode := Brush.FLAT if Kit.solid else Brush.FOE
 	var thin := TONGUE_W * lerpf(1.0, 0.82, clampf(l / 280.0, 0.0, 1.0)) * k
 	var d := (_pts[PTS - 1] - _pts[PTS - 2]).normalized()
-	Brush.lay(self, A_TONGUE, 0, 0, _pts, thin, Kit.line if Kit.solid else col, Brush.FLAT if Kit.solid else Brush.PLAIN)
+	Brush.lay(self, A_TONGUE, 0, 0, _pts, thin, Kit.line if Kit.solid else col, mode)
 	Brush.put(self, A_TIP, 1 if lift < 5.0 else 0, 0, _pts[PTS - 1] + d * 6.0 * k, d, Kit.PIC * (1.0 if lift < 5.0 else 0.92) * k,
-			Kit.line if Kit.solid else col, Brush.FLAT if Kit.solid else Brush.PLAIN)
+			Kit.line if Kit.solid else col, mode)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

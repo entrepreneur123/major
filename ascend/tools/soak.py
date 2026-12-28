@@ -5,7 +5,7 @@ import argparse, json, os, re, statistics, subprocess, sys, concurrent.futures a
 ap = argparse.ArgumentParser()
 ap.add_argument('proj'); ap.add_argument('out')
 ap.add_argument('--jobs', default='chain,ninja,pirate'); ap.add_argument('--skills', default='0.7')
-ap.add_argument('--seeds', default='1,2,3,4'); ap.add_argument('--secs', type=int, default=900)
+ap.add_argument('--seeds', default='1,2,3,4'); ap.add_argument('--secs', type=int, default=3000)     # (a whole land: 50 stages; it was one of 30 rounds before)
 ap.add_argument('--par', type=int, default=3); ap.add_argument('--extra', default=''); ap.add_argument('--stage', default='')
 a = ap.parse_args()
 RUN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'run.sh')

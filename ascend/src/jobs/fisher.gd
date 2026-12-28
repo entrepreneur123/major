@@ -1116,7 +1116,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"often", "name": "자주 무는 물고기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "큰 물고기가 평타 5번째마다 나온다",
-			"detail": "원래는 여섯 번째마다 나온다. 헛친 평타도 세고, 센 수는 다음 라운드로 이어진다.",
+			"detail": "원래는 여섯 번째마다 나온다. 헛친 평타도 세고, 센 수는 다음 스테이지로 이어진다.",
 		},
 		{
 			"id": &"hold", "name": "안 풀리는 그물", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
@@ -1140,7 +1140,7 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"many", "name": "한 번에 많이", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "그물에 든 적 한 명당 스킬 쿨 -0.4초",
+			"desc": "그물에 든 적 한 명당 스킬 쿨타임 -0.4초",
 			"detail": "그물에 맞아 쓰러진 적과 보스도 센다. 각성하면 두 그물에 든 적을 모두 센다.",
 		},
 		{
@@ -1171,7 +1171,7 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"hook"),
 		},
 		{
-			"id": &"net", "kind": "skill", "name": "그물 던지기", "desc": "그물로 모아 묶는다. 180%, 쿨 12초",
+			"id": &"net", "kind": "skill", "name": "그물 던지기", "desc": "그물로 모아 묶는다. 180%, 쿨타임 12초",
 			"detail": "적이 가장 많이 모인 곳에 던져, 화면 폭의 1/5쯤 안의 적을 한데 모아 1초 동안 묶는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"net"),
 		},

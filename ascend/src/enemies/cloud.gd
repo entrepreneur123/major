@@ -356,9 +356,9 @@ func _draw_wrung(t: float, lean: float, m: int) -> void:
 
 func _fx_bolt(at: Vector2) -> void:
 	var left := _fired % 2 == 0
-	G.fx.play(A_BOLT, at, Vector2.LEFT if left else Vector2.RIGHT, Kit.PIC * BOLT_K, BOLT_T, {"col": Pal.DANGER, "flip": left, "hand": 0})
-	G.fx.ring(at, 12.0, HIT_R + 6.0, 0.16, Pal.DARK, 4.0)
-	G.fx.dust(at, 4, 120.0)
+	G.fx.play(A_BOLT, at, Vector2.LEFT if left else Vector2.RIGHT, Kit.PIC * BOLT_K, BOLT_T, {"col": Pal.DANGER, "flip": left, "hand": 0, "mode": Brush.FOE})
+	G.fx.ring(at, 12.0, HIT_R + 6.0, 0.16, Pal.ENEMY, 4.0)
+	G.fx.foe_dust(at, 4, 120.0)
 	G.fx.shake(0.12)
 
 

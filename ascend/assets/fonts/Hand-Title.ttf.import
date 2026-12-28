@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cywqf3p5157ju"
-path="res://.godot/imported/Pretendard-SemiBold.otf-b18e006bb23af1cf92c966e372cc15da.fontdata"
+uid="uid://dqja0553kuc64"
+path="res://.godot/imported/Hand-Title.ttf-80d5b33c46a7b8e8873ec3392a4eb586.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Pretendard-SemiBold.otf"
-dest_files=["res://.godot/imported/Pretendard-SemiBold.otf-b18e006bb23af1cf92c966e372cc15da.fontdata"]
+source_file="res://assets/fonts/Hand-Title.ttf"
+dest_files=["res://.godot/imported/Hand-Title.ttf-80d5b33c46a7b8e8873ec3392a4eb586.fontdata"]
 
 [params]
 

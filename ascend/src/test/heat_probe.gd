@@ -130,7 +130,8 @@ class Head extends Node:
 class Tail extends Node:
 	var host: Node
 	func _process(_dt: float) -> void:
-		host.call_deferred(&"_frame_end")
+		# twice: what he stands on is asked for in the middle of drawing (Player.Stand) and is drawn after the first call
+		(func() -> void: host.call_deferred(&"_frame_end")).call_deferred()
 
 
 class MarkA extends Node:
@@ -268,6 +269,7 @@ func _hook_all() -> void:
 	if w == null:
 		return
 	_hook(w.player, 0)
+	_hook(w.player._stand, 0)
 	for e in w.enemies:
 		_hook(e, 1)
 	for p in w.projectiles:
@@ -478,7 +480,7 @@ func _obj_row() -> void:
 	if G.world != null and G.world.fx != null:
 		var held := 0
 		var pooled := 0
-		for k: StringName in [&"_parts", &"_shapes", &"_under_shapes", &"_ground_shapes", &"_texts", &"_ghosts", &"_corpses"]:
+		for k: StringName in [&"_parts", &"_shapes", &"_under_shapes", &"_ground_shapes", &"_lanes", &"_texts", &"_ghosts", &"_corpses"]:
 			var v: Variant = G.world.fx.get(k)
 			if v is Array:
 				held += (v as Array).size()

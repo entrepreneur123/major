@@ -976,7 +976,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"more", "name": "꼼꼼한 치료", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "받은 피해를 50% 대신 70% 되찾는다",
-			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 70%를 되찾는다. 라운드가 바뀌어도 이어진다.",
+			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 70%를 되찾는다. 스테이지가 바뀌어도 이어진다.",
 		},
 		{
 			"id": &"fast", "name": "빠른 치료", "group": "방", "build": "특성", "rarity": Rarity.RARE,
@@ -996,7 +996,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"spread", "name": "옮는 독", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "중독된 적이 죽으면 독이 옮겨 간다",
-			"detail": "화면 폭의 2/5쯤 안의 가장 가까운 적이 4초 동안 중독된다. 오래가는 독이 있으면 6초다. 무엇으로 쓰러뜨려도 되고, 옮은 독도 또 옮는다.",
+			"detail": "화면 폭의 2/5쯤 안의 가장 가까운 적이 4초 동안 중독된다. '오래가는 독'이 있으면 6초다. 무엇으로 쓰러뜨려도 되고, 옮은 독도 또 옮는다.",
 		},
 		{
 			"id": &"last", "name": "오래가는 독", "group": "공", "build": "평타", "rarity": Rarity.RARE,
@@ -1006,7 +1006,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"taint", "name": "독 탄 약병", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "약병에 맞은 적도 4초 동안 독에 걸린다",
-			"detail": "독은 0.5초마다 공격력 10% 피해를 준다. 오래가는 독이 있으면 6초 동안 간다.",
+			"detail": "독은 0.5초마다 공격력 10% 피해를 준다. '오래가는 독'이 있으면 6초 동안 간다.",
 		},
 		{
 			"id": &"weak", "name": "힘 빠지는 약", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
@@ -1029,7 +1029,7 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"care", "kind": "trait", "name": "응급 치료", "desc": "5초 안 맞으면 받은 피해 25% 회복",
-			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 25%를 되찾는다. 라운드가 바뀌어도 이어진다.",
+			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 25%를 되찾는다. 스테이지가 바뀌어도 이어진다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"care"),
 		},
 		{
@@ -1038,7 +1038,7 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"poison"),
 		},
 		{
-			"id": &"bottle", "kind": "skill", "name": "약병 던지기", "desc": "약병이 터져 160%, 쿨 12초",
+			"id": &"bottle", "kind": "skill", "name": "약병 던지기", "desc": "약병이 터져 160%, 쿨타임 12초",
 			"detail": "적이 가장 많은 곳에 던진다. 화면 폭의 1/5쯤 안의 적이 맞아 4초 동안 피해를 15% 더 받고 30% 느려진다. 또 맞으면 4초가 새로 시작된다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"bottle"),
 		},

@@ -120,6 +120,6 @@ func _draw() -> void:
 	n = 500
 	t = Time.get_ticks_usec()
 	for i in n:
-		ci.draw_string_outline(G.font_black, Vector2(0, 0), "128", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 8, Color.BLACK)
-		ci.draw_string(G.font_black, Vector2(0, 0), "128", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color.WHITE)
+		ci.draw_string_outline(G.font_title, Vector2(0, 0), "128", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 8, Color.BLACK)
+		ci.draw_string(G.font_title, Vector2(0, 0), "128", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color.WHITE)
 	_row("number: outline + fill string", Time.get_ticks_usec() - t, n)

@@ -3,7 +3,7 @@ class_name StatSheet
 ## wherever the player decides something or stops to look: above the cards of an augment round (with
 ## the chosen card's effect previewed in the numbers), and on the pause page.
 ##
-##     사슬꾼 [프리즘]                                   라운드 7 · 하드
+##     사슬꾼 [프리즘]                                   랜드 1 · 스테이지 7
 ##     체력     83 / 105    공격력        11.6    공격 속도    ×1.30
 ##     공격 범위   ×1.00    치명타 확률    23%     치명타 피해  ×1.75
 ##     …                                                  (17 numbers, three to a row)
@@ -27,15 +27,15 @@ class_name StatSheet
 
 const KEYS: Array[StringName] = [
 	&"hp", &"atk", &"aspd", &"area", &"crit", &"crit_dmg", &"move", &"def", &"cd",
-	&"skill_dmg", &"proc_dmg", &"big_dmg", &"haste", &"kill_heal", &"kill_cdr", &"lifesteal", &"regen",
+	&"skill_dmg", &"proc_dmg", &"big_dmg", &"haste", &"kill_heal", &"kill_cdr", &"lifesteal",
 ]
 ## The six a short screen shows (a number the chosen card changes takes a place among them).
 const CORE: Array[StringName] = [&"hp", &"atk", &"aspd", &"crit", &"crit_dmg", &"area"]
 const LABEL := {
 	&"hp": "체력", &"atk": "공격력", &"aspd": "공격 속도", &"area": "공격 범위", &"crit": "치명타 확률",
 	&"crit_dmg": "치명타 피해", &"move": "이동 속도", &"def": "피해 감소", &"cd": "스킬 쿨타임",
-	&"skill_dmg": "스킬 피해", &"proc_dmg": "특성 피해", &"big_dmg": "강적 피해", &"haste": "스킬 가속",
-	&"kill_heal": "처치 회복", &"kill_cdr": "처치 충전", &"lifesteal": "흡혈", &"regen": "재생",
+	&"skill_dmg": "스킬 피해", &"proc_dmg": "특성·프리즘", &"big_dmg": "정예·보스", &"haste": "스킬 가속",
+	&"kill_heal": "처치 회복", &"kill_cdr": "처치 충전", &"lifesteal": "흡혈",
 }
 const PAD := 18.0              # panel edge → content
 const HEAD := 40.0             # the header line (name, chip, round)
@@ -102,7 +102,7 @@ static func snapshot(p: Player, stats: Stats = null, job: Job = null, hp: float 
 	d[&"crit_dmg"] = "×%.2f" % stats.get_stat(&"crit_dmg")
 	d[&"move"] = str(int(round(stats.get_stat(&"move"))))
 	d[&"def"] = _pct(stats.get_stat(&"def"))
-	var base_cd := job.skill_cd if job != null else 0.0
+	var base_cd := job.skill_cd if job != null and job.skill_label != "" else 0.0
 	if base_cd > 0.0:
 		d[&"cd"] = "%.1f초" % (base_cd * stats.get_stat(&"cd_mul") / (1.0 + stats.get_stat(&"haste")))
 	else:
@@ -114,7 +114,6 @@ static func snapshot(p: Player, stats: Stats = null, job: Job = null, hp: float 
 	d[&"kill_heal"] = "%s%%" % _num(stats.get_stat(&"kill_heal") * 100.0)
 	d[&"kill_cdr"] = "%s초" % _num(stats.get_stat(&"kill_cdr"))
 	d[&"lifesteal"] = "%s%%" % _num(stats.get_stat(&"lifesteal") * 100.0)
-	d[&"regen"] = "%s%%" % _num(stats.get_stat(&"regen") * 100.0)
 	return d
 
 
@@ -275,7 +274,7 @@ static func describe(it: Item, p: Player) -> Dictionary:
 					if _capped(def, p):
 						out.note = "이 능력치는 상한에 닿았다. 더 골라도 오르지 않는다"
 					elif String(def.id).begins_with("leech") and not it.offer and p.world != null:
-						out.note = "이번 라운드에 흡혈한 양 %s%% / %s%%" % [CardNotes.num(floorf(p.leeched() * 100.0 + 0.001)), CardNotes.num(Player.LS_ROUND * 100.0)]
+						out.note = "이번 스테이지에 흡혈한 양 %s%% / %s%%" % [CardNotes.num(floorf(p.leeched() * 100.0 + 0.001)), CardNotes.num(Player.LS_ROUND * 100.0)]
 			return out
 		"prism":
 			var chip := head.get_slice(" · ", 1) if head.contains(" · ") else ""
@@ -424,7 +423,7 @@ static func draw_tile(ci: CanvasItem, r: Rect2, it: Item) -> void:
 	if it.rarity == Rarity.COMMON:
 		UiKit.panel(ci, r, UiKit.PAPER, Rarity.col(Rarity.COMMON), UiKit.LINE, UiKit.RADIUS_S)
 	else:
-		Ink.rrect(ci, r, UiKit.RADIUS_S, Rarity.tint(it.rarity, 0.12))
+		UiKit.tile(ci, r, Rarity.tint(it.rarity, 0.12), UiKit.RADIUS_S)
 		Rarity.frame(ci, r, it.rarity, UiKit.LINE, UiKit.RADIUS_S)
 	draw_art(ci, r, it)
 	if it.count > 1:
@@ -452,7 +451,7 @@ class Block:
 	var items: Array[Item] = []
 	var title: String = ""
 	var title_rarity: int = -1
-	var note: String = ""                # right end of the header ("라운드 7 · 하드")
+	var note: String = ""                # right end of the header ("랜드 1 · 스테이지 7")
 	var named: bool = false              # effects carry their names
 	var cols: int = 3                    # numbers to a row
 	var fs: int = UiKit.T_CAP            # their size
@@ -464,6 +463,7 @@ class Block:
 	var _grid := Rect2()
 	var _cw: float = 200.0
 	var _val_w: Dictionary = {}          # key -> width of the number shown
+	var _lab_fs: Dictionary = {}         # key -> size its name is written at (smaller where a long number needs the room)
 	var _tiles: Array[Rect2] = []
 	var _more: int = 0                   # effects that are on another page of the list
 	var _more_at := Rect2()              # the tile that turns the page
@@ -522,11 +522,17 @@ class Block:
 			if _keys.size() < CORE.size() and not (k in _keys):
 				_keys.append(k)
 
+	## What a column keeps free on its right (the last one stands on the edge of the grid).
+	func _gap() -> float:
+		return 18.0 if cols >= 3 else 30.0
+
 	func _measure() -> void:
 		_val_w.clear()
 		for k in KEYS:
 			var s: String = nxt[k] if changed(k) else cur.get(k, "")
 			_val_w[k] = UiKit.tw(s, fs, false)
+			var free := 0.0 if _keys.find(k) % cols == cols - 1 else _gap()
+			_lab_fs[k] = UiKit.fit(LABEL[k], fs, _cw - free - float(_val_w[k]) - (18.0 if changed(k) else 10.0), false, 15) if _cw > 0.0 else fs
 		_note_w = UiKit.tw(note, UiKit.T_CAP, false)
 		_title_w = UiKit.tw(title, UiKit.T_BODY, false)
 		_pill = Rect2()
@@ -601,7 +607,7 @@ class Block:
 		return rect.size.y
 
 	func draw(ci: CanvasItem) -> void:
-		Ink.rrect(ci, rect, UiKit.RADIUS, UiKit.SOFT)
+		UiKit.tile(ci, rect, UiKit.SOFT, UiKit.RADIUS)
 		# header: who he is, his grade, where the run stands
 		var hx := rect.position.x + PAD
 		var hy := rect.position.y + PAD
@@ -615,10 +621,11 @@ class Block:
 			var k := _keys[i]
 			var cx := _grid.position.x + _cw * float(i % cols)
 			var cy := _grid.position.y + row * float(i / cols)
-			var right := cx + _cw - (0.0 if (i % cols) == cols - 1 else (18.0 if cols >= 3 else 30.0))
+			var right := cx + _cw - (0.0 if (i % cols) == cols - 1 else _gap())
 			var ty := cy + (row - float(fs)) * 0.5 - 1.0
 			var vw: float = _val_w.get(k, 0.0)
-			UiKit.text(ci, cx, ty, LABEL[k], fs, UiKit.GREY, false)
+			var lfs: int = _lab_fs.get(k, fs)
+			UiKit.text(ci, cx, ty + float(fs - lfs) * 0.5, LABEL[k], lfs, UiKit.GREY, false)
 			if changed(k):
 				Ink.rrect(ci, Rect2(right - vw - 9.0, cy + 2.0, vw + 18.0, row - 4.0), (row - 4.0) * 0.5, Pal.tint(hi, 0.16))
 				UiKit.text(ci, right, ty, nxt[k], fs, hi.lerp(Pal.DARK, 0.3), false, UiKit.R, vw)

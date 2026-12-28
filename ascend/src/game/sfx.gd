@@ -25,6 +25,10 @@ func _ready() -> void:
 	_bgm = AudioStreamPlayer.new()
 	_bgm.volume_db = -16.0
 	add_child(_bgm)
+	# Thirty hits at once add up to more than full scale: held under it here, or the biggest moments crackle.
+	var lim := AudioEffectHardLimiter.new()
+	lim.ceiling_db = -0.5
+	AudioServer.add_bus_effect(0, lim)
 	_scan()
 
 
@@ -84,6 +88,10 @@ func play(id: StringName, volume: float = 1.0, pitch: float = 1.0) -> void:
 		return
 	_last[key] = now
 	var list: Array = _streams[key]
+	for i in VOICES:                      # one that is silent; the oldest is cut short only when all of them are busy
+		if not _voices[_next].playing:
+			break
+		_next = (_next + 1) % VOICES
 	var v := _voices[_next]
 	_next = (_next + 1) % VOICES
 	v.stream = list[_rng.randi() % list.size()]

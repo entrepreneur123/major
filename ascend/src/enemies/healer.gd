@@ -221,7 +221,7 @@ func _lob_to(e: Enemy) -> void:
 	var row := [null, null, e, false]
 	var pr := world.shoot({"team": 1, "pos": Vector2(_hand().x, position.y), "radius": 8.0, "amount": 0.0, "draw_fn": _good_look,
 		"lob": {"to": e.position, "dur": FLY, "h": 88.0}, "on_end": func(_at: Vector2, _hit: bool) -> void: row[3] = true})
-	pr.z_index = 40
+	pr.z_index = 40                  # (no danger to him: it stays under him)
 	row[0] = pr
 	_air.append(row)
 
@@ -244,14 +244,13 @@ func _throw() -> void:
 	var tele := world.hazard_circle(at, THROW_R, THROW_FLY, dmg, {"by": kind, "knock": THROW_KNOCK, "quiet": true, "then": _broke.bind(at)})
 	var pr := world.shoot({"team": 1, "pos": Vector2(_hand().x, position.y), "radius": 8.0, "amount": 0.0, "draw_fn": _bad_look,
 		"lob": {"to": at, "dur": THROW_FLY, "h": 150.0}})
-	pr.z_index = 40
 	_air.append([pr, tele, null, false])
 
 
 static func _broke(_landed: bool, at: Vector2) -> void:
 	Sfx.play(&"shield_break", 0.4, 1.5)
-	G.fx.shards(at + Vector2(0.0, -8.0), 5, Pal.DARK, 210.0, 7.0)
-	G.fx.ring(at, 8.0, THROW_R, 0.16, Pal.DARK, 4.0)
+	G.fx.shards(at + Vector2(0.0, -8.0), 5, Pal.ENEMY, 210.0, 7.0)
+	G.fx.ring(at, 8.0, THROW_R, 0.16, Pal.ENEMY, 4.0)
 
 
 func warning() -> bool:
@@ -308,7 +307,7 @@ func _sit() -> void:
 	_tired_at = rest_until + TIRE_EVERY      # (a stun that outlasts the rest does not make him sit twice)
 	set_state(&"rest")
 	Sfx.play(&"jump_land", 0.3, 0.7)
-	G.fx.dust(position, 3)
+	G.fx.foe_dust(position, 3)
 
 
 ## The gourd for the hero. (Nobody's circle once it flies: he may be struck meanwhile, it comes down all the same.)
@@ -686,7 +685,7 @@ static func _jug_look(frame: int, col: Color) -> Callable:
 	return func(pr: Projectile) -> void:
 		var u := 1.0 - clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
 		Ink.ellipse(pr, Vector2.ZERO, 8.0, 3.4, Pal.COURT_MID)
-		Brush.put(pr, A_JUG, frame, 0, Vector2(0.0, -pr.height - 54.0 * u * u), Mx.dir(pr.spin * 0.8), Kit.PIC * 1.08, Kit.GREY_L if col.a <= 0.0 else col)
+		Brush.put(pr, A_JUG, frame, 0, Vector2(0.0, -pr.height - 54.0 * u * u), Mx.dir(pr.spin * 0.8), Kit.PIC * 1.08, Kit.GREY_L if col.a <= 0.0 else col, Brush.FOE)
 
 
 ## Three small crosses going up from whoever drinks it.
@@ -696,7 +695,7 @@ static func _fx_plus(e: Enemy, i: int) -> void:
 	for k in 2:
 		var side := -1.0 if (i + k) % 2 == 0 else 1.0
 		G.fx.play(A_PLUS, c + Vector2(side * r * (0.7 + 0.25 * float(k)), -10.0 - 13.0 * float(i % 3) - 9.0 * float(k)), Vector2.RIGHT, Kit.PIC * (1.0 - 0.18 * float(k)), 0.42,
-				{"follow": e, "hand": (i + k) % 3, "col": Pal.DARK})
+				{"follow": e, "hand": (i + k) % 3, "col": Pal.ENEMY, "mode": Brush.FOE})
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

@@ -110,7 +110,7 @@ func on_march(_dt: float, px: float) -> void:
 
 func _slashed(_hit: bool) -> void:
 	set_state(&"slash")
-	G.fx.slash(position + Vector2(0, -52), _aim.angle(), REACH * 0.8, HALF_DEG * 2.0, {"thick": 12.0, "col": Ink.INK_SOFT, "life": 0.13})
+	G.fx.slash(position + Vector2(0, -52), _aim.angle(), REACH * 0.8, HALF_DEG * 2.0, {"thick": 12.0, "col": Pal.ENEMY, "life": 0.13})
 	Sfx.play(&"enemy_swing", 0.7)
 
 
@@ -321,7 +321,7 @@ func _smear(m: Man, wind: float) -> void:
 		return
 	var sh := m.j.p[Rig.J_SH]
 	var v := m.j.tip(BLADE_L) - sh
-	Brush.arc(self, A_SWING, 1 if state == &"slash" and st > 0.02 else 0, seed_id, sh, v.length() - 8.0, v.angle() - back, v.angle(), 26.0, Kit.shade)
+	Brush.arc(self, A_SWING, 1 if state == &"slash" and st > 0.02 else 0, seed_id, sh, v.length() - 8.0, v.angle() - back, v.angle(), 26.0, Kit.shade, 1.0, Brush.FOE)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

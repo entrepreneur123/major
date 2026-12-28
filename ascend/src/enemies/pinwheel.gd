@@ -185,7 +185,7 @@ func _gust(t: Telegraph) -> void:
 			side = -side
 		var out := (p.position - position).normalized() if p.position.distance_to(position) > 2.0 else side
 		world.hurt_player(dmg, p.position - (side + out * 0.4).normalized() * 30.0, KNOCK)
-	G.fx.play_line(A_GUST, position, position + t.dir * ARM, LANE_W * 1.5, 0.17, {"under": true, "col": Kit.GREY_L})
+	G.fx.play_line(A_GUST, position, position + t.dir * ARM, LANE_W * 1.5, 0.17, {"under": true, "col": Kit.GREY_L, "mode": Brush.FOE})
 	_teles.erase(t)
 	if _teles.is_empty() and state == &"blow":
 		_blown()
@@ -194,7 +194,7 @@ func _gust(t: Telegraph) -> void:
 func _blown() -> void:
 	Sfx.play(&"swing_heavy", 0.6, 1.25 if _turn == 0 else 1.0)
 	pop_squash(1.24, 0.78)
-	G.fx.dust(position, 4)
+	G.fx.foe_dust(position, 4)
 	if _turn == 0:
 		_turn = 1
 		_asked = 0
@@ -485,7 +485,7 @@ func _loose_wheel(hub: Vector2, at: Vector2, u: float) -> void:
 	var e := Mx.dir(rest)
 	var ax := Vector2(e.x, e.y * thin).rotated(lie) * r
 	var ay := Vector2(-e.y, e.x * thin).rotated(lie) * r
-	Brush.stamp(self, A_WHEEL, q, 0, hub + at, ax, ay, Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.PLAIN)
+	Brush.stamp(self, A_WHEEL, q, 0, hub + at, ax, ay, Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.FOE)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

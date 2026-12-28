@@ -170,14 +170,14 @@ var _by: float = 0.0             # ... and how high his body was at the last dra
 ## A thrown mite touches down and becomes hittable.
 func _fx_land() -> void:
 	pop_squash(1.45, 0.6)
-	G.fx.dust(position, 2, 70.0)
+	G.fx.foe_dust(position, 2, 70.0)
 
 
 ## The strike frame of the bite: a small snap on its own circle.
 func _fx_bite(landed: bool) -> void:
 	pop_squash(1.24, 0.84)
 	G.fx.star(position + Vector2(0.0, -8.0), 30.0 if landed else 22.0, 5, Pal.DANGER, 0.1)
-	G.fx.ring(position, 8.0, BITE_R, 0.12, Pal.DARK, 3.0, 1.0)
+	G.fx.ring(position, 8.0, BITE_R, 0.12, Pal.ENEMY, 3.0, 1.0)
 
 
 ## The curl goes after his head: `back` = where the wind lays it, `y` = how high his body is.
@@ -208,7 +208,6 @@ func draw_body() -> void:
 	var base := Vector2(0.0, -4.5)
 	var wind := clampf(mo.vel.x * float(facing) * 0.0036, -0.7, 0.75) if live else 0.0
 	var eye := Kit.AUTO
-	var kind := Kit.Eye.WIDE
 	var size := 3.6
 	var legs := 0                         # 0 on the floor, 1 in the air: they hang from him, wherever he is turned
 	var kick := 0.0
@@ -238,7 +237,6 @@ func draw_body() -> void:
 				rot = 0.24 * smoothstep(0.0, 0.08, st)
 				act = Kit.stretch(-0.1)
 				eye = Kit.ANGRY
-				kind = Kit.Eye.BALL
 				wind += 0.35
 			&"windup":
 				var f := clampf(st / wind_of(BITE_WINDUP), 0.0, 1.0)
@@ -250,7 +248,6 @@ func draw_body() -> void:
 				rot = 0.2 * stop - 0.2 * up - 0.12 * full
 				base += Vector2(-3.0 * up - 2.0 * full + sin(st * 90.0) * 0.8 * full, -2.6 * up - 1.6 * full)
 				wind = 0.4 * up
-				kind = Kit.Eye.BALL
 				size = 3.4
 			&"hop":
 				var u := clampf(st / HOP_TIME, 0.0, 1.0)
@@ -338,7 +335,7 @@ func draw_body() -> void:
 	Kit.free = true                      # (it has a spring of its own)
 	Kit.prop(self, A_CURL, 0, 0, at, Vector2.from_angle(turn - _cv * 0.02))
 	Kit.free = false
-	Kit.eyes_on(self, EYES[pose].x, EYES[pose].y, 7.2, size, kind, eye)
+	Kit.eyes_on(self, EYES[pose].x, EYES[pose].y, 7.2, size, Kit.Eye.BALL, eye)
 	if go > 0.5 and not Kit.hurt:
 		# a drop of sweat, left behind
 		var u := fposmod(Kit.t * 1.9 + Kit.phase, 1.0)

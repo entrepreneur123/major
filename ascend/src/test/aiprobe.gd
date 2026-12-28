@@ -40,7 +40,7 @@ extends Node
 ##               see what a harder mode does to the pace (e.g. --aip-tune=1.45,1.25,0.7,1.1,1).
 ## --aip-bench   the crowd cannot die (every regular enemy is healed each step) and the hero cannot
 ##               either: a round then never ends, so the pace of a FULL crowd can be read off cleanly.
-##               Use with --stage=N --quit-after=SEC (the round turns frantic after 55 s: stop before).
+##               Use with --stage=N --quit-after=SEC (the round turns frantic after 75 s: stop before).
 ##
 ## IN REACH = close enough to start its own attack within about half a second (melee: its attack
 ## range plus a few steps; ranged: inside its firing band and on screen), see REACH / _in_reach().

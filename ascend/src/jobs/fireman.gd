@@ -1037,7 +1037,7 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"spurt"),
 		},
 		{
-			"id": &"jet", "kind": "skill", "name": "물대포", "desc": "0.7초 물줄기로 민다. 260%, 쿨 12초",
+			"id": &"jet", "kind": "skill", "name": "물대포", "desc": "0.7초 물줄기로 민다. 260%, 쿨타임 12초",
 			"detail": "화면 폭의 절반 남짓 닿는 물줄기가 공격력 52% 피해를 다섯 번 준다. 닿은 적의 탄은 사라지고, 맞아도 끊기지 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"jet"),
 		},

@@ -15,7 +15,7 @@ the midline and the hero's mark, every unit at its post, and the wave list.
     circle = front kind (advances), square = ranged kind (holds its post), diamond = special
     red ring = elite / the boss-slot champion
 --times FILE: {"1": {"t": 21.3, "dmg": 4.0}, ...} adds the measured bot clear time to each panel.
-Needs Pillow. Fonts: assets/fonts/Pretendard-*.otf (next to this script's project).
+Needs Pillow. Fonts: assets/fonts/Hand-*.ttf (next to this script's project).
 """
 import json
 import math
@@ -54,7 +54,7 @@ FOOT = 112 * SS            # room for five wave lines + the totals line
 
 
 def font(size, black=False):
-    name = "Pretendard-Black.otf" if black else "Pretendard-SemiBold.otf"
+    name = "Hand-Title.ttf" if black else "Hand-Text.ttf"
     return ImageFont.truetype(os.path.join(FONTS, name), int(size * SS))
 
 
@@ -256,7 +256,7 @@ def legend(d, ox, oy, data, width):
     y += 40 * SS
     d.text((ox, y), "적 (등장 스테이지)", font=F_LEGB, fill=INK)
     y += 26 * SS
-    order = sorted((k for k in kinds if kinds[k]["debut"] < 90), key=lambda k: kinds[k]["debut"])
+    order = sorted((k for k in kinds if 0 < kinds[k]["debut"] < 90), key=lambda k: kinds[k]["debut"])
     for k in order:
         role = kinds[k]["role"]
         shape = "square" if role == "ranged" else ("diamond" if role == "special" else "circle")
@@ -264,13 +264,10 @@ def legend(d, ox, oy, data, width):
         d.text((ox + 34 * SS, y + 1 * SS), "%s  %d" % (kinds[k]["name"], kinds[k]["debut"]), font=F_LEG, fill=INK)
         y += 27 * SS
     y += 14 * SS
-    for line in wrap(d, "증강: 1 직업 · 4 부 직업 · 7 능력치 · 10 프리즘 · 13 최종 각성 · 16+ 능력치", F_LEG, width):
+    for line in wrap(d, "카드: 1 직업 · 3 부 직업 · 13 각성 · 7부터 8스테이지마다 전용 증강 · 그 밖의 홀수 증강이나 프리즘", F_LEG, width):
         d.text((ox, y), line, font=F_LEG, fill=SOFT)
         y += 19 * SS
     y += 8 * SS
-    for line in wrap(d, "18 이후: 같은 진형이 반복되고 정예가 늘어난다.", F_LEG, width):
-        d.text((ox, y), line, font=F_LEG, fill=SOFT)
-        y += 19 * SS
     probs = data.get("problems", [])
     y += 10 * SS
     d.text((ox, y), "설계 점검: %s" % ("이상 없음" if not probs else "%d건" % len(probs)), font=F_LEGB, fill=INK if not probs else RED)

@@ -50,7 +50,7 @@ func _ready() -> void:
 		else:
 			f.store_string(JSON.stringify(Formations.export_data(), "\t"))
 			f.close()
-			print("formation_sheet: wrote %s (%d stages)" % [path, Formations.count()])
+			print("formation_sheet: wrote %s (%d stages)" % [path, Land.STAGES])
 		quit = true
 	if G.args.has("sheet-lint") or quit:
 		_print_lint()
@@ -105,7 +105,7 @@ func _process(_delta: float) -> void:
 
 
 func _print_lint() -> void:
-	for n in range(0, Formations.count() + 1):
+	for n in range(0, Land.STAGES + 1):
 		var f := Formations.warmup() if n == 0 else Formations.stage(n)
 		var parts: Array[String] = []
 		var f_waves: Array = f.waves
@@ -131,8 +131,8 @@ func _draw_board() -> void:
 	var ci := _board
 	var vs := ci.get_viewport_rect().size
 	ci.draw_rect(Rect2(Vector2.ZERO, vs), Pal.LIGHT)
-	var font := G.font_bold
-	var head := G.font_black
+	var font := G.font_text
+	var head := G.font_title
 	var title := "몸풀기" if _stage <= 0 else "스테이지 %d%s" % [_stage, "  (보스 자리)" if _form.boss else ""]
 	ci.draw_string(head, Vector2(28, 54), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Pal.DARK)
 	ci.draw_string(font, Vector2(28, 86), String(_form.idea), HORIZONTAL_ALIGNMENT_LEFT, vs.x - 56.0, 20, Pal.DARK)

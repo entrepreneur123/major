@@ -171,7 +171,7 @@ static func fx_bolt(p: Player, at: Vector2, first: bool) -> void:
 	G.fx.play(A_BOLT, at, Vector2.LEFT if left else Vector2.RIGHT, 78.0 if first else 58.0, 0.2, {"col": p.job_accent(), "flip": left})
 	G.fx.shake(0.4 if first else 0.2)
 	if first:
-		G.fx.impact_frame(2)
+		Feel.auto_frame(2, at)
 
 
 ## The bolt jumps from `at` to enemy `e`.
@@ -209,7 +209,6 @@ static func fx_finisher_hit(p: Player, e: Enemy, h: Hit) -> void:
 			var off := maxf(0.0, u - 0.36) * 90.0
 			var tip := c + Vector2.from_angle(a1) * (164.0 + off)
 			Brush.put(ci, A_BRUSH, 2 if u >= 0.36 else int(u / 0.12) % 2, 0, tip, Vector2.from_angle(a1 + PI * 0.5 * s), 36.0, acc, Brush.PLAIN, 1.0, s < 0.0), 0.24)
-	G.fx.impact_frame(2)
 	G.fx.zoom_punch(0.05)
 	G.fx.shake(0.4)
 

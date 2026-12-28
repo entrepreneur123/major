@@ -10,8 +10,8 @@ extends Enemy
 ## With the hero inside 160 px it never aims: it backs away at 120 px/s, so reaching it shuts it down.
 ## Loaded and not its turn, it keeps sliding round the hero for an angle of its own (never on a friend's
 ## line of fire: Enemy.spread_lane). The line stops where he IS, and there is time to see it stop (about
-## 0.3 s) and step off it: walking on across it is always enough. Only 하드 and 챌린지 throw it a little ahead
-## of a walking hero (LEAD), still short of where walking on takes him. `--tool=dodge_probe` measures it.
+## 0.3 s) and step off it: walking on across it is always enough. Late in a land he throws it a little ahead
+## of a walking hero (LEAD, by World.heat), still short of where walking on takes him. `--tool=dodge_probe` measures it.
 
 const R_MIN := 420.0
 const R_MAX := 620.0
@@ -25,7 +25,9 @@ const LOCK := 0.65
 const STRIP_W := 20.0
 const SHOT_KNOCK := 90.0
 const RELOAD := 2.8              # x Tune.tempo
-const LEAD: Array[float] = [0.0, 0.08, 0.14]   # by Mode: seconds the line is thrown ahead of a walking hero (x smart())
+const LEAD := 0.10             # seconds the line is thrown ahead of a walking hero, late in a land ...
+const LEAD_FROM := 16.0        # ... from this World.heat on (all of it LEAD_FULL later)
+const LEAD_FULL := 8.0
 const RELOAD_WALK := 0.55        # speed multiplier while reloading ("repositions slowly")
 const RECOIL := 0.3              # rooted after the shot
 const BEEPS := 3
@@ -205,7 +207,7 @@ func _reposition(dt: float, mult: float) -> void:
 
 
 func aim_lead() -> float:
-	return LEAD[Mode.cur] * smart()
+	return LEAD * clampf((world.heat - LEAD_FROM) / LEAD_FULL, 0.0, 1.0)
 
 
 func plan(c: Telegraph) -> bool:
@@ -445,7 +447,7 @@ func draw_body() -> void:
 	m.draw(self)
 	Kit.prop(self, A_STRAW, 0, 0, at, dir)
 	m.head(self, A_HEAD, face, 0, Vector2.ONE * puff)
-	Kit.eyes_on(self, 2.6, -2.4, 6.4, 2.7, Kit.Eye.WIDE)
+	Kit.eyes_on(self, 2.6, -2.4, 6.4, 3.2, Kit.Eye.BALL)
 	if aiming and _locked and not Kit.solid:
 		Ink.disc(self, at + dir * STRAW, 5.0, Pal.DANGER)
 	if aiming:
@@ -474,9 +476,9 @@ func _fx_shot(from: Vector2, to: Vector2, landed: bool) -> void:
 	var m := _muzzle_world()
 	G.fx.custom(_beam_look(from, to), 0.22)
 	G.fx.star(m, 36.0, 6, Pal.DANGER, 0.1)
-	G.fx.sparks(m, _aim, 7, Pal.DARK, 520.0, 0.4, 0.18, 3.0)
+	G.fx.sparks(m, _aim, 7, Pal.ENEMY, 520.0, 0.4, 0.18, 3.0)
 	G.fx.sparks(to, -_aim, 6, Pal.MID, 300.0, 1.0, 0.25, 3.0)
-	G.fx.dust(position, 3)
+	G.fx.foe_dust(position, 3)
 	G.fx.shake(0.12 if landed else 0.22)
 	pop_squash(0.86, 1.12)
 
@@ -488,7 +490,7 @@ static func _beam_look(from: Vector2, to: Vector2) -> Callable:
 	return func(ci: CanvasItem, u: float) -> void:
 		# one stroke of a full brush over the whole strip; it dries, tears and is gone: four drawings
 		var f := 0 if u < 0.24 else (1 if u < 0.5 else (2 if u < 0.76 else 3))
-		Brush.line(ci, art, f, 0, from, to, 46.0 if f == 0 else 38.0, Pal.DANGER)
+		Brush.line(ci, art, f, 0, from, to, 46.0 if f == 0 else 38.0, Pal.DANGER, Brush.FOE)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

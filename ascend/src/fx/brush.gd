@@ -12,7 +12,7 @@ class_name Brush
 ## COLOUR. A picture holds three flat tones: ink, "the job's colour" and white. `col` is what the middle one
 ## becomes. `mode`: PLAIN · GOLD (white turns into a crit's gold) · FLAT (everything in `col`, one tone: an enemy's red
 ## areas) · OWN (the ink is `col` too, the middle tone a pale one of it: a skill button that cools down) · THIN (like
-## PLAIN: a skill button that is ready). In OWN and THIN `col.a` thins only what the lines hold, never the lines.
+## PLAIN: a skill button that is ready) · FOE (like PLAIN, the ink is Pal.ENEMY: enemies and what they throw). In OWN and THIN `col.a` thins only what the lines hold, never the lines.
 ##
 ## COST. The pictures are uniforms of the material every Ink node already carries, and which picture and
 ## which spot of it is said by the UVs: a stamp is one more quad of the running batch, never a draw call.
@@ -22,7 +22,7 @@ class_name Brush
 ## frame with it. And never more than eight at all: GLES3 promises 16 texture units, the engine's canvas shader keeps
 ## unit 0 and the last seven.)
 
-enum { PLAIN, GOLD, FLAT, OWN, THIN }
+enum { PLAIN, GOLD, FLAT, OWN, THIN, FOE }
 
 const UVB := 40.0                    # brush quads carry UV.x + 40 + 2 x slot, UV.y + 2 x mode (see Ink.SHADER_BODY)
 const SLOTS := 8

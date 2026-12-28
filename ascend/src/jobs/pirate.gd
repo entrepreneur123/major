@@ -569,11 +569,11 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 칼로 세 번 베고 총을 쏜다. 화약이 묻는다", "특성 · 이어 터지기: 쓰러진 적이 터지고, 옆으로 이어진다", "스킬 · 화약통 폭파: 넓게 420%, 띄운다. 쿨 9초"]
+	return ["평타: 칼로 세 번 베고 총을 쏜다. 화약이 묻는다", "특성 · 이어 터지기: 쓰러진 적이 터지고, 옆으로 이어진다", "스킬 · 화약통 폭파: 넓게 420%, 띄운다. 쿨타임 9초"]
 
 
 func awaken_lines() -> Array[String]:
-	return ["내려찍으면 땅이 울리고, 총알이 세 갈래로 나간다", "화약통이 터진 뒤 유령선이 대포 5발을 쏜다", "더 넓고 세게 터진다. 터지면 쿨 -0.4초(최대 -2.4초)"]
+	return ["내려찍으면 땅이 울리고, 총알이 세 갈래로 나간다", "화약통이 터진 뒤 유령선이 대포 5발을 쏜다", "더 넓고 세게 터진다. 터지면 쿨타임 -0.4초(최대 -2.4초)"]
 
 
 func legacies() -> Array[Dictionary]:
@@ -589,7 +589,7 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy_powder(p),
 		},
 		{
-			"id": &"keg", "kind": "skill", "name": "화약통", "desc": "화약통을 던진다. 넓게 300%, 쿨 12초",
+			"id": &"keg", "kind": "skill", "name": "화약통", "desc": "화약통을 던진다. 넓게 300%, 쿨타임 12초",
 			"detail": "화면 폭의 절반 안의 가장 가까운 적에게 던지고, 없으면 앞으로 던진다. 떨어지고 0.4초 뒤 화면 폭의 1/5쯤 안을 터뜨려 띄우고 밀어낸다.",
 			"apply": func(p: Player) -> void: _legacy_keg(p),
 		},
@@ -665,7 +665,7 @@ func _big_blast(c: Vector2, seq: int) -> void:
 	var h := Hit.make(&"proc", pw_big_mult * pw_k, &"proc").with_tag(TAG_BIG).with_knock(BIG_KNOCK, pw_big_launch).as_explosion()
 	Tally.made(h, &"trait:pirate:strong_powder", pw_k)
 	h.origin = c
-	_fx_big_blast(c, r, seq)
+	_fx_big_blast(c, r)
 	Sfx.play(&"explosion_l", 0.9, 1.0 + 0.05 * mini(seq, 6))
 	G.world.strike_circle(c, r, h)
 	G.fx.hitstop(BIG_STOP)
@@ -719,7 +719,7 @@ func _yupok(c: Vector2, victim_max_hp: float, link: int) -> void:
 	h.extra = {"link": link}
 	Tally.made(h, &"trait:pirate:wide_pop", (h.mult * p.atk() + h.flat) / (h.mult / _pop_k * p.atk() + h.flat))
 	h.origin = c
-	_fx_yupok(c, r, link)
+	_fx_yupok(c, r)
 	G.world.strike_circle(c, r, h)
 	_chain_feel(link)
 	_after_blast(p)
@@ -761,7 +761,7 @@ func _pop(eid: int) -> void:
 	var h := Hit.make(&"proc", tr_pop_mult * _pop_k, &"proc").with_tag(TAG_POP).with_knock(tr_knock).as_explosion()
 	Tally.made(h, &"trait:pirate:wide_pop", _pop_k)
 	h.origin = c
-	_fx_yupok(c, r, 0)
+	_fx_yupok(c, r)
 	G.world.strike_circle(c, r, h)
 	_chain_feel(0)
 	_after_blast(p)
@@ -1755,10 +1755,13 @@ func _sea(a: Vector2, b: Vector2, h: float, life: float) -> void:
 
 
 ## Shared explosion look: powder. One big drawing under the figures (a blast never hides who it hit): a white flash, black
-## smoke with the fire still in it, the smoke rolling up white, and it parts. size 0 / 1 / 2.
+## smoke with the fire still in it, the smoke rolling up white, and it parts. size 0 / 1 / 2 = one of a chain, a big one, his
+## keg. All but the keg lie on the floor, under the red warnings, and where one already smokes the next only throws sparks.
 func _boom(c: Vector2, r: float, size: int) -> void:
 	var fx := G.fx
-	fx.play(_art(&"blast"), c + Vector2(0.0, -r * 0.12), Vector2.RIGHT, r * 0.86, 0.24 + 0.05 * size, {"under": true, "col": Pal.PIRATE, "squash": 0.9})
+	var at := c + Vector2(0.0, -r * 0.12)
+	if size == 2 or not fx.piled(_art(&"blast"), at, r * 0.86):
+		fx.play(_art(&"blast"), at, Vector2.RIGHT, r * 0.86, 0.24 + 0.05 * size, {"under" if size == 2 else "ground": true, "col": Pal.PIRATE, "squash": 0.9})
 	fx.sparks(c + Vector2(0.0, -22.0), Vector2.ZERO, 4 + 3 * size, Pal.DARK, 460.0 + 90.0 * size, 3.2, 0.28, 3.4)
 
 
@@ -1855,10 +1858,9 @@ func _fx_ignite(e: Enemy, stacks: int) -> void:
 	G.fx.sparks(c, Vector2.ZERO, 2 * stacks, Pal.PIRATE, 300.0, 3.2, 0.2, 3.0)
 
 
-## 대폭발 at `c`, radius `r`. `seq` = its place in a chain of simultaneous big blasts (0 = first).
-func _fx_big_blast(c: Vector2, r: float, seq: int) -> void:
+## 대폭발 at `c`, radius `r`.
+func _fx_big_blast(c: Vector2, r: float) -> void:
 	_boom(c, r, 1)
-	G.fx.text(c + Vector2(0.0, -70.0 - 14.0 * (seq % 3)), "대폭발!", Pal.PIRATE, 26, 0.8)
 	G.fx.shake(BIG_SHAKE, 0.6)
 	G.fx.zoom_punch(0.025)
 
@@ -1868,11 +1870,9 @@ func _fx_yupok_fuse(e: Enemy, _link: int) -> void:
 	G.fx.play(_art(&"spark"), e.chest(), Vector2.RIGHT, maxf(e.radius * 0.8, 15.0), YUPOK_DELAY, {"col": Pal.PIRATE, "grow": 0.5})
 
 
-## 유폭 explosion at `c`, radius `r`; `link` = chain depth (0 = the first kill), it grows with the chain.
-func _fx_yupok(c: Vector2, r: float, link: int) -> void:
+## 유폭 explosion at `c`, radius `r` (it grows with the chain).
+func _fx_yupok(c: Vector2, r: float) -> void:
 	_boom(c, r, 0)
-	if link >= 2:
-		G.fx.text(c + Vector2(0.0, -60.0), "연쇄 ×%d" % (link + 1), Pal.PIRATE, 18 + 2 * mini(link, 6), 0.7)
 	G.fx.shake(CHAIN_SHAKE, 0.6)
 
 
@@ -1982,7 +1982,7 @@ func _fx_keg_boom(c: Vector2, r: float, hits: int) -> void:
 	_skull(c + Vector2(0.0, -r * 0.62), 58.0, 0.62)
 	fx.shake(KEG_SHAKE)
 	fx.zoom_punch(KEG_ZOOM)
-	fx.impact_frame(2)
+	Feel.auto_frame(2, c)
 	if hits > 0:
 		fx.flash(Pal.LIGHT, 0.14, 0.08)
 

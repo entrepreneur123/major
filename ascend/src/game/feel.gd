@@ -15,9 +15,14 @@ class_name Feel
 ##   haptic  0 none | >0 = milliseconds of buzz (heavy hits only; kills and hurt have their own)
 ##   shake / sparks / star   kept for content that reads the old columns (Feel.row(id).shake)
 ##
-## Escalation is automatic: crits, kills, hits that take a big bite out of the victim, multi-kills
-## and skill finishers get more spikes, a ring, a stronger kick and — for the big ones — an impact
-## frame. Nothing here needs job code.
+## Escalation is automatic: crits, kills, hits that take a big bite out of the victim and multi-kills
+## get more spikes, a ring and a stronger kick; a skill that kills three at once and an elite's death
+## get an impact frame (auto_frame). Nothing here needs job code.
+##
+## CALM WHERE IT REPEATS, LOUD WHERE HE PRESSED. A basic attack lands two or three times a second all
+## fight long: its weight is in the freeze, the squash and the sound; the camera hardly answers it and
+## the screen never does. The kick, the zoom and the graphic frame belong to skills, elites and the
+## end of a round. (Asked for after 0.11: "too hectic, I cannot see where I am".)
 ##
 ## WHOSE HAND IT WAS: the main job's own basics and skills are answered through its row in Touch —
 ## its own mark instead of the burst, and its own share of the stop, the kick, the squash and the
@@ -44,8 +49,10 @@ const TABLE := {
 const CRIT_STOP := 0.025          # a crit holds the frame a little longer
 const KILL_STOP := 0.075          # a kill by a direct hit freezes at least this long
 const MULTI_STOP := 0.008         # per extra target of the same strike (max 3)
-const BASIC_KICK_CAP := 7.0       # basic attacks and procs never kick the camera harder than this
-const FRAME_GAP := 1.1            # seconds between two automatic impact frames
+const BASIC_KICK := 0.5           # basic attacks land two or three times a second: they get half the kick of the table ...
+const BASIC_KICK_CAP := 3.5       # ... and they and procs never kick the camera harder than this
+const FRAME_GAP := 5.0            # seconds between two automatic impact frames: an accent, not the light of the room
+const DRAWN_HITS := 3             # bodies of one strike that get a drawing of their own (crits and kills always do)
 const MULTI_WINDOW := 0.3         # kills this close together count as one multi-kill
 const BUZZ_GAP := 0.22            # haptics: at most ~4 per second
 const POP_LEAD := 0.033           # head start of a thrown body's clock (World pops it at 0.15 s)
@@ -67,8 +74,8 @@ static var _flash_n: int = 0          # bodies painted solid by blows of this fr
 
 ## THE HEAT OF THE RUN, 0..3: how long the hero's running combo is (the HUD's own counter:
 ## 8 / 20 / 40 hits in a row). The kit reads it (Fx.impact, Fx.pop): the hotter the run, the bigger
-## the same hit is drawn, the more lobes its burst has and the further its petals fly; from 2 a
-## medium hit gets its strokes too, from 3 every kill puffs a size bigger. It costs no extra
+## the same hit is drawn, the more lobes its burst has and the further its petals fly; from 3
+## every kill puffs a size bigger. It costs no extra
 ## freeze and nothing it adds is drawn over a figure — a late run looks wilder, never less clear.
 const HEAT_AT: Array[int] = [8, 20, 40]
 ## ... and how far the run has come: a combo of 40 is reached in the first round, so the combo alone
@@ -115,7 +122,7 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 	var touch := Touch.look(h)
 	if not touch.is_empty() and Touch.art(touch) == null:
 		touch = Touch.of(h)
-	# ONE BLACK BODY A BLOW, two at most in a frame: every other one keeps its paper and answers with its squash, its
+	# ONE SOLID BODY A BLOW, two at most in a frame: every other one keeps its paper and answers with its squash, its
 	# squeezed eyes and a thick torn line (Kit). A crowd that is all solid ink is a blot, not five hits.
 	if _flash_frame != G.frame:
 		_flash_frame = G.frame
@@ -124,7 +131,8 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 		e.tone_off()
 	else:
 		_flash_n += 1
-	if style != &"none" or h.crit or h.killed or not touch.is_empty():
+	var drawn := index < DRAWN_HITS or h.crit or h.killed
+	if drawn and (style != &"none" or h.crit or h.killed or not touch.is_empty()):
 		var pw: float = float(r.power) + bite(e, h)
 		if h.crit:
 			pw += 1.0
@@ -177,7 +185,7 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 		_acc_kills += 1
 	var head := e.position + Vector2(0.0, -e.body_h * e.draw_scale - e.z - 30.0)   # clear of the HP bar
 	if h.src != &"dot" or h.amount >= 1.0:
-		fx.number_on(e.get_instance_id(), head, h.amount, h.crit, Pal.DARK, int(r.num))
+		fx.number_on(e.get_instance_id(), head, h.amount, h.crit, Pal.DARK, int(r.num), h.src == &"dot" or h.src == &"proc")
 	if h.blocked:
 		fx.text(head + Vector2(0.0, -26.0), "막힘", Pal.MID, 18, 0.5)
 
@@ -247,11 +255,11 @@ static func strike(h: Hit, hits: int, any_crit: bool, any_kill: bool) -> void:
 			most *= clampf(float(touch.kick), 0.5, 1.3)
 			d = Touch.kick_dir(touch, d)
 		if basic:
-			kick = minf(kick, most)
+			kick = minf(kick * BASIC_KICK, most)
 		if not own or touch.way != &"none":
 			fx.kick(d, kick, kick >= 14.0)
 	var zoom: float = r.zoom
-	if any_crit:
+	if any_crit and not basic:
 		zoom += 0.012
 	if own and not bool(touch.zoom):
 		zoom = 0.0
@@ -260,11 +268,9 @@ static func strike(h: Hit, hits: int, any_crit: bool, any_kill: bool) -> void:
 	if zoom > 0.0:
 		fx.zoom_punch(zoom)
 	# --- the big moments go graphic
-	if direct and top >= 0.0:
-		var heavy_class := float(r.power) >= 1.6
-		var finisher := (h.src == &"skill" or h.src == &"sub") and any_kill and (heavy_class or kills >= 2)
-		if (heavy_class and (any_crit or any_kill)) or (any_crit and any_kill and top >= 3.0) or kills >= 3 or finisher:
-			auto_frame(2 if (kills >= 3 or finisher) else 1, at, dir)
+	# (only for what he PRESSED and only when it clears a group: a basic attack turns the screen black for an elite's death alone)
+	if direct and top >= 0.0 and kills >= 3 and (h.src == &"skill" or h.src == &"sub"):
+		auto_frame(2, at, dir)
 	# --- sound and touch
 	var ms: int = r.haptic
 	if any_crit:
@@ -287,8 +293,9 @@ static func strike(h: Hit, hits: int, any_crit: bool, any_kill: bool) -> void:
 		Sfx.play(sfx, 1.0, 1.0 + minf(hits - 1, 4) * 0.03)
 
 
-## An impact frame the game decided on by itself: at most one every FRAME_GAP seconds, so a
-## fast, crit-heavy build gets its accents and never a strobe.
+## The impact frame of everything that comes again and again (a job's skill that lands, a group cleared, an elite
+## down): at most one every FRAME_GAP seconds for all of them together, so a fast build gets its accents and
+## never a strobe. Fx.impact_frame directly is for scenes that come once.
 static func auto_frame(frames: int, at: Vector2, dir: Vector2 = Vector2.ZERO) -> void:
 	if G.rt - _frame_rt < FRAME_GAP:
 		return
@@ -378,12 +385,10 @@ static func kill(e: Enemy, h: Hit) -> void:
 		fx.zoom_punch(0.04)
 		auto_frame(2, e.chest(), h.dir)
 	elif _multi_n == 3:
-		# a triple: the picture goes graphic once
-		auto_frame(2, e.chest(), h.dir)
-		fx.kick(h.dir, 8.0)
+		fx.kick(h.dir, 6.0)
 	elif _multi_n == 6:
-		fx.zoom_punch(0.045)
-		fx.kick(h.dir, 11.0)
+		fx.zoom_punch(0.03)
+		fx.kick(h.dir, 9.0)
 
 
 ## The body pops (World calls this when the corpse's short flight is over): a ring, a white spiky

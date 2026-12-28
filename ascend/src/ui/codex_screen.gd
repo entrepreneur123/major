@@ -7,11 +7,12 @@ extends UiScreen
 ##     ╭────╮╭────╮╭────╮╭────╮      a tile per enemy, in the order they first appear: the game's own
 ##     │ fig ││ fig ││ ?  ││ ?  │      figure and its name — or "?" and the round it is first met in
 ##     ╰────╯╰────╯╰────╯╰────╯      (an enemy enters the codex when it is met: Save.meet_enemy)
+##     왕관을 쓴 적 · …                 on the last list page, when there is room: what a crown means (EnemyDB.CROWN)
 ##     (            닫기            )
 ##
 ## A tile opens the PAGE of that entry (the list makes way for it; ‹ › step through the entries):
 ##   an enemy   its figure large, where it stands in a formation, the round it appears from, its
-##              health / damage / speed against the rest of the roster, and how to deal with it
+##              health / damage / speed against the rest of the roster, how it attacks and what is peculiar to it (EnemyDB.HOW)
 ##   a job      the hero in that job (idling), its grade, numbers, what its attacks / trait / skill
 ##              do, what its awakening changes, and what it hands down as a second job
 ##
@@ -55,8 +56,10 @@ var _col := Vector2(32.0, 656.0)
 var _head_at := Vector2.ZERO
 var _grid_top: float = 0.0
 var _kinds: Array[StringName] = []
+var _where: Dictionary = {}            # kind -> Vector2i(land, stage) it is met on first
 var _seen: Array[bool] = []
-var _figs: Array[Enemy] = []           # a preview per kind (null while it is not met)
+var _figs: Array[Enemy] = []           # a preview per kind (null while it is not met, or not read yet)
+var _due: Array[int] = []              # those met whose figure is still to come (indices into _kinds)
 var _jobs: Array[StringName] = []
 var _tiles: Array[Rect2] = []          # the list's tiles (enemy or job tab)
 var _tile_name_w: PackedFloat32Array = PackedFloat32Array()
@@ -72,6 +75,7 @@ var _big: Enemy = null                 # the page's enemy figure
 var _legend_at := Vector2.ZERO
 var _count_seen: int = 0
 var _cards: Array[Dictionary] = []     # every augment card (CodexCards.all())
+var _wait: Array[StringName] = []      # the jobs whose cards are still to come
 var _shown: Array[int] = []            # the cards the kind chip lets through (indices into _cards)
 var _card_n := PackedInt32Array()      # how many cards each kind has
 var _filter: int = CodexCards.ALL
@@ -91,20 +95,23 @@ var _b_list: UiKit.Btn
 func setup(tab: int = ENEMY) -> void:
 	_tab = clampi(tab, ENEMY, AUG)
 	for kind: StringName in EnemyDB.DATA:
-		var d: Dictionary = EnemyDB.DATA[kind]
-		if int(d.get("min_stage", 99)) >= 99 or not EnemyDB.exists(kind):
+		var at0 := EnemyDB.first_met(kind)
+		if at0 == Vector2i.ZERO or not EnemyDB.exists(kind):
 			continue                    # pieces another enemy leaves behind, and what is not built yet
 		_kinds.append(kind)
+		_where[kind] = at0
 	_kinds.sort_custom(func(a: StringName, b: StringName) -> bool:
-		return int(EnemyDB.DATA[a].min_stage) < int(EnemyDB.DATA[b].min_stage))
+		return _where[a] < _where[b])     # (land by land, in the order they come)
 	for kind in _kinds:
 		var d2: Dictionary = EnemyDB.DATA[kind]
 		var met := Save.enemy_seen(kind)
 		_seen.append(met)
 		_count_seen += 1 if met else 0
-		var at := _at_first(d2)
+		var at := _at_first(kind)
 		_max = Vector3(maxf(_max.x, at.x), maxf(_max.y, at.y), maxf(_max.z, float(d2.speed)))
-		_figs.append(_make_fig(kind, _figs.size()) if met else null)
+		_figs.append(_make_fig(kind, _figs.size()) if met and EnemyDB.known(kind) else null)
+		if met and _figs[-1] == null:
+			_due.append(_figs.size() - 1)
 	_jobs = JobDB.playable()
 	for u: Dictionary in JobDB.UPCOMING:
 		_extra.append({"name": String(u.name), "rarity": int(u.rarity), "note": "준비 중"})
@@ -113,10 +120,12 @@ func setup(tab: int = ENEMY) -> void:
 		_extra.append({"name": "+%d" % rest, "rarity": -1, "note": "앞으로 추가"})
 	_b_tabs.append(add_button(&"tab0", "적 %d/%d" % [_count_seen, _kinds.size()]))
 	_b_tabs.append(add_button(&"tab1", "직업 %d/%d" % [_jobs.size(), JobDB.JOB_GOAL]))
-	_cards = CodexCards.all()
-	_card_n = CodexCards.counts(_cards)
-	_refilter()
-	_b_tabs.append(add_button(&"tab2", "증강 %d" % _cards.size()))
+	_cards = CodexCards.common()
+	_wait = JobDB.playable()
+	_b_tabs.append(add_button(&"tab2", "증강"))
+	while not _wait.is_empty() and JobDB.known(_wait[0]):
+		_add_job()
+	_count_cards()
 	for b in _b_tabs:
 		b.fs = UiKit.T_BODY
 	for f in CodexCards.FILTERS.size():
@@ -178,6 +187,40 @@ func _list_n() -> int:
 	return _shown.size()
 
 
+## Loading a job takes long enough to be seen, and here all of them are wanted: the page opens without them, and they come in one
+## after the other (tick). They stand behind the other cards, so nothing that is on the screen moves.
+func _add_job() -> void:
+	_cards.append_array(CodexCards.of_job(_wait.pop_front()))
+
+
+func _count_cards() -> void:
+	_card_n = CodexCards.counts(_cards)
+	if _wait.is_empty():
+		_b_tabs[AUG].set_label("증강 %d" % _cards.size())
+	_refilter()
+
+
+## The same for the enemies' figures; the page he looks at first.
+func _add_fig() -> void:
+	var n := 0
+	for i in _due.size():
+		if _due[i] >= _first and _due[i] < _first + _per:
+			n = i
+			break
+	var at: int = _due.pop_at(n)
+	_figs[at] = _make_fig(_kinds[at], at)
+
+
+## All of them now (the test tools).
+func fill() -> void:
+	while not _due.is_empty():
+		_add_fig()
+	while not _wait.is_empty():
+		_add_job()
+	_count_cards()
+	layout()
+
+
 func _refilter() -> void:
 	_shown.clear()
 	for i in _cards.size():
@@ -235,7 +278,7 @@ func layout() -> void:
 			_tile_name_w.append(UiKit.tw(String(EnemyDB.DATA[_kinds[_first + i]].name), UiKit.T_CAP, false))
 			var fig := _figs[_first + i]
 			if fig != null:
-				_place_fig(fig, _kinds[_first + i], r, 56.0, r.size.y - 84.0, 0.5, 1.2)
+				_place_fig(fig, _kinds[_first + i], r, 56.0, r.size.y - 84.0, 0.35, 1.2)
 	elif _tab == JOB:
 		_legend_at = Vector2(x, _grid_top)
 		_lay_grid(J_COLS, x, w, _grid_top + 44.0, grid_bottom, 200.0, 270.0)
@@ -319,14 +362,12 @@ func _add(kind: String, y: float, data: Dictionary = {}) -> void:
 	_rows.append(data)
 
 
-## An enemy's health (x) and damage (y) on the round it first appears, in 기본: what the fight really
-## gives it there (EnemyDB's per-round scale), with the mode's dials taken back out. The table's raw
-## numbers are not what the player meets: the damage scale alone starts above 1.
-static func _at_first(d: Dictionary) -> Vector2:
-	var st := int(d.min_stage)
-	return Vector2(
-		float(d.hp) * EnemyDB.hp_scale(st) / maxf(Tune.hp, 0.001),
-		float(d.dmg) * EnemyDB.dmg_scale(st) / maxf(Tune.dmg, 0.001))
+## An enemy's health (x) and damage (y) on the stage it first appears on: what the fight really gives it there
+## (its land's curves). The table's raw numbers are not what the player meets: the damage scale alone starts elsewhere.
+func _at_first(kind: StringName) -> Vector2:
+	var at: Vector2i = _where[kind]
+	var d: Dictionary = EnemyDB.DATA[kind]
+	return Vector2(float(d.hp) * Land.hp_at(at.y, at.x), float(d.dmg) * Land.dmg_at(at.y, at.x))
 
 
 func _add_lines(y: float, s: String, width: float, col: Color, x_off: float = 0.0) -> float:
@@ -351,6 +392,19 @@ func _add_limits(y: float, limits: Array[String], width: float, head: String = "
 
 ## How a leader takes a stun (Enemy.stun, FIRM_TIME); 큰형님 and 씨름꾼 say it of themselves.
 const AS_BOSS := "보스로 나오면 기절이 짧고, 공격 준비는 6초에 한 번만 끊긴다"
+const FIRM: Array[StringName] = [&"brute", &"sumo"]
+
+
+## A heading and what it says, over as many lines as it takes ("" = neither).
+func _add_told(y: float, head: String, said: String, width: float) -> float:
+	if said == "":
+		return y
+	_add("head", y, {"s": head})
+	y += LINE_H + 2.0
+	for ln: String in UiKit.lines_of(said, UiKit.T_BODY, width, false, 0):
+		_add("body", y, {"s": ln})
+		y += 36.0
+	return y + 12.0
 
 
 func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
@@ -363,26 +417,24 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 		var role: StringName = d.get("role", &"front")
 		_add("name", y, {"s": String(d.name), "chip": "보스" if d.get("boss", false) else String(ROLE.get(role, "전열"))})
 		y += UiKit.T_NAME + 12.0
-		_add("text", y, {"s": "%s %d부터 등장 · %s" % [UiKit.ROUND_WORD, int(d.min_stage), String(ROLE_NOTE.get(role, ""))], "col": UiKit.GREY, "x": 0.0})
+		_add("text", y, {"s": "%s · %s %d부터 · %s" % [Land.label(_where[kind].x), UiKit.ROUND_WORD, _where[kind].y, String(ROLE_NOTE.get(role, ""))], "col": UiKit.GREY, "x": 0.0})
 		y += LINE_H + 14.0
-		var at := _at_first(d)
+		var at := _at_first(kind)
 		_add("bar", y, {"label": "체력", "v": at.x, "max": _max.x})
 		y += 38.0
 		_add("bar", y, {"label": "공격력", "v": at.y, "max": _max.y})
 		y += 38.0
 		_add("bar", y, {"label": "이동 속도", "v": float(d.speed), "max": _max.z})
 		y += 38.0 + 6.0
-		y = _add_lines(y, "기본 모드에서 처음 나올 때의 수치. 라운드가 오르면 더 강해진다", inner, UiKit.GREY)
+		y = _add_lines(y, "처음 나올 때의 수치. 스테이지가 오르거나 보스로 나오면 더 강하다", inner, UiKit.GREY)
 		y += 16.0
-		_add("head", y, {"s": "상대하는 법"})
-		y += LINE_H + 2.0
-		for said: String in [String(d.get("hint", "")), String(d.get("more", ""))]:      # (more = what only this page says)
-			if said == "":
-				continue
-			for ln: String in UiKit.lines_of(said, UiKit.T_BODY, inner, false, 3):
-				_add("body", y, {"s": ln})
-				y += 36.0
-		if not d.has("more"):
+		var how: Dictionary = EnemyDB.HOW.get(kind, {})
+		y = _add_told(y, "공격 방식", String(how.get("attack", "")), inner)
+		y = _add_told(y, "특징", String(how.get("trait", "")), inner)
+		if EnemyDB.BRINGS.has(kind):
+			var small: StringName = EnemyDB.BRINGS[kind]              # (they have no page of their own)
+			y = _add_told(y, String(EnemyDB.DATA[small].name), " ".join([EnemyDB.HOW[small].attack, EnemyDB.HOW[small].trait]), inner)
+		if not kind in FIRM:
 			y = _add_lines(y, AS_BOSS, inner, UiKit.GREY)
 	elif _tab == AUG:
 		var e: Dictionary = _cards[_shown[_page]]
@@ -477,16 +529,29 @@ func opened() -> void:
 
 
 func _open_page(i: int) -> void:
-	if i < 0 and _page >= 0:
-		_lpage[_tab] = _page / maxi(_per, 1)    # back on the list page that holds what was just read
+	var from := _page
 	_page = i
 	layout()
+	if i < 0 and from >= 0 and _lpage[_tab] != from / maxi(_per, 1):       # back on the list page that holds what was just read
+		_lpage[_tab] = from / maxi(_per, 1)
+		layout()
 	touch_anim(0.3)
 
 
 func tick(dt: float) -> void:
 	var miss := Brush.missed
 	super.tick(dt)
+	if not _due.is_empty() and t > 0.05 and Engine.get_process_frames() % 2 == 0 and (_tab == ENEMY or _wait.is_empty()):
+		_add_fig()
+		if _page < 0 and _tab == ENEMY:
+			layout()
+		touch_anim(0.05)
+	elif not _wait.is_empty() and t > UiKit.DUR_IN + 0.1 and Engine.get_process_frames() % 2 == 0:
+		_add_job()
+		_count_cards()
+		if _page < 0 and _tab != ENEMY:
+			layout()
+		touch_anim(0.05)
 	if miss:
 		_sheet.again()
 	if _sheet.run(dt):
@@ -593,12 +658,13 @@ func _draw() -> void:
 		for i in _tiles.size():
 			var r := _tiles[i]
 			var d: Dictionary = EnemyDB.DATA[_kinds[_first + i]]
-			Ink.rrect(self, r, UiKit.RADIUS_S, UiKit.SOFT)
+			UiKit.tile(self, r, UiKit.SOFT, UiKit.RADIUS_S)
 			if _seen[_first + i]:
 				UiKit.text(self, r.get_center().x, r.end.y - 34.0, String(d.name), UiKit.T_CAP, UiKit.INK, false, UiKit.C, _tile_name_w[i])
 			else:
 				UiKit.text(self, r.get_center().x, r.get_center().y - 44.0, "?", 56, UiKit.FAINT, false, UiKit.C)
-				UiKit.text(self, r.get_center().x, r.end.y - 34.0, "%s %d부터" % [UiKit.ROUND_WORD, int(d.min_stage)], UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
+				UiKit.text(self, r.get_center().x, r.end.y - 34.0, "%s · %d" % [Land.label(_where[_kinds[_first + i]].x), _where[_kinds[_first + i]].y], UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
+		_draw_crowns()
 	elif _tab == JOB:
 		_draw_jobs()
 	else:
@@ -606,6 +672,25 @@ func _draw() -> void:
 	if _page < 0 and _pages > 1:
 		UiKit.text(self, _pager_at.x, _pager_at.y, "%d / %d" % [_lpage[_tab] + 1, _pages], UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
 	draw_buttons()
+
+
+## Under the last enemies: the crown some of them wear.
+func _draw_crowns() -> void:
+	if _first + _tiles.size() < _kinds.size() or _tiles.is_empty():
+		return
+	var y := _tiles[-1].end.y + 34.0
+	var room := (_pager_at.y if _pages > 1 else _b_close.rect.position.y) - 20.0 - y
+	if room < UiKit.T_BODY + 14.0 + LINE_H * 3.0:
+		return
+	Brush.put(self, Enemy.A_RANK, 0, 0, Vector2(_col.x + 20.0, y + 13.0), Vector2.RIGHT, 13.0, Pal.ELITE)
+	UiKit.text(self, _col.x + 48.0, y, "왕관을 쓴 적", UiKit.T_BODY, UiKit.INK, true)
+	y += UiKit.T_BODY + 14.0
+	UiKit.text(self, _col.x + 4.0, y, "더 크고 단단하고 세다. 그리고 넷 중 하나를 더 한다.", UiKit.T_CAP, UiKit.TEXT2, false)
+	var fs := UiKit.T_CAP                  # one size for the four of them: the one the longest fits at
+	for id: StringName in EnemyDB.CROWN:
+		fs = UiKit.fit("· " + String(EnemyDB.CROWN[id]), fs, _col.y * 0.5 - 12.0, false, 17)
+	for i in EnemyDB.AFFIXES.size():
+		UiKit.text(self, _col.x + 4.0 + _col.y * 0.5 * float(i % 2), y + LINE_H * float(1 + i / 2), "· " + String(EnemyDB.CROWN[EnemyDB.AFFIXES[i]]), fs, UiKit.TEXT2, false)
 
 
 ## A card's tile: its picture, its name, and its grade — the grade's frame when it has one grade, three
@@ -617,7 +702,7 @@ func _draw_cards() -> void:
 		var rows: Array = e.rows
 		var one := rows.size() == 1
 		var grade := int(rows[rows.size() - 1].grade)
-		Ink.rrect(self, r, UiKit.RADIUS_S, Rarity.tint(grade, 0.08) if one else UiKit.SOFT)
+		UiKit.tile(self, r, Rarity.tint(grade, 0.08) if one else UiKit.SOFT, UiKit.RADIUS_S)
 		if one:
 			Rarity.frame(self, r, grade, UiKit.LINE + 0.5, UiKit.RADIUS_S)
 		var side := minf(r.size.x - 20.0, r.size.y - 78.0)
@@ -642,8 +727,10 @@ func _draw_jobs() -> void:
 		if at < _jobs.size():
 			var jid := _jobs[at]
 			var grade := JobDB.rarity(jid)
-			Ink.rrect(self, r, UiKit.RADIUS_S, Rarity.tint(grade, 0.08))
+			UiKit.tile(self, r, Rarity.tint(grade, 0.08), UiKit.RADIUS_S)
 			Rarity.frame(self, r, grade, UiKit.LINE + 0.5, UiKit.RADIUS_S)
+			if not JobDB.known(jid):
+				continue                    # (on its way: see _add_job)
 			# the tallest figure (the cook in his hat) is about 126 px at scale 1; the feet stand 100 px above
 			# the tile's edge
 			CardArt.figure(self, jid, Vector2(r.get_center().x, r.end.y - 100.0), clampf((r.size.y - 108.0) / 126.0, 0.7, 1.35), 0.0)
@@ -654,7 +741,7 @@ func _draw_jobs() -> void:
 				UiKit.check(self, Vector2(r.end.x - 24.0, r.position.y + 24.0), 11.0, UiKit.INK)
 		else:
 			var e: Dictionary = _extra[at - _jobs.size()]
-			Ink.rrect(self, r, UiKit.RADIUS_S, UiKit.SOFT)
+			UiKit.tile(self, r, UiKit.SOFT, UiKit.RADIUS_S)
 			var closed := int(e.rarity) >= 0
 			UiKit.text(self, r.get_center().x, r.get_center().y - 62.0, "?" if closed else String(e.name), 56 if closed else UiKit.T_NAME, UiKit.FAINT if closed else UiKit.GREY, false, UiKit.C)
 			if closed:
@@ -674,7 +761,7 @@ func _draw_page() -> void:
 		var crow: Array = card.rows
 		grade = int(crow[crow.size() - 1].grade)
 	var framed := _tab == JOB or (_tab == AUG and (card.rows as Array).size() == 1)
-	Ink.rrect(self, _stage_r, UiKit.RADIUS, Rarity.tint(grade, 0.08) if framed else UiKit.SOFT)
+	UiKit.tile(self, _stage_r, Rarity.tint(grade, 0.08) if framed else UiKit.SOFT, UiKit.RADIUS)
 	if _tab == AUG:
 		if framed:
 			Rarity.frame(self, _stage_r, grade, UiKit.LINE + 0.5, UiKit.RADIUS)
@@ -736,8 +823,8 @@ func _draw_words(ci: CanvasItem) -> void:
 				UiKit.text(ci, x, y + 2.0, String(row.label), UiKit.T_CAP, UiKit.GREY, false)
 				var bx := x + 130.0
 				var bw := right - bx - 76.0
-				Ink.rrect(ci, Rect2(bx, y + 8.0, bw, 12.0), 6.0, UiKit.FAINT)
-				Ink.rrect(ci, Rect2(bx, y + 8.0, maxf(12.0, bw * clampf(float(row.v) / maxf(float(row.max), 1.0), 0.0, 1.0)), 12.0), 6.0, UiKit.INK)
+				UiKit.mark(ci, Rect2(bx, y + 8.0, bw, 12.0), UiKit.FAINT)
+				UiKit.mark(ci, Rect2(bx, y + 8.0, maxf(12.0, bw * clampf(float(row.v) / maxf(float(row.max), 1.0), 0.0, 1.0)), 12.0), UiKit.INK)
 				UiKit.text(ci, right, y + 2.0, str(int(round(float(row.v)))), UiKit.T_CAP, UiKit.INK, false, UiKit.R)
 			"kv":
 				var cells: Array = row.cells

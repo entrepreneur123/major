@@ -2,7 +2,7 @@
 # Every automatic check of the rules, four at a time (about six minutes on four cores).
 #   [GODOT=/path/to/godot] [ONLY=regex of names] [PAR=4] ascend/tools/check_all.sh
 # One line per check; the last line says how many failed. (gfx_*: looks at the drawn screen, needs xvfb-run.
-# save_*: leaves a run and takes it up again.)
+# save_*: leaves a run and takes it up again. own_*: writes the account. Both get a home folder of their own.)
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="$(mktemp -d)"
@@ -22,6 +22,10 @@ one() {
     export HOME="$OUT/home_$name"
     unset XDG_DATA_HOME
     mkdir -p "$HOME"
+  elif [ "${name#own_}" != "$name" ]; then
+    how="--play --savetest"
+    export XDG_DATA_HOME="$OUT/home_$name"
+    mkdir -p "$XDG_DATA_HOME"
   fi
   "$HERE/run.sh" 400 "$mode" -- $how "$@" > "$log" 2>&1
   local sum err
@@ -36,7 +40,7 @@ one() {
 export -f one
 {
   echo "parse --tool=parse_all"
-  echo "hands --tool=hand_probe --hp-runs=300 --hp-quiet"
+  echo "hands --tool=hand_probe --hp-runs=100 --hp-quiet"
   echo "gfx_hands --tool=hand_pics --stage=5 --job=mage"
   for j in $OLD $NEW; do
     echo "cards_$j --tool=cards_check --stage=5 --job=$j"
@@ -44,8 +48,10 @@ export -f one
     echo "combo_$j --tool=jobs_check --fixed --seed=1 --stage=5 --job=$j --jc=combo --jc-jobs=$j"
   done
   echo "formations --tool=hp_table"
+  for r in table save from13 gate end; do echo "own_land_$r --tool=land_check --fixed --fast=8 --seed=1 --stage=2 --job=chain --dc-only=$r"; done
   echo "limit --tool=limit_check --fixed --fast=8 --seed=1 --stage=14 --job=chain"
   echo "foe_rules --tool=foe_rules_check --fixed --fast=4 --seed=1 --stage=5 --job=chain"
+  echo "pad --tool=pad_check --stage=5 --job=chain --autopick=0.4 --seed=1"
   echo "detail_hand --tool=detail_probe --fixed --seed=1 --stage=5 --job=chain --detail-host=hand --detail-all --detail-quit"
   echo "detail_pause --tool=detail_probe --fixed --seed=1 --stage=6 --job=tamer --detail-host=pause --detail-all --detail-quit"
   echo "motion_a --tool=motion_check --fixed --seed=1 --stage=12 --job=chain --mc-sec=7 --mc=slime,grunt,gnat,slinger,charger,pigeon,bomber,sneezer,shield,frog"

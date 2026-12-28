@@ -1,18 +1,17 @@
 extends UiScreen
 ## Pause: a page of its own. What the player stopped to look at comes first — the hero's sheet
-## (StatSheet: every number, every effect picked so far; a tap opens an effect in full) — then the three
+## (StatSheet: every number, every effect picked so far; a tap opens an effect in full) — then the four
 ## switches, then the ways out, at the bottom where the thumb is:
 ##
 ##     일시정지                          ( 딜량 )      what did the damage: TallyPage
-##     ╭ 사슬꾼 [프리즘] ────────── 라운드 7 · 하드 ╮
+##     ╭ 사슬꾼 [프리즘] ────────── 랜드 1 · 스테이지 7 ╮
 ##     │ 체력 83 / 105   공격력 11.6   공격 속도 ×1.30 │
 ##     │ …                                          │
 ##     │ 획득 효과 6                                 │
 ##     │ [pic] [pic] [pic×2] …                      │
 ##     ╰────────────────────────────────────────────╯
-##     소리                                    (●)
-##     진동                                    (●)
-##     절전 (30프레임)                          (○)
+##     소리  끔 작게 크게   진동               (●)
+##     번쩍임 줄이기    (○)   절전 (30프레임)      (○)
 ##     ( 다시 시작 ) ( 저장하고 나가기 )
 ##     (            계속             )
 ##
@@ -21,7 +20,7 @@ extends UiScreen
 ## Android back / Esc = 계속.
 
 const GAP := 12.0
-const ROW_H := 68.0                # a switch's row
+const ROW_H := UiKit.TOUCH         # a switch's row (no lower: the one above would take its touches)
 const BTN := 88.0
 const PAD := 28.0                  # the confirm panel's inner margin
 
@@ -35,9 +34,12 @@ var _rules: PackedFloat32Array = PackedFloat32Array()
 var _panel := Rect2()
 var _ask_at := Vector2.ZERO
 var _can_save: bool = false
+var _warn: String = ""                # the run cannot be stored: said here, where he can still make room
+var _warn_y: float = 0.0
 var _b_sound: UiKit.Btn
 var _b_haptic: UiKit.Btn
 var _b_saver: UiKit.Btn
+var _b_calm: UiKit.Btn
 var _b_restart: UiKit.Btn
 var _b_quit: UiKit.Btn
 var _b_resume: UiKit.Btn
@@ -48,9 +50,12 @@ var _b_tally: UiKit.Btn
 
 func setup() -> void:
 	_b_sound = add_button(&"sound", "소리", UiKit.Btn.ROW)
+	_b_sound.steps = Save.SOUND_WORD
 	_b_haptic = add_button(&"haptic", "진동", UiKit.Btn.ROW)
 	_b_saver = add_button(&"saver", "절전 (30프레임)", UiKit.Btn.ROW)
+	_b_calm = add_button(&"calm", "번쩍임 줄이기", UiKit.Btn.ROW)
 	_can_save = G.dir != null and G.dir.can_save()
+	_warn = Ui.NO_ROOM if Save.run_unsaved() else ""
 	_b_restart = add_button(&"restart", "다시 시작")
 	_b_quit = add_button(&"quit", "저장하고 나가기" if _can_save else "나가기")
 	_b_resume = add_button(&"resume", "계속", UiKit.Btn.SOLID)
@@ -58,27 +63,26 @@ func setup() -> void:
 	_b_yes = add_button(&"yes", "다시 시작", UiKit.Btn.SOLID)
 	_b_tally = add_button(&"tally", "딜량")
 	_b_tally.fs = UiKit.T_BODY
-	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_saver]:
-		b.fs = UiKit.T_BODY + 2
+	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver]:
+		b.fs = UiKit.T_BODY
 	for b: UiKit.Btn in [_b_restart, _b_quit]:
 		b.fs = UiKit.T_BODY + 2
 	if G.player != null and G.dir != null:
 		_sheet = StatSheet.Block.new()
 		_sheet.named = true
 		_sheet.roomy()
-		_sheet.note = "%s %d" % [UiKit.ROUND_WORD, maxi(G.dir.stage, 1)]
-		if Mode.cur != Mode.NORMAL:
-			_sheet.note += " · " + Mode.name_of(Mode.cur)
+		_sheet.note = "%s · %s %d" % [Land.label(Land.cur), UiKit.ROUND_WORD, G.dir.shown_stage()]
 		_sheet.read(G.player, G.dir.picks)
 	_sync()
 
 
 func _sync() -> void:
-	_b_sound.set_toggle(Save.sound)
+	_b_sound.step = Save.sound_step()
 	_b_haptic.set_toggle(Save.haptic)
 	_b_saver.set_toggle(Save.saver)
+	_b_calm.set_toggle(Save.reduce_fx)
 	var menu := _mode == &"menu"
-	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_saver, _b_restart, _b_quit, _b_resume]:
+	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver, _b_restart, _b_quit, _b_resume]:
 		b.shown = menu                # the question takes their place
 	_b_tally.shown = menu and TallyPage.has_any()
 	_b_no.shown = not menu
@@ -98,10 +102,14 @@ func layout() -> void:
 	_b_restart.rect = Rect2(x, y, half, BTN)
 	_b_quit.rect = Rect2(x + half + GAP, y, half, BTN)
 	y -= 20.0
+	if _warn != "":
+		y -= UiKit.T_CAP + 6.0
+		_warn_y = y + 6.0
 	_rules.clear()
-	for b: UiKit.Btn in [_b_saver, _b_haptic, _b_sound]:
+	for pair: Array in [[_b_calm, _b_saver], [_b_sound, _b_haptic]]:
 		y -= ROW_H
-		b.rect = Rect2(x + 6.0, y, w - 12.0, ROW_H)
+		(pair[0] as UiKit.Btn).rect = Rect2(x + 6.0, y, half - 18.0, ROW_H)
+		(pair[1] as UiKit.Btn).rect = Rect2(x + half + GAP + 12.0, y, half - 18.0, ROW_H)
 		_rules.append(y)
 	var top := ui.my + 18.0
 	_head_at = Vector2(x, top)
@@ -159,7 +167,7 @@ func pressed_button(id: StringName) -> void:
 		&"tally":
 			TallyPage.open(ui, self)
 		&"sound":
-			Save.set_sound(not Save.sound)
+			Save.set_sound_step(posmod(Save.sound_step() - 1, 3))
 			Sfx.play(&"ui_tap", 0.6)
 			_sync()
 		&"haptic":
@@ -168,6 +176,9 @@ func pressed_button(id: StringName) -> void:
 			_sync()
 		&"saver":
 			Save.set_saver(not Save.saver)
+			_sync()
+		&"calm":
+			Save.set_calm(not Save.reduce_fx)
 			_sync()
 		&"restart":
 			_enter(&"restart")
@@ -212,6 +223,8 @@ func _draw() -> void:
 		for i in _rules.size():
 			if i < _rules.size() - 1:
 				UiKit.rule(self, _col.x + 6.0, _col.x + _col.y - 6.0, _rules[i], UiKit.FAINT, 2.0)
+		if _warn != "":
+			UiKit.text(self, _col.x + _col.y * 0.5, _warn_y, _warn, UiKit.T_CAP, UiKit.INK, false, UiKit.C)
 		draw_buttons()
 	else:
 		# the question, where the buttons were

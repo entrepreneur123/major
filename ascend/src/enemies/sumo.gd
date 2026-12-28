@@ -146,7 +146,7 @@ func _slide_along(dt: float, way: Vector2, k: float, most: float) -> void:
 	if floorf(_walk) != floorf(was):
 		pop_squash(1.06, 0.93)
 		if world.on_screen(position, -30.0):
-			G.fx.dust((_ft[_free] if _free >= 0 else position) + Vector2(0.0, 2.0), 2, 70.0)
+			G.fx.foe_dust((_ft[_free] if _free >= 0 else position) + Vector2(0.0, 2.0), 2, 70.0)
 			Sfx.play(&"jump_land", 0.2, 0.5)
 
 
@@ -194,7 +194,7 @@ func _grabbed(landed: bool) -> void:
 	_tele = null
 	release_token()
 	Sfx.play(&"swing_heavy", 0.6, 0.7)
-	G.fx.dust(position + _aim * 40.0, 4, 130.0, _aim)
+	G.fx.foe_dust(position + _aim * 40.0, 4, 130.0, _aim)
 	var p := world.player
 	if landed and not world.fooled and not p.dead and not p.acting() and not p.is_armored() and not p.input_locked:
 		_take(p)
@@ -251,7 +251,7 @@ func _think_hold() -> void:
 	set_state(&"throw")
 	pop_squash(0.86, 1.18)
 	Sfx.play(&"swing_heavy", 0.7, 1.0)
-	G.fx.dust(position, 5, 150.0, Vector2(facing, 0.0))
+	G.fx.foe_dust(position, 5, 150.0, Vector2(facing, 0.0))
 
 
 func _think_throw() -> void:
@@ -270,7 +270,7 @@ func _think_throw() -> void:
 	p.z = 0.0
 	p.stun_t = 0.0
 	p.pop_squash(1.22, 0.8)
-	G.fx.dust(p.position, 6, 150.0)
+	G.fx.foe_dust(p.position, 6, 150.0)
 	Sfx.play(&"jump_land", 0.6, 0.8)
 	_let_go()
 	_rest(&"throw", AFTER_THROW)
@@ -339,8 +339,8 @@ func _stomped(_landed: bool) -> void:
 	release_token()
 	_rest(&"stomp", AFTER_STOMP)
 	pop_squash(1.26, 0.76)
-	G.fx.dust(position + Vector2(38.0 * float(facing) * draw_scale, 0.0), 9, 220.0)
-	G.fx.ring(position, 24.0, STOMP_R, 0.22, Pal.DARK, 7.0, 1.0)
+	G.fx.foe_dust(position + Vector2(38.0 * float(facing) * draw_scale, 0.0), 9, 220.0)
+	G.fx.ring(position, 24.0, STOMP_R, 0.22, Pal.ENEMY, 7.0, 1.0)
 	G.fx.shake(0.26)
 	Sfx.play(&"boss_slam", 0.75, 0.9)
 
@@ -444,10 +444,11 @@ static func _limp(out: PackedFloat32Array) -> bool:
 #            down in three pictures; the belly is still going when everything else has stopped
 #   spent    bent over, hands on his knees; a gasp, a long breath, a gasp; then he pushes himself up
 #   struck   he does not give way. The fat does.
-# His eyes are in the drawings of his head.
+# His eyes are drawings too, on the pages of his head.
 
 static var A_BODY := Brush.art(&"foes", &"sumo")
 static var A_HEAD := Brush.art(&"foes", &"sumo_head")
+static var A_EYES := Brush.art(&"foes", &"sumo_eyes")
 static var A_LEG := Brush.art(&"foes", &"sumo_leg")
 static var A_ARM := Brush.art(&"foes", &"sumo_arm")
 static var A_GRAB := Brush.art(&"foes", &"sumo_grab")
@@ -683,11 +684,17 @@ func draw_body() -> void:
 	Kit.free = false
 	Kit.pic(self, A_BODY, 0, 0, base, act, 0.0, r)
 	Kit.free = true
-	Kit.pic(self, A_HEAD, face, 0, Kit.on(NECK.x, NECK.y) + Vector2(0.0, clampf(_sink.x, -3.0, 9.0)), Vector2.ONE, 0.0, r * 0.5 + _nod.x)
+	_head(face, Kit.on(NECK.x, NECK.y) + Vector2(0.0, clampf(_sink.x, -3.0, 9.0)), r * 0.5 + _nod.x)
 	if not high:
 		_arm(true, _pt(base, s2, r, SHOULDER.x, SHOULDER.y), r, _arm_n.x, g_n)
 		_arm(false, _pt(base, s2, r, -SHOULDER.x, SHOULDER.y), r, _arm_f.x, g_f)
 	Kit.free = false
+
+
+## His head with its eyes.
+func _head(face: int, at: Vector2, rot: float) -> void:
+	Kit.pic(self, A_HEAD, face, 0, at, Vector2.ONE, 0.0, rot)
+	Kit.pic_eyes(self, A_EYES, face)
 
 
 ## The arm of a slap, `b` = 0 ... 1: up slowly, there it hangs a moment, down at once.
@@ -721,7 +728,7 @@ func _leg(front: bool, h: Vector2, foot: Vector2) -> Vector2:
 	var kx := clampf(1.0 + 0.55 * (d.x - out) / out, 0.7, 1.5)
 	var lean := -(d.x - out * kx) / (SOLE.y * ky)
 	Brush.stamp(self, A_LEG, f, 0, h, Vector2(Kit.PIC * kx * m, 0.0), Vector2(-lean * Kit.PIC * ky * m, Kit.PIC * ky),
-			Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.PLAIN)
+			Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.FOE)
 	return h + Vector2((GRIP[f].x * kx - lean * ky * GRIP[f].y) * m, GRIP[f].y * ky)
 
 
@@ -821,7 +828,7 @@ func _draw_lunge(t: float, w: float, missed: bool) -> void:
 		k += 0.1 * watch
 	Kit.pic(self, A_GRAB, 0, 0, Vector2(x, 0.0), Kit.stretch(k), 0.0, rot)
 	Kit.free = true
-	Kit.pic(self, A_HEAD, (Face.PLAIN if watch > 0.6 else Face.ROAR) if not missed or t < 0.14 else Face.OUCH, 0, Kit.on(19.4, -52.1), Vector2.ONE, 0.0, rot + 0.24 - 0.26 * watch - 0.3 * Kit.spring(t, 2.2, 9.0) * (1.0 if w >= 1.0 else 0.0))
+	_head((Face.PLAIN if watch > 0.6 else Face.ROAR) if not missed or t < 0.14 else Face.OUCH, Kit.on(19.4, -52.1), rot + 0.24 - 0.26 * watch - 0.3 * Kit.spring(t, 2.2, 9.0) * (1.0 if w >= 1.0 else 0.0))
 	Kit.free = false
 
 
@@ -836,7 +843,7 @@ func _draw_spent(t: float, left: float, face: int) -> void:
 	Kit.pic(self, A_SPENT, 0, 0, Vector2(3.0 * sin(rise * PI), 0.0), Kit.stretch(k), hit, 0.02 * puff - 0.06 * rise)
 	Kit.free = true
 	var head := 0.66 - 0.2 * puff - 0.45 * rise + 0.35 * Kit.spring(t, 2.0, 6.0) + hit
-	Kit.pic(self, A_HEAD, Face.PUFF if face != Face.OUCH else Face.OUCH, 0, Kit.on(29.1, -29.7) + Vector2(0.0, -2.5 * puff), Vector2.ONE, 0.0, head)
+	_head(Face.PUFF if face != Face.OUCH else Face.OUCH, Kit.on(29.1, -29.7) + Vector2(0.0, -2.5 * puff), head)
 	Kit.free = false
 
 

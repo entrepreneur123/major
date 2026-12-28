@@ -1,6 +1,7 @@
 class_name Kit
 ## THE ENEMY DRAWING KIT. Every enemy is drawn by the same hand as the hero: a white shape with one
-## even black line (Rig.LW), told apart by its SILHOUETTE, with two dot eyes for life.
+## even line (Rig.LW) in the enemies' slate (Pal.ENEMY; black is the hero's), told apart by its SILHOUETTE, with two dark
+## dot eyes for life. ONE idea each and nothing that does not say it: twenty of them stand on the field at once.
 ##
 ## ---- An enemy is a PICTURE ---------------------------------------------------------------------------
 ## Its body is drawn in tools/fx/foes/f_<kind>.py (see foebase.py there) and put on its feet here; the code acts with it:
@@ -34,7 +35,7 @@ class_name Kit
 ##   Kit.line / Kit.fill / Kit.mark    outline, body fill, colour of marks ON the body (eyes, dots).
 ##              The first frames of a wind-up blink solid DANGER, marks flip to white (the tell).
 ##   Kit.hurt   it was struck a moment ago (Enemy.hurt_until) or is dying: its line is thick and torn, thrown
-##              out on the side the blow went (_ragged), its eyes are squeezed shut. (The black flash of the body
+##              out on the side the blow went (_ragged), its eyes are squeezed shut. (The solid flash of the body
 ##              that carries the mark is Actor.hit_blink: it paints over everything here.)
 ##   Kit.mood   CALM · ANGRY (a telegraph of its own is running) · SHUT (stunned) · OUCH (struck, dying)
 ##   Kit.look   unit-ish vector toward the hero in figure space (the eyes drift that way)
@@ -504,7 +505,8 @@ static func legs(ci: CanvasItem, spread: float, leg: float, walk: float, reach: 
 
 const PIC := 50.0                  # a picture's radius (100 px of its page) is this many px of the game
 
-static var A_EYE := Brush.art(&"foes", &"eye")
+static var A_EYE := Brush.art(&"foes", &"eye")               # a dot of ink
+static var A_EYE_LIGHT := Brush.art(&"foes", &"eye_light")   # a white one, for a dark face
 static var _po: Vector2 = Vector2.ZERO        # the last picture's mapping (for on())
 static var _pax: Vector2 = Vector2.RIGHT
 static var _pay: Vector2 = Vector2.DOWN
@@ -542,12 +544,18 @@ static func pic(ci: CanvasItem, a: Brush.Art, frame: int = 0, hand: int = 0, bas
 	if solid:
 		Brush.stamp(ci, a, frame, hand, base, ax, ay, line, Brush.FLAT)
 	else:
-		Brush.stamp(ci, a, frame, hand, base, ax, ay, shade if col.a <= 0.0 else col)
+		Brush.stamp(ci, a, frame, hand, base, ax, ay, shade if col.a <= 0.0 else col, Brush.FOE)
 
 
 ## The point (x, y) of the last pic(), given in the px it was drawn with (feet = 0, 0), in figure space.
 static func on(x: float, y: float) -> Vector2:
 	return _po + _pax * x + _pay * y
+
+
+## Drawn eyes on the page of the picture that was placed last: they are black like everybody's.
+static func pic_eyes(ci: CanvasItem, a: Brush.Art, frame: int) -> void:
+	if not solid:
+		Brush.stamp(ci, a, frame, 0, _po, _pax * PIC, _pay * PIC, mark)
 
 
 ## A drawn THING of its own (a weapon, a hat, an arm, what it throws): its page's middle on `at`, its right turned to `dir`,
@@ -564,18 +572,22 @@ static func prop(ci: CanvasItem, a: Brush.Art, frame: int, hand: int, at: Vector
 	if solid:
 		Brush.put(ci, a, frame, hand, at, dir, PIC * k, line, Brush.FLAT, 1.0, flip)
 	else:
-		Brush.put(ci, a, frame, hand, at, dir, PIC * k, shade if col.a <= 0.0 else col, Brush.PLAIN, 1.0, flip)
+		Brush.put(ci, a, frame, hand, at, dir, PIC * k, shade if col.a <= 0.0 else col, Brush.FOE, 1.0, flip)
 
 
 ## Which of `n` hands is up: the same pose drawn anew `rate` times a second, so the line lives. Every body on its own beat.
+## (Slow: twenty lines that all twitch are the first thing that makes a field restless.)
+const BOIL_CALM := 0.6
+
 static func boil(n: int, rate: float = 4.0) -> int:
-	return int(t * rate + phase * 5.0) % n
+	return int(t * rate * BOIL_CALM + phase * 5.0) % n
 
 
-enum Eye { BALL, SLEEPY, WIDE, DOT }
+enum Eye { BALL, SLEEPY, WIDE, DOT, LIGHT }
 
-## Its two EYES on the last pic(), centred on its point (x, y), `gap` px apart, `r` px in radius. BALL = white with a pupil that
-## follows the hero, SLEEPY = the same under a heavy lid, WIDE = startled, DOT = two dabs. The mood does the rest: cross when it
+## Its two EYES on the last pic(), centred on its point (x, y), `gap` px apart, `r` px in radius. BALL = a dot of ink that drifts
+## to where the hero is, SLEEPY = the same under a heavy lid, WIDE = startled: a bigger one, LIGHT = white, for a face that is
+## dark, DOT = two dabs that stay where they are. The mood does the rest: cross when it
 ## is about to strike, shut when stunned, squeezed when hurt; they blink. `gap` 0 = one eye.
 static func eyes_on(ci: CanvasItem, x: float, y: float, gap: float = 11.0, r: float = 5.0, kind: int = Eye.BALL, m: int = AUTO) -> void:
 	if solid:
@@ -601,12 +613,10 @@ static func _ball(ci: CanvasItem, p: Vector2, r: float, kind: int, mm: int, fron
 		_: f = 2 if blink else (4 if kind == Eye.SLEEPY else (5 if kind == Eye.WIDE else 0))
 	# (a drawn eye is 9.9 px in radius) the front one of two is mirrored: brows meet, squeezed lids point at each other
 	var k := PIC * r / 9.9
-	Brush.stamp(ci, A_EYE, f, 1 if front else 0, p, Vector2(-k if front else k, 0.0), Vector2(0.0, k), mark)
 	if f == 0 or f == 1 or f == 4 or f == 5:
-		var d := look * r * 0.3
-		if f == 1 or f == 4:
-			d.y = maxf(d.y, 0.0) * 0.5 + r * 0.2
-		Ink.disc(ci, p + d, r * (0.3 if f != 5 else 0.22), mark)
+		# the whole dot goes where it looks
+		p += Vector2(look.x * r * 0.32, (look.y if f == 0 or f == 5 else maxf(look.y, 0.0) * 0.5) * r * 0.26)
+	Brush.stamp(ci, A_EYE_LIGHT if kind == Eye.LIGHT else A_EYE, f, 1 if front else 0, p, Vector2(-k if front else k, 0.0), Vector2(0.0, k), mark)
 
 
 # --- acting ----------------------------------------------------------------------------------------------

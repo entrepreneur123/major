@@ -181,7 +181,7 @@ func _paint(ci: Painter, behind: bool) -> void:
 			Fx.draw_mark(ci, s)
 	if behind:
 		return
-	var font := G.font_bold
+	var font := G.font_text
 	for l in _labels:
 		var y := 0.0
 		for line in String(l.txt).split("\n"):

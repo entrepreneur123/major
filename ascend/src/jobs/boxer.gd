@@ -982,7 +982,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"reach", "name": "쭉 뻗기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "글러브가 가득 차면 평타가 20% 더 멀리",
-			"detail": "연속 주먹이 끝까지(10번, 더 이어 치기가 있으면 14번) 쌓여 있는 동안이다.",
+			"detail": "연속 주먹이 끝까지(10번, '더 이어 치기'가 있으면 14번) 쌓여 있는 동안이다.",
 		},
 		{
 			"id": &"extra", "name": "두 대 더", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
@@ -1003,11 +1003,11 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"fly", "kind": "basic", "name": "글러브 날리기", "desc": "평타 4번마다 글러브가 날아간다. 80%",
-			"detail": "헛친 평타도 세고, 센 수는 다음 라운드로 이어진다. 화면 폭의 1/3까지 곧게 날아가며 지나는 적에게 공격력 80% 피해를 주고 밀어낸다.",
+			"detail": "헛친 평타도 세고, 센 수는 다음 스테이지로 이어진다. 화면 폭의 1/3까지 곧게 날아가며 지나는 적에게 공격력 80% 피해를 주고 밀어낸다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"fly"),
 		},
 		{
-			"id": &"rain", "kind": "skill", "name": "주먹 소나기", "desc": "7번 치고 크게 한 방. 280%, 쿨 12초",
+			"id": &"rain", "kind": "skill", "name": "주먹 소나기", "desc": "7번 치고 크게 한 방. 280%, 쿨타임 12초",
 			"detail": "공격력 25%로 7번, 105%로 한 번 친다. 치는 동안 맞아도 끊기지 않지만 피해는 받는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"rain"),
 		},

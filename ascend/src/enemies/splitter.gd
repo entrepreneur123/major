@@ -157,15 +157,15 @@ var _hurt: bool = false
 ## The swell starts: the gel pulls its mass in before the slam.
 func _fx_swell() -> void:
 	G.fx.ring(position, SLAM_R, 26.0, 0.3, Pal.MID, 3.0, 1.0)
-	G.fx.dust(position, 3, 60.0)
+	G.fx.foe_dust(position, 3, 60.0)
 
 
 ## The strike frame: the body splats flat across the warned circle.
 func _fx_slam(landed: bool) -> void:
 	pop_squash(1.18, 0.72)            # the impact pose must already show on the (hit-stopped) strike frame
-	G.fx.ring(position, 24.0, SLAM_R + 6.0, 0.2, Pal.DARK, 7.0, 1.0)
+	G.fx.ring(position, 24.0, SLAM_R + 6.0, 0.2, Pal.ENEMY, 7.0, 1.0)
 	G.fx.ink_burst(position + Vector2(0.0, -10.0), 8, Pal.ENEMY, 300.0, 6.0, 0.4)
-	G.fx.dust(position, 8, 170.0)
+	G.fx.foe_dust(position, 8, 170.0)
 	G.fx.splat(position, SLAM_R * 0.7, Pal.a(Pal.MID, 0.3), 2.5)
 	if not landed:
 		G.fx.shake(0.26)
@@ -174,7 +174,7 @@ func _fx_slam(landed: bool) -> void:
 ## Death burst: the gel tears open and `n` mites fly out.
 func _fx_split(n: int) -> void:
 	G.fx.ink_burst(chest(), 12, Pal.ENEMY, 380.0, 8.0, 0.5)
-	G.fx.ring(position, 20.0, 120.0, 0.24, Pal.DARK, 5.0)
+	G.fx.ring(position, 20.0, 120.0, 0.24, Pal.ENEMY, 5.0)
 	if n > 0:
 		G.fx.shake(0.2)
 
@@ -284,7 +284,7 @@ func _stand(live: bool) -> void:
 	var glance := live and fposmod(Kit.t * 0.31 + Kit.phase, 1.0) > 0.84
 	var stare := live and go < 0.4 and q > 0.2 and q < 1.75
 	_eyes(tab, 0, Kit.Eye.SLEEPY, HEADS[one] - HEADS[0] if stare and one != 0 else (Kit.look if glance else Vector2(-1.0, 0.1)), shut)
-	_eyes(tab, 1, Kit.Eye.WIDE, HEADS[one] - HEADS[1] if stare and one != 1 else Vector2(0.35, -0.9).rotated(0.5 * sin(Kit.t * 1.3 + _wob)), shut)
+	_eyes(tab, 1, Kit.Eye.BALL, HEADS[one] - HEADS[1] if stare and one != 1 else Vector2(0.35, -0.9).rotated(0.5 * sin(Kit.t * 1.3 + _wob)), shut)
 	_eyes(tab, 2, Kit.Eye.BALL, (HEADS[one] - HEADS[2]) * 0.8 if stare and one != 2 else Kit.look, shut)
 
 
@@ -336,7 +336,7 @@ func _flat() -> void:
 		Kit.pic(self, A_CREEP if last else A_BODY, 1 if last else 0, 0, Vector2.ZERO, Kit.stretch(-0.2 * Kit.spring(t, 3.2, 8.0)), _ln + 0.07 * Kit.spring(t, 2.6, 7.0))
 		var tab := EYES_HEAP if last else EYES
 		_eyes(tab, 0, Kit.Eye.SLEEPY, Vector2(-1.0, 0.1), Kit.AUTO)
-		_eyes(tab, 1, Kit.Eye.WIDE, Vector2(0.3, -0.9), Kit.AUTO if last else shut)
+		_eyes(tab, 1, Kit.Eye.BALL, Vector2(0.3, -0.9), Kit.AUTO if last else shut)
 		_eyes(tab, 2, Kit.Eye.BALL, Kit.look, Kit.AUTO)
 
 

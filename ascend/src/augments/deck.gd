@@ -168,18 +168,29 @@ func can_reroll(round_kind: int, _stage: int, p: Player, shown: Array) -> bool:
 			for t: Dictionary in _trait_cards(p):
 				if not _has_id(shown, String(t.id)):
 					left += 1
+			if left == 0:
+				return false              # it would take his last job-only cards off the table and deal ordinary ones
 			for t2: Dictionary in shown:
 				if t2.get("kind", "") == "stat":
 					left += 1
 			return left >= 2
 		Cfg.Round.SUBJOB:
 			var fresh := 0
-			for c: Dictionary in _legacy_cards(p):
-				if not _has_id(shown, String(c.id)):
-					fresh += 1
+			var jobs: Array[StringName] = []
 			for c2: Dictionary in shown:
 				if c2.get("kind", "") == "stat":
 					fresh += 1
+				elif StringName(c2.get("job_id", &"")) not in jobs:
+					jobs.append(StringName(c2.get("job_id", &"")))
+			for jid in JobDB.playable():      # (after the jobs on the table, which are loaded: two more cards are soon found)
+				if jid not in jobs:
+					jobs.append(jid)
+			for jid in jobs:
+				if fresh >= 2:
+					break
+				for c: Dictionary in _legacies_of(jid, p):
+					if not _has_id(shown, String(c.id)):
+						fresh += 1
 			return fresh >= 2
 		Cfg.Round.PRISM:
 			if String(shown[0].get("kind", "")) == "prism":
@@ -238,21 +249,21 @@ func _job_hand(shown: Array) -> Array:
 	var fresh: Array = []
 	var seen: Array = []
 	for jid in JobDB.playable():
-		var c := _job_card(jid)
-		if not c.is_empty():
-			(seen if _has_id(shown, String(c.id)) else fresh).append(c)
+		(seen if _has_id(shown, "job:%s" % jid) else fresh).append(jid)      # (names only: a job itself is slow to load the first time)
 	var out: Array = []
 	# more jobs than slots: the hand is drawn by grade (a rarer job's card is dealt less often). A job
 	# that was just on the table comes back only when the others do not fill the hand.
 	for list: Array in [fresh, seen]:
 		while out.size() < Cfg.CARDS_PER_ROUND and not list.is_empty():
 			var weights: Array = []
-			for c0: Dictionary in list:
-				weights.append(Rarity.JOB_WEIGHT[Rarity.of_card(c0)])
+			for jid: StringName in list:
+				weights.append(Rarity.JOB_WEIGHT[Rarity.clampr(JobDB.rarity(jid))])
 			var pick := Mx.weighted(rng, weights)
 			if pick < 0:
 				break
-			out.append(list[pick])
+			var card := _job_card(list[pick])
+			if not card.is_empty():
+				out.append(card)
 			list.remove_at(pick)
 	# No 방랑 filler while fewer than five jobs exist: the job round shows the real jobs and nothing else
 	# (set WILD_FILL to bring the wild cards back).
@@ -306,53 +317,71 @@ func _wild_card(boon: StringName) -> Dictionary:
 	}
 
 
-## Every legacy the hero could inherit: all legacies of every other playable job, grouped by job.
+## Every legacy the hero could inherit: all legacies of every other playable job, grouped by job. (Slow the first time: it loads every
+## job. A hand of cards asks only the jobs it deals from.)
 func _legacy_cards(p: Player) -> Array:
 	var out: Array = []
-	var kind_name := {"trait": "특성", "basic": "평타", "skill": "스킬"}
 	for jid in JobDB.playable():
-		if p.job != null and jid == p.job.id:
-			continue
-		var job := JobDB.create(jid)
-		if job == null:
-			continue
-		for entry: Dictionary in job.legacies():
-			var lines: Array[String] = [String(entry.get("desc", ""))]
-			out.append({
-				"id": "legacy:%s:%s" % [jid, entry.id], "kind": "legacy", "name": entry.name, "glyph": job.glyph,
-				"head": "%s 유산 · %s" % [job.name, kind_name.get(entry.get("kind", "trait"), "특성")], "tier": 0, "value": "",
-				"rarity": Rarity.EPIC if String(entry.get("kind", "trait")) == "skill" else Rarity.RARE,
-				"lines": lines, "delta": "", "detail": String(entry.get("detail", entry.get("desc", ""))), "group": "", "count": 0,
-				"job_id": jid, "build": "", "fit": false, "float": "%s 유산" % job.name,
-				"apply": func(pl: Player) -> void:
-					pl.set_legacy(JobDB.create(jid), entry)
-					Growth.picked(pl, "legacy", 0),
-			})
+		out.append_array(_legacies_of(jid, p))
+	return out
+
+
+## The legacies of one job (none of his own).
+func _legacies_of(jid: StringName, p: Player) -> Array:
+	var out: Array = []
+	if (p.job != null and jid == p.job.id) or not JobDB.exists(jid):
+		return out
+	var job := JobDB.create(jid)
+	if job == null:
+		return out
+	var kind_name := {"trait": "특성", "basic": "평타", "skill": "스킬"}
+	for entry: Dictionary in job.legacies():
+		var lines: Array[String] = [String(entry.get("desc", ""))]
+		out.append({
+			"id": "legacy:%s:%s" % [jid, entry.id], "kind": "legacy", "name": entry.name, "glyph": job.glyph,
+			"head": "%s 유산 · %s" % [job.name, kind_name.get(entry.get("kind", "trait"), "특성")], "tier": 0, "value": "",
+			"rarity": Rarity.EPIC if String(entry.get("kind", "trait")) == "skill" else Rarity.RARE,
+			"lines": lines, "delta": "", "detail": String(entry.get("detail", entry.get("desc", ""))), "group": "", "count": 0,
+			"job_id": jid, "build": "", "fit": false, "float": "%s 유산" % job.name,
+			"apply": func(pl: Player) -> void:
+				pl.set_legacy(JobDB.create(jid), entry)
+				Growth.picked(pl, "legacy", 0),
+		})
 	return out
 
 
 func _legacy_hand(stage: int, p: Player, shown: Array) -> Array:
 	# one card at a time, always from a job with the fewest cards on the table so far; what was just
 	# shown is dealt again only when nothing else is left
-	var left := _legacy_cards(p)
+	var jobs: Array[StringName] = []
+	for jid in JobDB.playable():
+		if p.job == null or jid != p.job.id:
+			jobs.append(jid)
 	var keep: Array = []
+	var pool := {}                    # job -> its cards that are not on the table
 	var per_job := {}
-	while keep.size() < Cfg.CARDS_PER_ROUND and not left.is_empty():
-		var best := 1 << 20
-		var cands: Array[int] = []
-		for i in left.size():
-			var c: Dictionary = left[i]
-			var rank := int(per_job.get(c.job_id, 0)) + (100 if _has_id(shown, String(c.id)) else 0)
-			if rank < best:
-				best = rank
-				cands.clear()
-			if rank == best:
-				cands.append(i)
-		var k := cands[rng.randi() % cands.size()]
-		var got: Dictionary = left[k]
-		per_job[got.job_id] = int(per_job.get(got.job_id, 0)) + 1
+	var again: Array = []
+	while keep.size() < Cfg.CARDS_PER_ROUND and not jobs.is_empty():
+		var least := 1 << 20
+		for jid in jobs:
+			least = mini(least, int(per_job.get(jid, 0)))
+		var from := jobs.filter(func(j: StringName) -> bool: return int(per_job.get(j, 0)) == least)
+		var pick: StringName = from[rng.randi() % from.size()]
+		if not pool.has(pick):
+			pool[pick] = _legacies_of(pick, p)
+		var fresh: Array = (pool[pick] as Array).filter(func(c: Dictionary) -> bool: return not _has_id(shown, String(c.id)))
+		if fresh.is_empty():
+			again.append_array(pool[pick])
+			jobs.erase(pick)
+			continue
+		var got: Dictionary = fresh[rng.randi() % fresh.size()]
+		per_job[pick] = int(per_job.get(pick, 0)) + 1
 		keep.append(got)
-		left.remove_at(k)
+		(pool[pick] as Array).erase(got)
+	while keep.size() < Cfg.CARDS_PER_ROUND and not again.is_empty():
+		var k := rng.randi() % again.size()
+		keep.append(again[k])
+		again.remove_at(k)
 	return _fill(keep, stage, p, shown)
 
 
@@ -425,11 +454,11 @@ func _gain(p: Player, stat: StringName, value: float) -> Array[float]:
 	var s := p.stats
 	var now_raw := s.uncapped(stat)
 	var now := s.get_stat(stat)
-	s.add(&"__sim", stat, value, "card")
+	# (this one number only: through add() and remove() every number he has would be worked out anew, twice, for each of the 73 cards)
+	s.mods.append({"id": &"__sim", "stat": stat, "value": value, "kind": "card", "until": -1.0})
 	var raw := s.uncapped(stat)
-	var capped := s.get_stat(stat)
-	s.remove(&"__sim")
-	return [raw - now_raw, capped - now]
+	s.mods.pop_back()
+	return [raw - now_raw, minf(raw, Stats.cap_of(stat)) - now]
 
 
 ## Would this card at this tier keep at least half of its main value under the stat's cap?
@@ -719,7 +748,7 @@ func debug_card(card_id: String, p: Player) -> Dictionary:
 				if String(t.id) == card_id:
 					return t
 		"legacy":
-			for c2: Dictionary in _legacy_cards(p):
+			for c2: Dictionary in _legacies_of(StringName(parts[1]), p):
 				if String(c2.id) == card_id:
 					return c2
 		"job":

@@ -585,7 +585,7 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 func card_lines() -> Array[String]:
 	return ["평타: 화살 3연사. 뚫을 때마다 20% 세진다", "특성 · 자리 잡기: 0.6초 서면 공격 속도 +35%",
-		"스킬 · 꿰뚫는 화살: 줄 선 적에게 420%. 쿨 9초"]
+		"스킬 · 꿰뚫는 화살: 줄 선 적에게 420%. 쿨타임 9초"]
 
 
 func awaken_lines() -> Array[String]:
@@ -914,7 +914,7 @@ func _sk_end(_p: Player, _interrupted: bool) -> void:
 func traits() -> Array[Dictionary]:
 	return [
 		{"id": &"calm", "name": "숨 고르기", "group": "공", "build": "치명", "rarity": Rarity.RARE,
-			"desc": "자리를 잡으면 치명타 확률 +15%", "detail": "0.6초(각성 뒤 0.3초) 멈춰 서면 켜진다. 평타와 스킬, 대부분의 특성·프리즘 피해에 붙는다. 걸으며 쏘기가 있으면 걸어도 1초는 남는다."},
+			"desc": "자리를 잡으면 치명타 확률 +15%", "detail": "0.6초(각성 뒤 0.3초) 멈춰 서면 켜진다. 평타와 스킬, 대부분의 특성·프리즘 피해에 붙는다. '걸으며 쏘기'가 있으면 걸어도 1초는 남는다."},
 		{"id": &"far", "name": "멀리 맞히기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "멀리 있는 적에게 화살 피해 +20%", "detail": "맞는 순간 나와 적이 화면 폭의 1/3(사거리의 절반) 이상 떨어져 있으면 붙는다. 평타와 스킬 화살 모두다."},
 		{"id": &"thread", "name": "줄줄이 꿰기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
@@ -928,7 +928,7 @@ func traits() -> Array[Dictionary]:
 		{"id": &"walk", "name": "걸으며 쏘기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
 			"desc": "움직여도 1초는 자리가 유지된다", "detail": "자리를 잡은 뒤라면 걸어도 공격 속도와 숨 고르기가 그대로 이어진다. 잠깐이라도 멈추면 1초를 새로 센다."},
 		{"id": &"row", "name": "한 줄에 셋", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "스킬 화살이 셋을 꿰뚫으면 쿨 -3초", "detail": "화살 한 대가 셋 이상을 꿰뚫어야 한다. 각성해서 쏘는 세 대는 뚫은 수를 한 대씩 따로 센다."},
+			"desc": "스킬 화살이 셋을 꿰뚫으면 쿨타임 -3초", "detail": "화살 한 대가 셋 이상을 꿰뚫어야 한다. 각성해서 쏘는 세 대는 뚫은 수를 한 대씩 따로 센다."},
 	]
 
 
@@ -948,11 +948,11 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"shot", "kind": "basic", "name": "화살 한 대", "desc": "평타 4번마다 꿰뚫는 화살. 70%",
-			"detail": "빗나간 평타도 세고, 센 수는 다음 라운드로 이어진다. 가장 가까운 적 쪽으로 화면 끝까지 날아간다. 특성·프리즘 피해로 친다.",
+			"detail": "빗나간 평타도 세고, 센 수는 다음 스테이지로 이어진다. 가장 가까운 적 쪽으로 화면 끝까지 날아간다. 특성·프리즘 피해로 친다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"shot"),
 		},
 		{
-			"id": &"pierce", "kind": "skill", "name": "꿰뚫는 화살", "desc": "줄 선 적을 모두 꿰뚫는다. 280%, 쿨 12초",
+			"id": &"pierce", "kind": "skill", "name": "꿰뚫는 화살", "desc": "줄 선 적을 모두 꿰뚫는다. 280%, 쿨타임 12초",
 			"detail": "멈춰 서서 0.6초쯤 당긴 뒤 적이 가장 많이 선 줄로 화면 끝까지 쏜다. 줄을 고를 때 정예는 둘, 보스는 넷으로 친다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"pierce"),
 		},

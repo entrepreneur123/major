@@ -413,8 +413,8 @@ func _depart(_t: Telegraph) -> void:
 		if c.call(&"_board"):
 			l.aboard += 1
 	Sfx.play(&"charger_rush", 0.6, 1.35)
-	G.fx.dust(position - l.dir * 20.0, 6, 150.0, -l.dir)
-	G.fx.custom(l.paint, l.length / RUSH + 0.6, true)
+	G.fx.foe_dust(position - l.dir * 20.0, 6, 150.0, -l.dir)
+	G.fx.lane(l.paint, l.length / RUSH + 0.6)
 
 
 func _board() -> bool:
@@ -461,11 +461,11 @@ func _rush(dt: float) -> void:
 			if (pl.position - position).dot(lat) < 0.0:
 				lat = -lat
 			if world.hurt_player(dmg, pl.position - (l.dir * 0.4 + lat).normalized() * 30.0, KNOCK, true):
-				G.fx.star(pl.chest(), 56.0, 8, Pal.DARK, 0.13)
+				G.fx.star(pl.chest(), 56.0, 8, Pal.ENEMY, 0.13)
 	_fx_t -= dt
 	if _fx_t <= 0.0:
 		_fx_t = 0.07
-		G.fx.dust(position - l.dir * 12.0, 1, 70.0, -l.dir)
+		G.fx.foe_dust(position - l.dir * 12.0, 1, 70.0, -l.dir)
 	if _run >= end:
 		_pile()
 
@@ -487,7 +487,7 @@ func _pile() -> void:
 	stun_t = maxf(stun_t, sec)                          # set directly: stun() would throw the state away
 	pop_squash(1.3, 0.72)
 	Sfx.play(&"mark_pop", 0.35, 0.8 + 0.12 * float(_down_i))
-	G.fx.dust(position, 3, 110.0, l.dir)
+	G.fx.foe_dust(position, 3, 110.0, l.dir)
 	set_state(&"heap")
 	if token:
 		release_token()
@@ -546,7 +546,7 @@ func _on_nose(_landed: bool) -> void:
 	add_vuln(&"heap", HEAP_VULN, FLAT_TIME)
 	pop_squash(1.35, 0.6)
 	Sfx.play(&"jump_land", 0.6, 1.25)
-	G.fx.dust(position, 5, 130.0)
+	G.fx.foe_dust(position, 5, 130.0)
 	set_state(&"flat")
 
 

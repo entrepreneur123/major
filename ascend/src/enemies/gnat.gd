@@ -93,7 +93,7 @@ func think(dt: float) -> void:
 			position = _from.lerp(_to, minf(st / DART_TIME, 1.0))
 			if st >= DART_TIME and _tele == null:
 				z = 0.0
-				G.fx.dust(position, 2, 60.0)
+				G.fx.foe_dust(position, 2, 60.0)
 				pop_squash(1.3, 0.7)
 				rest_until = G.t + STUCK_TIME + tempo(COOLDOWN) + float(seed_id % 7) * 0.1      # (now: a blow may free it early)
 				set_state(&"stuck")
@@ -178,7 +178,7 @@ func stun(sec: float) -> void:
 
 
 # ======== LOOK ========
-# All belly, two goggle eyes, a striped straw that folds. Its wings hold up the belly, and the belly does what it likes: it swings after
+# All belly, two dots for eyes, a striped straw that folds. Its wings hold up the belly, and the belly does what it likes: it swings after
 # every curl, and the straw swings after the belly (_belly, _straw).
 #   idle    reels round him; every few seconds a hiccup lifts all of it
 #   aim     stops: the belly swings on, the straw springs straight; then it is drawn back like an arrow, further and further, trembling
@@ -289,7 +289,7 @@ func draw_body() -> void:
 		_straw = Vector2(rot, 0.0)
 	Kit.pic(self, A_BODY, pose, Kit.boil(2, 6.0), base + dance, act, 0.0, rot)
 	_wing(Kit.on(root.x, root.y), rot + lift, beat, 1.0)
-	Kit.eyes_on(self, 8.0, -9.2 if pose == 0 else -3.6, 7.6, 4.4, Kit.Eye.WIDE if hic > 0.0 else Kit.Eye.BALL)
+	Kit.eyes_on(self, 7.4, -9.2 if pose == 0 else -3.6, 6.4, 4.4, Kit.Eye.WIDE if hic > 0.0 else Kit.Eye.BALL)
 
 
 ## Head down on its folded straw. Its nose is fast, the rest of it goes on.
@@ -307,7 +307,7 @@ func _draw_stuck() -> void:
 	_wing(Vector2(1.0, -44.0 * act.y).rotated(rot), 0.7 + rot, beat, -1.0)
 	Kit.pic(self, A_STUCK, int(st * 24.0) % 2 if tug > 0.05 else int(st * 5.0) % 2, 0, Vector2.ZERO, act, 0.0, rot)
 	_wing(Kit.on(-9.0, -45.0), -0.7 + rot, beat, 1.0)
-	Kit.eyes_on(self, -4.0, -24.4, 7.4, 4.2, Kit.Eye.WIDE, Kit.OUCH if tug > 0.05 or st < 0.12 else (Kit.SHUT if st < 0.24 else Kit.CALM))
+	Kit.eyes_on(self, -4.0, -24.4, 6.4, 4.2, Kit.Eye.BALL, Kit.OUCH if tug > 0.05 or st < 0.12 else (Kit.SHUT if st < 0.24 else Kit.CALM))
 	_belly = Vector2.ZERO
 	_straw = Vector2.ZERO
 

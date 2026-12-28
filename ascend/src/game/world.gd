@@ -39,6 +39,7 @@ var arena: Node2D                  # static layer: the ground (draw_floor)
 var director: Director
 
 var stage: int = 1
+var heat: float = 1.0                  # how clever and how eager the crowd is on this stage of this land (Land.heat_at)
 var frenzy: bool = false
 var paused: bool = false              # overlays (augment cards, pause menu)
 var time_scale: float = 1.0           # external ramp (UI closes → 0..1)
@@ -438,8 +439,8 @@ func _tick_enemies(dt: float) -> void:
 			Feel.enemy_burst(e)
 			if e.affix == &"split":
 				for at in split_places(e):
-					spawn_enemy(&"slime", at, {"instant": true})
-			elif e.affix == &"volatile":
+					spawn_enemy(Land.LIST[Land.cur - 1].first, at, {"instant": true})
+			elif e.affix == &"volatile" and director.phase != Director.Phase.CLEAR:      # (the stage is won: nobody left to blow up)
 				hazard_circle(e.position, 90.0, 0.8, e.dmg, {"heavy": true, "knock": 90.0})
 			enemies.remove_at(i)
 			e.queue_free()
@@ -508,8 +509,17 @@ func clear_all(with_fx: bool = false) -> void:
 	_timers.clear()
 	_last_token_at = -99.0
 	_graze_at = -9.0                # (a new run starts the clock at 0 again)
+	_pool_next = 0.0
 	_bid_open = -1
 	_cand.owner = null
+
+
+## What the enemies have left on the floor goes: puddles, shockwaves on their way, warnings that have not gone off.
+func clear_floor() -> void:
+	pools.clear()
+	rings.clear()
+	for t in telegraphs:
+		t.cancel()
 
 
 func clear_enemy_projectiles() -> void:
@@ -964,7 +974,7 @@ var _cand: Telegraph = Telegraph.new()
 
 
 func token_gap() -> float:
-	var s := float(stage)
+	var s := heat
 	var g: float
 	if s <= 3.0:
 		g = 1.45 - 0.15 * (s - 1.0)
@@ -975,34 +985,34 @@ func token_gap() -> float:
 	elif s <= 18.0:
 		g = 0.36 - 0.025 * (s - 10.0)
 	else:
-		g = maxf(0.12, 0.16 - 0.005 * (s - 18.0))       # past the designed stages the loop turns the screw
+		g = maxf(0.12, 0.16 - 0.005 * (s - 18.0))       # the last third of a land turns the screw
 	g *= Tune.tempo
 	return g * 0.67 if frenzy else g
 
 
 func token_limit() -> int:
 	var n := 1
-	if stage >= 21:
+	if heat >= 21:
 		n = 6
-	elif stage >= 15:
+	elif heat >= 15:
 		n = 5
-	elif stage >= 10:
+	elif heat >= 10:
 		n = 4
-	elif stage >= 5:
+	elif heat >= 5:
 		n = 3
-	elif stage >= 3:
+	elif heat >= 3:
 		n = 2
 	return maxi(1, n + Tune.slots)
 
 
 ## How many of the wind-ups may come from range at once (aim lines, cast circles).
 func ranged_limit() -> int:
-	return maxi(1, (1 if stage < 6 else (2 if stage < 13 else 3)) + Tune.slots / 2)
+	return maxi(1, (1 if heat < 6 else (2 if heat < 13 else 3)) + Tune.slots / 2)
 
 
 ## ... and how many may be a rush down a lane (a charge, an ambush).
 func charge_limit() -> int:
-	return maxi(1, (1 if stage < 12 else 2) + Tune.slots / 2)
+	return maxi(1, (1 if heat < 12 else 2) + Tune.slots / 2)
 
 
 ## Regular enemies winding up right now (as counted at the last request of this step).
@@ -1013,7 +1023,7 @@ func winding() -> int:
 ## Open walking directions (of Escape.NDIR) a new wind-up must leave the hero. The first rounds teach:
 ## there the way out is wide.
 func gate_need() -> int:
-	return 4 if stage <= 3 else 2
+	return 4 if heat <= 3.0 else 2
 
 
 func request_token(e: Enemy, ranged: bool, charge: bool) -> bool:
@@ -1222,6 +1232,8 @@ func shoot(spec: Dictionary) -> Projectile:
 		p.lob_dur = float(l.get("dur", 0.4))
 		p.lob_h = float(l.get("h", 80.0))
 	p.material = Ink.mat()
+	if p.team == 1:
+		p.z_index = Player.HERO_Z + 1        # an enemy's shot is seen until it hits: never behind him or behind a body
 	ents.add_child(p)
 	projectiles.append(p)
 	return p
@@ -1384,9 +1396,11 @@ func snap_camera() -> void:
 #                                                        bodies, pickups, G.fx.custom(fn, life, true) markers
 #   z  -2  Fx back      the impact frame's black sheet (covers the view for 1-3 frames)
 #   z  -1  Fx under     burst bodies (a blast never hides who it hit)
-#   z   0  ents         the hero, enemies, projectiles, add_extra() nodes — y-sorted
+#   z   0  ents         enemies, the hero's projectiles, add_extra() nodes — y-sorted
 #   z  60  Fx top       arcs, lines, fragments, dust, after-images
-#   z  62  Fx text      damage numbers, floating labels
+#   z  61  the hero     (Player.HERO_Z; he hangs in ents)
+#   z  62  Fx text      damage numbers, floating labels; and every enemy shot, straight or lobbed (they hang in ents).
+#                       Nothing else is ever drawn over him
 #   CanvasLayer 5       Fx screen: flash, hurt teeth, speed lines
 #   CanvasLayer 10      UI: HUD strip, touch pad (stick + buttons), overlay screens — ALWAYS on top, so no
 #                       world or screen effect can hide the HP bar or the buttons
@@ -1434,6 +1448,8 @@ func draw_floor(ci: CanvasItem, rect: Rect2) -> void:
 
 func set_stage(n: int) -> void:
 	stage = n
+	player.stand_show(n > 0)                 # on the title screen he stands alone: nothing to be found there
+	heat = Land.heat_at(n)
 	backdrop.queue_redraw()
 	arena.queue_redraw()
 
@@ -1444,9 +1460,13 @@ func draw_ground(ci: CanvasItem) -> void:
 		Telegraph.paint_pool(ci, pool.pos, pool.r, pool.seed, G.t - float(pool.from), float(pool.until) - G.t)
 	for t in telegraphs:
 		t.paint(ci)
+	fx.draw_lanes(ci)
 	for ring in rings:
 		_draw_ring(ci, ring)
 	# a flat mark under whatever is off the ground, so the height reads
+	for p in projectiles:
+		if p.team == 1 and not p.dead:
+			p.paint_spot(ci, p.position)
 	if not player.dead and not player.cloaked:
 		_air_mark(ci, player.position, player.radius, player.z)
 	for e in enemies:

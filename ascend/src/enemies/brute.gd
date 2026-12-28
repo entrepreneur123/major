@@ -63,7 +63,7 @@ func setup() -> void:
 	_look_setup()
 
 
-## The spec wants no elite brutes. The wave plans never ask for one (it is not in ELITE_KINDS); this
+## The spec wants no elite brutes. The books never ask for one; this
 ## undoes World._make_elite if something else does (`--only=brute,elite`, a future affix source).
 func _never_elite() -> void:
 	if not is_elite:
@@ -210,7 +210,7 @@ func ring_after() -> Vector2:
 
 
 # ======== LOOK ========
-# The big brother (tools/fx/foes/f_brute.py): a white shirt over a mountain, a short tie, two tiny legs, a flat-top, black glasses and
+# The big brother (tools/fx/foes/f_brute.py): a white shirt over a mountain, a short tie, two tiny legs, a flat-top, dark glasses and
 # a toothpick; fists like hams. He is bored - until he strikes. Body, tie, head, sleeve, forearm and leg are drawings hung on the pose.
 #   walk      two tiny feet hurry under a mountain: it rolls over the one that stands and comes down on the other; the arms swing after it
 #   stands    breathes, shifts his weight, looks who else is there, looks at his fist
@@ -561,6 +561,7 @@ func _hold(arm: int, sh: Vector2, at: Vector2) -> void:
 static var A_BODY := Brush.art(&"foes", &"brute")
 static var A_TIE := Brush.art(&"foes", &"brute_tie")
 static var A_HEAD := Brush.art(&"foes", &"brute_head")         # 0 bored, 1 roaring, 2 his glasses have slipped
+static var A_EYES := Brush.art(&"foes", &"brute_eyes")         # ... and his eyes show
 static var A_SLEEVE := Brush.art(&"foes", &"brute_sleeve")
 static var A_FIST := Brush.art(&"foes", &"brute_fist")         # the forearm with its ham; the fist is the middle tone
 static var A_LEG := Brush.art(&"foes", &"brute_leg")
@@ -646,6 +647,8 @@ func _head(ch: float, spent: bool, live: bool) -> void:
 	var way := (cos(_way_head) if live else Kit.side) * Kit.side
 	var w := (1.0 if way >= 0.0 else -1.0) * lerpf(0.62, 1.0, minf(absf(way) * 1.3, 1.0))
 	Kit.pic(self, A_HEAD, f, 0, Kit.on(14.0 * way, -102.0), Vector2(w, 1.0) / Kit.sq, -Kit.tilt, deg_to_rad(tilt) + _drift)
+	if f == 2:
+		Kit.pic_eyes(self, A_EYES, 0)
 
 
 ## Heat around the fists while it winds up (additive layer; origin = the ground point, not mirrored).
@@ -660,12 +663,12 @@ func draw_glow(ci: CanvasItem) -> void:
 
 
 func _fx_step(at: Vector2) -> void:
-	G.fx.dust(at, 3, 70.0)
+	G.fx.foe_dust(at, 3, 70.0)
 	G.fx.shake(0.07, 0.25)
 
 
 func _fx_windup() -> void:
-	G.fx.dust(position, 6, 150.0)
+	G.fx.foe_dust(position, 6, 150.0)
 
 
 ## The slam lands: the whole circle flashes, the floor cracks, the screen takes it.
@@ -683,7 +686,7 @@ func _fx_slam(landed: bool) -> void:
 	for i in 5:
 		# in heaps, and all of it away from the fist
 		var d := Mx.dir(float([0.2, 0.75, 2.5, 3.3, 4.9][i]) + 0.01 * float(seed_id % 60))
-		G.fx.dust(position + d * (SLAM_R * 0.8), 3, 150.0, d)
+		G.fx.foe_dust(position + d * (SLAM_R * 0.8), 3, 150.0, d)
 	if world.on_screen(position, -160.0):
 		G.fx.shake(0.7)
 		G.fx.zoom_punch(0.05)
@@ -701,15 +704,15 @@ func _fx_sweep(_landed: bool) -> void:
 	_jv[SWAY] = 60.0
 	_jv[BA] = -260.0
 	_jv[NOD] = -120.0
-	G.fx.slash(position, _aim.angle(), SWEEP_R * 0.94, SWEEP_HALF * 2.0, {"thick": 40.0, "col": Pal.DARK, "life": 0.2, "sweep": float(facing), "squash": 1.0})
-	G.fx.dust(position + _aim * 100.0, 5, 170.0, _aim)
+	G.fx.slash(position, _aim.angle(), SWEEP_R * 0.94, SWEEP_HALF * 2.0, {"thick": 40.0, "col": Pal.ENEMY, "life": 0.2, "sweep": float(facing), "squash": 1.0})
+	G.fx.foe_dust(position + _aim * 100.0, 5, 170.0, _aim)
 	if world.on_screen(position, -160.0):
 		G.fx.shake(0.34)
 
 
 func _fx_death() -> void:
 	G.fx.crack(position, 100.0, 7, 4.0)
-	G.fx.dust(position, 8, 170.0)
+	G.fx.foe_dust(position, 8, 170.0)
 	G.fx.shake(0.5)
 
 

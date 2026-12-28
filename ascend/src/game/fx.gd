@@ -45,13 +45,16 @@ const MAX_PARTS := 150
 const MAX_SHAPES := 72
 const MAX_UNDER := 30
 const MAX_GROUND := 20
+const MAX_LANES := 12
 const MAX_TEXTS := 22
 const MAX_GHOSTS := 12
 const MAX_CORPSES := 48
-const NUM_PER_FRAME := 6           # damage numbers born in one frame (crits get 3 more)
+const NUM_PER_FRAME := 3           # damage numbers born in one frame (with crits: one more)
 const NUM_JOIN := 0.34             # a body's running number takes new hits for this long
+const NUM_ALIVE := 7               # numbers on the field at once: past that a plain hit is not written down (two more for crits)
+const NUM_QUIET := 2               # ... and burns and side hits only write while there are fewer than this
 const BURST_PER_FRAME := 7         # full impact / pop drawings born in one frame; the rest go cheap
-const WAKE_PER_FRAME := 6          # thrown bodies that get speed lines in one frame
+const WAKE_PER_FRAME := 2          # thrown bodies that get speed lines in one frame
 const OPEN_MAX := 0.085            # a burst stands open this long (real s) once the world moves, then lets go
 const SLASH_MAX := 0.11            # a swing's smear older than this (real s) finishes at once when the world moves
 const STAR_BOIL := 0.05            # a burst held open is redrawn this often (its long and short points change places)
@@ -195,6 +198,12 @@ class Layer extends Node2D:
 class Warm extends Node2D:
 	func _draw() -> void:
 		Ink.disc(self, Vector2.ZERO, 2.0, Pal.LIGHT)
+		# the figures of a blow, at every size they are rasterised at: the brush letters are rich in points, and the first time
+		# each was asked for in a fight cost a frame of its own (7 ms on a computer)
+		var none := Color(1, 1, 1, 0)
+		for g in TXT_SETS:
+			draw_string_outline(G.font_title, Vector2.ZERO, "0123456789-+", HORIZONTAL_ALIGNMENT_LEFT, -1, g.y, g.z, none)
+			draw_string(G.font_title, Vector2.ZERO, "0123456789-+", HORIZONTAL_ALIGNMENT_LEFT, -1, g.y, none)
 
 
 class Screen extends Control:
@@ -219,6 +228,7 @@ var _part_pool: Array[Part] = []
 var _shapes: Array[Shape] = []
 var _under_shapes: Array[Shape] = []
 var _ground_shapes: Array[Shape] = []
+var _lanes: Array[Shape] = []          # red areas of attacks that are under way (lane)
 var _shape_pool: Array[Shape] = []
 var _texts: Array[Txt] = []
 var _ghosts: Array[Ghost] = []
@@ -280,6 +290,7 @@ var _lines_frame: int = -1         # speed-line sets / impact rings born this fr
 var _lines_count: int = 0          # a crowd draws them for its first victims only)
 var _ring_frame: int = -1
 var _dust_rt: float = -9.0
+var _dust_col: Color = Pal.DARK       # whose floor it is (foe_dust)
 var _pop_rt: float = -9.0          # kill pops close together share their extras (see pop())
 var _pop_n: int = 0
 var _corpse_frame: int = -1
@@ -340,12 +351,13 @@ func _ready() -> void:
 	_warm.material = Actor.flat_mat(Pal.LIGHT)
 	add_child(_warm)
 	Actor.flat_mat(Pal.DARK)
+	Actor.flat_mat(Pal.ENEMY)
 	Actor.flat_mat(Pal.HURT)
 
 
 ## Layer order (z): ground -5 (World's ground drawing, ground markers) < back -2 (impact-frame
 ## backdrop) < under -1 (burst bodies) < actors 0 (y-sorted) < top 60 (arcs, lines, fragments,
-## after-images) < text 62 (numbers).
+## after-images) < the hero 61 (Player.HERO_Z) < the enemies' shots and text 62 (numbers).
 func attach_top(_w: World) -> void:
 	_top = _layer(L_TOP, 60)
 	_text = _layer(L_TEXT, 62)
@@ -368,6 +380,7 @@ func clear() -> void:
 	_free_shapes(_shapes)
 	_free_shapes(_under_shapes)
 	_free_shapes(_ground_shapes)
+	_free_shapes(_lanes)
 	_text_pool.append_array(_texts)
 	_texts.clear()
 	_ghost_pool.append_array(_ghosts)
@@ -542,8 +555,15 @@ func dust(pos: Vector2, n: int = 4, speed: float = 90.0, way: Vector2 = Vector2.
 	s.r = (11.0 if small else 15.0) + minf(speed, 200.0) * 0.05
 	s.n = 2 if small else (3 if n <= 4 else 4)
 	s.w = 4.2 if small else 5.2
-	s.col = Pal.DARK
+	s.col = _dust_col
 	s.b = way if way != Vector2.ZERO else _dust_way(pos)
+
+
+## The same, kicked up by an enemy: his dust is drawn in his ink.
+func foe_dust(pos: Vector2, n: int = 4, speed: float = 90.0, way: Vector2 = Vector2.ZERO) -> void:
+	_dust_col = Pal.ENEMY
+	dust(pos, n, speed, way)
+	_dust_col = Pal.DARK
 
 
 ## Which way the floor flies at `pos` (ZERO = to both sides).
@@ -589,11 +609,23 @@ func miss(pos: Vector2, dir: Vector2) -> void:
 # --- drawn runs: THE way a job shows anything of its own ---------------------------------------------------
 # A page of drawings (tools/fx/jobs/<job>.py) is played once, one drawing after the other, evenly over `life`
 # (5 drawings = 0.1 to 0.2 s). Pooled, no closure, no draw call.  opts:
-#   col (the job's accent)   mode (Brush.PLAIN / GOLD / FLAT)   hand (-1 = any)   flip (mirrored ACROSS its way: a picture that
+#   col (the job's accent)   mode (Brush.PLAIN / GOLD / FLAT / FOE)   hand (-1 = any)   flip (mirrored ACROSS its way: a picture that
 #   stands on the floor needs the way (-1, 0) AND flip to face left; flip alone puts it on its head)
 #   under (true = behind the bodies: anything big)   ground (true = on the floor, under everything)
 #   follow (Node2D it stays with)   squash (< 1 = lying on the floor)   grow (it ends this much bigger, 0)
 #   from (the first drawing, 0)
+
+## Whether this very drawing already stands at `pos`, still young and about as big. For what goes off in heaps (a chain of
+## blasts, a mark on every body): the second one on the same spot shows nothing new, it only blackens the field.
+func piled(art: Brush.Art, pos: Vector2, r: float) -> bool:
+	for list: Array[Shape] in [_ground_shapes, _under_shapes, _shapes]:
+		for s in list:
+			if s.k == S_PLAY and s.art == art and s.t < s.life * 0.6 and s.r >= r * 0.8:
+				var near := (r + s.r) * PILE_NEAR
+				if s.a.distance_squared_to(pos) < near * near:
+					return true
+	return false
+
 
 ## On a spot, turned to `dir`, `r` px in radius.
 func play(art: Brush.Art, pos: Vector2, dir: Vector2, r: float, life: float, opts: Dictionary = {}) -> void:
@@ -785,7 +817,7 @@ func bolt(a: Vector2, b: Vector2, col: Color = Pal.DARK, width: float = 5.0, lif
 ## solid ink, or the accent inside an ink contour. Born a size too big, held, drawn in and gone.
 ## Close to the hero it is drawn UNDER him: nothing of the kit ever covers the figure you steer.
 func star(pos: Vector2, r: float, n: int = 6, col: Color = Pal.DARK, life: float = 0.12) -> void:
-	if _crowded(pos, r, 3):
+	if _crowded(pos, r, 2):
 		return
 	var s := _shape_at(S_STAR, life, pos, r)
 	s.a = pos
@@ -804,7 +836,7 @@ func spark(pos: Vector2, dir: Vector2 = Vector2.ZERO, r: float = 22.0, col: Colo
 	var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector2.ZERO
 	var full := _burst_ok()
 	_note_impact(pos)
-	if _crowded(pos, r, 3):
+	if _crowded(pos, r, 2):
 		return
 	var s := _shape_at(S_STAR, 0.075, pos, r)
 	s.a = pos + d * r * 0.15
@@ -853,13 +885,13 @@ func burst(pos: Vector2, r: float, col: Color = Pal.DARK, col2: Color = Pal.LIGH
 
 
 ## True when one more set of speed lines may be born this frame (a strike into a crowd draws them
-## for its first victims only).
+## for its first victim only).
 func _lines_ok() -> bool:
 	if _lines_frame != G.frame:
 		_lines_frame = G.frame
 		_lines_count = 0
 	_lines_count += 1
-	return _lines_count <= 2
+	return _lines_count <= 1
 
 
 ## The old "hollow shockwave": now the flat burst (see burst()).
@@ -874,6 +906,20 @@ func custom(fn: Callable, life: float, on_ground: bool = false) -> void:
 	s.fn = fn
 
 
+## The red area of an enemy's attack that is already under way (what is left of the way he runs): on the floor over
+## everything else that is drawn there, over the warnings too: it hurts now, they do not yet.
+func lane(fn: Callable, life: float) -> void:
+	_shape(S_CUSTOM, life, _lanes, MAX_LANES).fn = fn
+
+
+## (World.draw_ground, right after its warnings)
+func draw_lanes(ci: CanvasItem) -> void:
+	for s in _lanes:
+		_draw_shape(ci, s)
+	if not _lanes.is_empty():
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 ## Explosion preset: a brushed burst under the figures (page boom), what it blows over the floor, a few loose
 ## pieces and a camera kick. Nothing is left on the floor.
 func explosion(pos: Vector2, r: float, big: bool = false, col: Color = Pal.DARK) -> void:
@@ -881,15 +927,17 @@ func explosion(pos: Vector2, r: float, big: bool = false, col: Color = Pal.DARK)
 	burst(pos + Vector2(0.0, -r * 0.08), r * 1.04, col, Pal.LIGHT, 0.3 if big else 0.25, 0.82)
 	_under_shapes[-1].mode = M_BOOM
 	var out := float(_seed % 628) / 100.0
-	for i in 3:
-		# what it blows away over the floor: three torn licks, two of them close together
-		var d := Mx.dir(out + (0.0 if i == 0 else (0.7 if i == 1 else 3.3)))
+	_dust_col = Pal.ENEMY if _pen(col) == Brush.FOE else Pal.DARK
+	for i in 2:
+		# what it blows away over the floor: two torn licks, not opposite each other
+		var d := Mx.dir(out + (0.0 if i == 0 else 2.6))
 		d.y *= 0.6
 		dust(pos + d * r * 0.8, 4, 200.0 if big else 150.0, d)
+	_dust_col = Pal.DARK
 	if full:
 		var rr := G.rng_fx
 		# debris: born already spread round the blast, so a freeze holds a drawing and not a clump
-		var cnt := 7 if big else 5
+		var cnt := 5 if big else 3
 		var phase := rr.randf() * TAU
 		for i in cnt:
 			var ang := phase + TAU * (float(i) + (rr.randf() - 0.5) * 0.6) / float(cnt)
@@ -925,7 +973,7 @@ func impact(pos: Vector2, dir: Vector2, power: float = 1.0, col: Color = Pal.DAR
 	var heat := float(Feel.tier())
 	var r := maxf(40.0 + 17.0 * pw, min_r) * (1.0 + 0.04 * heat)
 	_note_impact(pos)
-	if _crowded(pos, r, 4):
+	if _crowded(pos, r, 3):
 		return
 	var s := _shape(S_STAR, 0.085 + 0.01 * pw, _under_shapes, MAX_UNDER)
 	s.solid = 0.036 if pw >= 1.6 else 0.02
@@ -953,7 +1001,7 @@ func impact(pos: Vector2, dir: Vector2, power: float = 1.0, col: Color = Pal.DAR
 		l.n = clampi(3 + int(pw), 3, 6)
 		l.col = Pal.DARK
 		l.w = 4.6 + 0.8 * pw
-	if pw >= (1.5 if heat >= 2.0 else 2.0) and _ring_frame != G.frame:
+	if pw >= 2.0 and _ring_frame != G.frame:
 		_ring_frame = G.frame
 		var rg := _ring(pos, r * 0.75, r * (1.5 + 0.07 * pw), 0.085 + 0.008 * pw, Pal.DARK, 4.5 + 0.5 * pw, 1.0)
 		rg.hold = true
@@ -970,7 +1018,7 @@ func impact(pos: Vector2, dir: Vector2, power: float = 1.0, col: Color = Pal.DAR
 ##   crit   what is white in it turns gold
 func mark(art: Brush.Art, under: bool, pos: Vector2, dir: Vector2, r: float, col: Color, heavy: bool = false, small: bool = false, crit: bool = false) -> void:
 	_note_impact(pos)
-	if _crowded(pos, r, 4):
+	if _crowded(pos, r, 3):
 		return
 	var life := 0.1 if small else (0.14 if heavy else 0.12)
 	var s: Shape
@@ -1052,7 +1100,7 @@ func pop(pos: Vector2, r: float, col: Color = Pal.DARK, level: int = 1) -> void:
 	var full := _burst_ok() and level > 0 and _pop_n <= 5
 	var rr := maxf(r, 14.0)
 	var pr := rr * (1.75 + 0.4 * float(level)) * (1.12 if wall != Vector2.ZERO else 1.0) * (1.0 + 0.05 * float(Feel.tier()))
-	if _crowded(pos, pr, 5):
+	if _crowded(pos, pr, 4):
 		return                       # (a kill keeps its burst in all but the thickest pile)
 	var g := G.rng_fx
 	if way == Vector2.ZERO:
@@ -1075,7 +1123,7 @@ func pop(pos: Vector2, r: float, col: Color = Pal.DARK, level: int = 1) -> void:
 	if _pop_n > 2:
 		return
 	# loose pieces thrown on along the blow that fall: the only ones that know which way is down
-	var cnt := 2 + level
+	var cnt := 1 + level
 	for i in cnt:
 		var dv := way.rotated((float(i) - 0.5 * float(cnt - 1)) * 0.62 + g.randf_range(-0.2, 0.2))
 		var p := _part(P_FRAG, pos + dv * rr * 0.9, dv * (430.0 + 260.0 * g.randf() + 170.0 * over) + Vector2(0.0, -190.0), 0.13 + 0.05 * g.randf(), Rig.LW * 1.1, s.col, 3.0, 1700.0)
@@ -1179,7 +1227,7 @@ func wake(a: Actor, col: Color = Pal.DARK) -> void:
 ## many it hits.
 func backing(pos: Vector2, dir: Vector2, r: float, col: Color = Pal.DARK) -> void:
 	var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector2.ZERO
-	if _crowded(pos, r, 3):
+	if _crowded(pos, r, 2):
 		return
 	var s := _shape(S_STAR, 0.075, _under_shapes, MAX_UNDER)
 	s.a = pos + d * r * 0.1
@@ -1223,20 +1271,22 @@ func scorch(_pos: Vector2, _r: float = 50.0, _life: float = 4.0) -> void:
 
 ## Damage number: bold, pops in with an overshoot, drifts up and snaps shut. Crits are bigger and
 ## Pal.CRIT. Hits that land on the same spot within a moment add up into one number, numbers born
-## next to young ones fan out sideways, and a frame never gives birth to more than a handful —
-## never a wall of numbers.
+## next to young ones fan out sideways, a frame gives birth to NUM_PER_FRAME of them and the field
+## holds NUM_ALIVE (a crit is let in a little longer) — never a wall of numbers.
 func number(pos: Vector2, amount: float, crit: bool = false, col: Color = Pal.DARK, size: int = 24) -> void:
 	number_on(0, pos, amount, crit, col, size)
 
 
 ## The same, for a hit on a BODY (`who` = its instance id): every body has ONE running number (and
-## one for its crits). A new hit within a third of a second is added to it — it jumps back to its
-## place over the body, pops again and counts up — so a fast or many-armed build shows one number
-## per enemy that keeps growing, not a column of small ones. Feel.hit uses this.
-## The look: Pretendard Black, white inside a thin ink outline (a job's accent keeps its colour),
+## one for its crits). A new hit within NUM_JOIN is added to it — it jumps back to its place over the
+## body, pops again and counts up — so a fast or many-armed build shows one number per enemy that
+## keeps growing, not a column of small ones. Feel.hit uses this.
+## The look: the brush (G.font_title), white inside a thin ink outline (a job's accent keeps its colour),
 ## a crit gold and clearly bigger. Numbers born on one spot FAN OUT round it — straight up, then
 ## 30°, 60°, 90° to either side, each a step further out — so a stack opens like a hand of cards.
-func number_on(who: int, pos: Vector2, amount: float, crit: bool = false, col: Color = Pal.DARK, size: int = 24) -> void:
+## `quiet` = a burn or a side hit: it is added to a number that is there, but never makes it jump or live longer, and it
+## hardly ever writes its own.
+func number_on(who: int, pos: Vector2, amount: float, crit: bool = false, col: Color = Pal.DARK, size: int = 24, quiet: bool = false) -> void:
 	var amt := maxf(1.0, amount)
 	var ink := Pal.CRIT if crit else (Pal.LIGHT if _is_ink(col) else _op(col))
 	var speed := 150.0 if crit else 120.0
@@ -1251,29 +1301,41 @@ func number_on(who: int, pos: Vector2, amount: float, crit: bool = false, col: C
 		o.amount += amt
 		o.txt = str(int(round(o.amount)))
 		o.size = maxi(o.size, _num_size(o.amount, crit, size))
-		if o.t > 0.05:
+		if o.t > 0.05 and not quiet:
 			# it has settled: it comes back to its place over the body and pops again
 			o.pos = Vector2(pos.x + o.lane, pos.y - o.up)
+			if _on_hero(o.pos, _num_w(o), float(o.size)):
+				var to := _num_place(pos, _num_w(o), float(o.size), crit, o)
+				o.lane = to.x
+				o.up = -to.y
+				o.pos = pos + to
 			o.vel = Vector2(o.lane * 1.3, -speed)
 			o.t = 0.017
 		o.at = pos
-		o.life = maxf(o.life, o.t + (0.52 if crit else 0.4))
+		if not quiet:
+			o.life = maxf(o.life, o.t + (0.52 if crit else 0.4))
 		return
 	# 2) a frame only gives birth to so many
 	if _num_frame != G.frame:
 		_num_frame = G.frame
 		_num_count = 0
 		_num_crit = 0
+	var there := 0
+	for o in _texts:
+		if o.num:
+			there += 1
 	if crit:
 		_num_crit += 1
-		if _num_crit > 3 and _num_count >= NUM_PER_FRAME:
+		if _num_crit + _num_count > NUM_PER_FRAME + 1 or there >= NUM_ALIVE + 2:
 			return
 	else:
-		_num_count += 1
-		if _num_count > NUM_PER_FRAME:
+		if there >= (NUM_QUIET if quiet else NUM_ALIVE):
 			return
+		if _num_count >= NUM_PER_FRAME:
+			return
+		_num_count += 1
 	# 3) the fan: the first free place round the hit — straight up, then a step to either side,
-	#    then further out — where it stands on no number that is already there
+	#    then further out — where it stands on no number that is already there, and not on the hero
 	var fsize := _num_size(amt, crit, size)
 	var off := _num_place(pos, float(str(int(round(amt))).length()) * float(fsize) * 0.6, float(fsize), crit)
 	var reach := off.length()
@@ -1297,8 +1359,9 @@ func number_on(who: int, pos: Vector2, amount: float, crit: bool = false, col: C
 
 
 ## Where a new number goes: the first of the fan's places (0°, ±32°, ±62°, ±88° from straight up,
-## then the same ring further out) whose box touches no young number's box. `w`, `h`: its size.
-func _num_place(pos: Vector2, w: float, h: float, crit: bool) -> Vector2:
+## then the same ring further out) whose box touches no young number's box and not the hero. `w`, `h`: its size;
+## `but` = a number that is looking for a new place itself.
+func _num_place(pos: Vector2, w: float, h: float, crit: bool, but: Txt = null) -> Vector2:
 	var best := Vector2(0.0, -(18.0 if crit else 4.0))
 	for ring in 2:
 		for k in 7:
@@ -1308,11 +1371,13 @@ func _num_place(pos: Vector2, w: float, h: float, crit: bool) -> Vector2:
 			var c := Vector2(sin(ang), -cos(ang)) * reach
 			if ring == 0 and k == 0:
 				best = c
+			if _on_hero(pos + c, w, h):
+				continue
 			var free := true
 			for o in _texts:
-				if not o.num or o.t > 0.34:
+				if not o.num or o.t > 0.34 or o == but:
 					continue
-				var ow := float(o.txt.length()) * float(o.size) * 0.6
+				var ow := _num_w(o)
 				var dx := absf(o.pos.x - (pos.x + c.x))
 				var dy := absf(o.pos.y - (pos.y + c.y))
 				if dx < (w + ow) * 0.5 and dy < (h + float(o.size)) * 0.42:
@@ -1323,14 +1388,28 @@ func _num_place(pos: Vector2, w: float, h: float, crit: bool) -> Vector2:
 	return best
 
 
-## Bigger damage reads bigger: growth shows in the numbers themselves. A crit is two thirds bigger
-## again — told from a plain hit by its size alone, before its gold.
+static func _num_w(o: Txt) -> float:
+	return float(o.txt.length()) * float(o.size) * 0.6
+
+
+## Whether a number that stands at `at` (the middle of its foot) would be written across the hero.
+func _on_hero(at: Vector2, w: float, h: float) -> bool:
+	if world == null or world.player == null or world.player.dead:
+		return false
+	var hc := world.player.chest()
+	var hx := world.player.to_world(world.player.j.p[Rig.J_HEAD]).x       # (he leans into a blow: his head is not over his chest)
+	var side := 24.0 + w * 0.5
+	return at.x > minf(hc.x, hx) - side and at.x < maxf(hc.x, hx) + side and at.y > hc.y - 72.0 and at.y - h * 0.75 < hc.y + 44.0
+
+
+## Bigger damage reads bigger: growth shows in the numbers themselves. A crit is a third bigger
+## again and gold. No number is ever as tall as the hero's head and hat: they are the small print of a hit.
 func _num_size(amount: float, crit: bool, base: int) -> int:
-	var k := 0.86 + 0.2 * log(maxf(amount, 1.0)) / log(10.0)
-	return int(round(float(base) * clampf(k, 1.0, 1.6) * (1.68 if crit else 1.0) / 4.0)) * 4
+	var k := 0.72 + 0.14 * log(maxf(amount, 1.0)) / log(10.0)
+	return int(round(float(base) * clampf(k, 0.84, 1.2) * (1.34 if crit else 1.0) / 2.0)) * 2
 
 
-## Floating label (대폭발!, 처형 ...): Pretendard Black, the same pop, solid ink (or its colour)
+## Floating label (막힘 ...): the brush, the same pop, solid ink (or its colour)
 ## with a thin light edge, no plate behind it. A label born on a young one stands
 ## clear above it instead of on top of it.
 func text(pos: Vector2, txt: String, col: Color = Pal.DARK, size: int = 22, life: float = 0.8) -> void:
@@ -1534,7 +1613,8 @@ func finisher(pos: Vector2, dir: Vector2) -> void:
 	var fr := Cfg.FIELD.grow(-140.0)
 	if fr.size.x > 0.0 and fr.size.y > 0.0:
 		pos = Vector2(clampf(pos.x, fr.position.x, fr.end.x), clampf(pos.y, fr.position.y, fr.end.y))
-	_imp_last = -9.0                     # the finisher always gets its frame
+	_imp_last = -9.0                     # the finisher always gets its frame ...
+	Feel._frame_rt = G.rt                # ... and the skill that is still landing none on top of it
 	impact_frame(3, pos, d)
 	hitstop(0.2, true)
 	slowmo(0.3, 0.34)
@@ -1618,8 +1698,9 @@ func hurt_frame(frames: int = 2, at: Vector2 = Vector2.INF, dir: Vector2 = Vecto
 ## IMPACT FRAME — 1 to 3 frames where the picture goes graphic: the court turns black, every
 ## figure and effect turns white, the bodies that were just struck turn black inside their white
 ## bursts, and focus lines close in on the hit. Every one of its frames is its own drawing: the
-## lines are redrawn and stand closer to the hit each time, so even two frames MOVE. Heavy hits, crits on a kill, multi-kills and skill
-## finishers get one by themselves (Feel); jobs may call it for their own big moments.
+## lines are redrawn and stand closer to the hit each time, so even two frames MOVE. A cast that clears
+## a group and an elite's death get one (Feel.auto_frame, never closer than Feel.FRAME_GAP to the last); called
+## directly only for a scene that comes once: the last blow of a round (finisher), an awakening, a boss, his own death.
 ##   at / dir   where the focus lines point (default: the last impact drawn, else the hero)
 ## Dropped if another one ran within the last 0.45 s (and when effects are reduced).
 func impact_frame(frames: int = 3, at: Vector2 = Vector2.INF, dir: Vector2 = Vector2.ZERO) -> void:
@@ -1683,7 +1764,8 @@ func tick(dt: float, rdt: float) -> void:
 		_age(_shapes, dt, rdt)
 		_age(_under_shapes, dt, rdt)
 		_age(_ground_shapes, dt, rdt)
-		_tick_texts(dt)
+		_age(_lanes, dt, rdt)
+		_tick_texts(dt, rdt)
 		for i in range(_ghosts.size() - 1, -1, -1):
 			var g := _ghosts[i]
 			g.t += dt
@@ -1728,7 +1810,7 @@ func _queue_layers() -> void:
 	var mark := _flash_t > 0.0 or _edge_t > 0.0 or _speed_t > 0.0
 	var live := not world.paused or mark or _imp_on
 	var gsig := world.telegraphs.size() + 31 * world.rings.size() + 977 * world.orbs.size() + 6151 * world.pools.size() \
-		+ 7919 * _ground_shapes.size() + 104729 * world.enemies.size()
+		+ 7919 * (_ground_shapes.size() + _lanes.size()) + 104729 * world.enemies.size()
 	if live or gsig != _ground_sig:
 		_ground.queue_redraw()
 	_ground_sig = gsig
@@ -1814,7 +1896,7 @@ func _tick_parts(dt: float) -> void:
 		p.rot += p.spin * dt
 
 
-func _tick_texts(dt: float) -> void:
+func _tick_texts(dt: float, rdt: float) -> void:
 	var hx := 0.0
 	var hy := INF
 	if world != null and world.player != null and not world.player.dead:
@@ -1829,6 +1911,8 @@ func _tick_texts(dt: float) -> void:
 		# a word never rests on the hero: when he walks into one, it lifts clear above his head
 		if not t.num and absf(t.pos.x - hx) < 84.0 and t.pos.y > hy - 78.0 and t.pos.y < hy + 56.0:
 			t.pos.y = maxf(hy - 88.0, t.pos.y - 900.0 * dt)
+		elif t.num and _on_hero(t.pos, _num_w(t), float(t.size)):
+			t.pos.x += (700.0 if t.pos.x >= hx else -700.0) * rdt       # (a number slips off him to the side it is on, through a freeze too)
 		if t.t >= t.life:
 			_texts.remove_at(i)
 			_text_pool.append(t)
@@ -1845,7 +1929,7 @@ func _tick_corpses(dt: float, rdt: float) -> void:
 		if not c.live:
 			c.live = true
 			if c.loud:
-				c.e.tone_hold(Pal.DARK)
+				c.e.tone_hold(Pal.ENEMY)
 			else:
 				c.e.tone_off()
 		if world.frozen:
@@ -1860,7 +1944,7 @@ func _tick_corpses(dt: float, rdt: float) -> void:
 		e.blink_step(rdt)           # a dying body no longer runs its own blink clock
 		c.t += dt
 		if c.loud and c.t > 0.03:
-			# it leaves as a black slap; then you see who it was: his face squeezed shut, his line thick and torn
+			# it leaves as a slap of its own ink; then you see who it was: his face squeezed shut, his line thick and torn
 			c.loud = false
 			e.tone_off()
 		# along the floor: it leaves at the speed of the knock and is still moving when it pops
@@ -1932,6 +2016,8 @@ func _imp_begin() -> void:
 	_under.material = white
 	if _top != null:
 		_top.material = white
+	if world != null and world.player != null:
+		world.player.stand_show(false)
 	_imp_paint()
 
 
@@ -1961,6 +2047,8 @@ func _imp_end() -> void:
 	_under.material = base
 	if _top != null:
 		_top.material = base
+	if world != null and world.player != null:
+		world.player.stand_show(world.stage > 0)
 	if world != null and world.ents != null:
 		for n in world.ents.get_children():
 			if n is Actor:
@@ -1977,10 +2065,10 @@ func _imp_end() -> void:
 func _draw_layer(ci: CanvasItem, kind: int) -> void:
 	match kind:
 		L_GROUND:
-			world.draw_ground(ci)
-			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			for s in _ground_shapes:
 				_draw_shape(ci, s)
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			world.draw_ground(ci)                # last: nobody's drawing on the floor may lie over a red warning
 		L_BACK:
 			_back.drew = _imp_on
 			if _imp_on:
@@ -2011,7 +2099,7 @@ func _draw_top(ci: CanvasItem) -> void:
 			P_FRAG:
 				# a broken bit of it, paper on its face and a black edge (one is in its colour, one all ink). It keeps
 				# its size and its weight to its last frame — it is there, and then it is not
-				Brush.put(ci, A_CHIP, p.no, 0, p.pos, Mx.dir(p.rot) if p.no < 4 else p.vel.normalized(), (p.len + p.size) * 0.5, _op(p.col))
+				Brush.put(ci, A_CHIP, p.no, 0, p.pos, Mx.dir(p.rot) if p.no < 4 else p.vel.normalized(), (p.len + p.size) * 0.5, _op(p.col), _pen(p.col))
 	if _speed_t > 0.0:
 		_draw_rush(ci, Pal.DARK, 96.0 * minf(1.0, _speed_t / _speed_dur * 3.0), 10.0)
 	if _flash_t > 0.0:
@@ -2063,10 +2151,11 @@ func _draw_cloud(ci: CanvasItem, s: Shape, u: float) -> void:
 	var one := s.b != Vector2.ZERO
 	# it lies on the floor: thrown up or down the court it leans that way, it is never stood on its end
 	var ax := Vector2(side, clampf(s.b.normalized().y, -0.7, 0.7) * 0.6).normalized() if one else Vector2(side, 0.0)
-	Brush.stamp(ci, A_DUST, f, s.seed % 5, s.a, ax * r, Vector2(0.0, r), Pal.LIGHT)
+	var pen := _pen(s.col)
+	Brush.stamp(ci, A_DUST, f, s.seed % 5, s.a, ax * r, Vector2(0.0, r), Pal.LIGHT, pen)
 	if s.n > 2 and (not one or f < 2):
 		var q := r * (0.46 if one else 0.78)
-		Brush.stamp(ci, A_DUST, f, s.seed % 5 + 1, s.a - ax * r * 0.3, ax * -q, Vector2(0.0, q), Pal.LIGHT)
+		Brush.stamp(ci, A_DUST, f, s.seed % 5 + 1, s.a - ax * r * 0.3, ax * -q, Vector2(0.0, q), Pal.LIGHT, pen)
 
 
 ## Numbers and labels are rasterised about twice as big as they are and drawn back down: the camera shows the field enlarged, and a
@@ -2076,7 +2165,7 @@ const TXT_SETS: Array[Vector3i] = [Vector3i(22, 40, 10), Vector3i(34, 64, 12), V
 
 
 func _draw_texts(ci: CanvasItem) -> void:
-	var font := G.font_black
+	var font := G.font_title
 	var f := Cfg.FIELD
 	for t in _texts:
 		var g := TXT_SETS[0] if t.size <= TXT_SETS[0].x else (TXT_SETS[1] if t.size <= TXT_SETS[1].x else TXT_SETS[2])
@@ -2121,7 +2210,7 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 			var rad := s.r * (1.0 + 0.06 * punch)
 			var f := 0 if u < 0.3 else (1 if u < 0.55 else (2 if u < 0.8 else 3))
 			var over := thick * 1.22
-			Brush.arc(ci, s.art if s.art != null else A_SWING, f, s.seed % 5, pos, rad - thick * 0.44, from, to, over, s.col, s.squash)
+			Brush.arc(ci, s.art if s.art != null else A_SWING, f, s.seed % 5, pos, rad - thick * 0.44, from, to, over, s.col, s.squash, _pen(s.col))
 		S_RIBBON:
 			_draw_ribbon(ci, s, u)
 		S_RING:
@@ -2134,7 +2223,7 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 				Brush.line(ci, s.art, 0 if u < 0.45 else 1, s.seed % 5, back, tip, s.w * 1.35 * (1.0 - 0.25 * u), s.col)
 			else:
 				# four drawings: the wedge, split down its middle, torn lengths, the point flies on
-				Brush.line(ci, A_THRUST, 0 if u < 0.42 else (1 if u < 0.64 else (2 if u < 0.84 else 3)), s.seed % 5, s.a.lerp(back, 0.7), tip, s.w * 1.7, s.col)
+				Brush.line(ci, A_THRUST, 0 if u < 0.42 else (1 if u < 0.64 else (2 if u < 0.84 else 3)), s.seed % 5, s.a.lerp(back, 0.7), tip, s.w * 1.7, s.col, _pen(s.col))
 		S_LINE:
 			# held, then the tail runs up to the head: it gets shorter, never thinner than a line
 			var k := 0.0 if u < 0.3 else Mx.ease(Mx.E.IN_QUAD, (u - 0.3) / 0.7)
@@ -2189,7 +2278,8 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 ## One-tone shapes (star(), backing()) are a single drawing: too big, to size, held, drawn in.
 ## M_SHUT is the kill puff (see _draw_puff).
 func _draw_star(ci: CanvasItem, s: Shape, u: float) -> void:
-	var ink := Pal.DARK
+	var pen := _pen(s.col)
+	var ink := Pal.ENEMY if pen == Brush.FOE else Pal.DARK
 	var accent := not _is_ink(s.col)
 	var way := s.b if s.b != Vector2.ZERO else Mx.dir(float(s.seed % 628) / 100.0)
 	var hand := s.seed % 7
@@ -2202,7 +2292,7 @@ func _draw_star(ci: CanvasItem, s: Shape, u: float) -> void:
 		# four drawings: a dab, it bites open, it is dragged apart, crumbs (a white one keeps its ink contour)
 		var fr := 0 if u < 0.2 else (1 if u < 0.58 else (2 if u < 0.82 else 3))
 		var pale := s.clear and not accent
-		Brush.put(ci, A_PIP, fr, hand, s.a, way, s.r * 0.92 * lerpf(1.0, k, 0.5), Pal.LIGHT if pale else s.col, Brush.PLAIN if accent or pale else Brush.FLAT, s.squash, flip)
+		Brush.put(ci, A_PIP, fr, hand, s.a, way, s.r * 0.92 * lerpf(1.0, k, 0.5), Pal.LIGHT if pale else s.col, pen if accent or pale else Brush.FLAT, s.squash, flip)
 		return
 	if s.mode == M_SHUT:
 		_draw_puff(ci, s)
@@ -2213,16 +2303,16 @@ func _draw_star(ci: CanvasItem, s: Shape, u: float) -> void:
 	var bloom := s.mode == M_BLOOM
 	var art := A_BLOOM if bloom else A_BURST
 	var fill := s.col if accent else s.col2
-	var mode := Brush.GOLD if s.hcol == Pal.CRIT else Brush.PLAIN
+	var mode := Brush.GOLD if s.hcol == Pal.CRIT else pen
 	if s.solid > 0.0 and s.rt <= s.solid and not (s.clear and not accent):
-		Brush.put(ci, art, 0, hand, s.a, way, s.r * (1.0 if bloom else 1.12), s.col if accent else ink, Brush.PLAIN if accent else Brush.FLAT, s.squash, flip)
+		Brush.put(ci, art, 0, hand, s.a, way, s.r * (1.0 if bloom else 1.12), s.col if accent else ink, pen if accent else Brush.FLAT, s.squash, flip)
 		return
 	var rel := minf(0.066, s.life * 0.6)
 	var left := s.life - s.t
 	if left < rel:
 		# it is gone; its points fly on along the blow, first as torn strokes, then as scraps
 		var q := clampf(1.0 - left / rel, 0.0, 1.0)
-		Brush.put(ci, art, 3 if q < 0.5 else 4, hand, s.a + s.b * (s.r * 0.16 * q), way, s.r * (1.02 + 0.16 * q + s.wild), fill if accent else ink, Brush.PLAIN, s.squash, flip)
+		Brush.put(ci, art, 3 if q < 0.5 else 4, hand, s.a + s.b * (s.r * 0.16 * q), way, s.r * (1.02 + 0.16 * q + s.wild), fill if accent else ink, pen, s.squash, flip)
 		return
 	# the punch runs on REAL time: it plays at full speed through a freeze, and a burst that is held
 	# open is drawn anew every STAR_BOIL seconds
@@ -2236,9 +2326,10 @@ func _draw_boom(ci: CanvasItem, s: Shape, u: float) -> void:
 	var f := 0
 	if s.rt > s.solid:
 		f = 1 if s.rt < s.solid + 0.05 and u < 0.3 else (2 if u < 0.46 else (3 if u < 0.74 else 4))
-	var col := s.col if not _is_ink(s.col) else (Pal.DARK if f == 0 else Pal.LIGHT)
+	var pen := _pen(s.col)
+	var col := s.col if not _is_ink(s.col) else ((Pal.ENEMY if pen == Brush.FOE else Pal.DARK) if f == 0 else Pal.LIGHT)
 	var k := (0.9 + 0.1 * minf(1.0, s.rt / 0.05)) * (1.0 + 0.1 * Mx.ease(Mx.E.OUT_QUAD, u))
-	Brush.put(ci, A_BOOM, f, s.seed % 7, s.a + Vector2(0.0, -s.r * 0.14 * u), Vector2.RIGHT, s.r * 0.86 * k, col, Brush.PLAIN, lerpf(1.0, s.squash, 0.6), false)
+	Brush.put(ci, A_BOOM, f, s.seed % 7, s.a + Vector2(0.0, -s.r * 0.14 * u), Vector2.RIGHT, s.r * 0.86 * k, col, pen, lerpf(1.0, s.squash, 0.6), false)
 
 
 ## The kill (see pop()): a slap of ink, it bursts, the pieces turn over, further, the last of them. Every drawing is
@@ -2273,7 +2364,7 @@ func _draw_ring(ci: CanvasItem, s: Shape, u: float) -> void:
 	var w := maxf(s.w, 3.6) * 2.9 * (1.0 - 0.25 * u)
 	var fr := 0 if u < 0.34 else (1 if u < 0.62 else (2 if u < 0.84 else 3))
 	var run := clampf((u - 0.12) / 0.88, 0.0, 1.0)
-	var mode := Brush.FLAT if _is_ink(s.col) else Brush.PLAIN
+	var mode := Brush.FLAT if _is_ink(s.col) else _pen(s.col)
 	var sd := s.seed
 	var ph := float(sd % 628) / 100.0 + 0.8 * e
 	var lean := s.b != Vector2.ZERO
@@ -2349,7 +2440,7 @@ func _draw_bolt(ci: CanvasItem, s: Shape, u: float) -> void:
 	# halfway, then it breaks up, first where it began
 	var w := (s.w + 3.0) * 5.6
 	var n := maxi(1, int(round(s.a.distance_to(s.b) / maxf(w * 3.6, 60.0))))
-	var mode := Brush.FLAT if _is_ink(s.col) else Brush.PLAIN
+	var mode := Brush.FLAT if _is_ink(s.col) else _pen(s.col)
 	for i in n:
 		var f := 0 if u < 0.36 else 1
 		var gone := (u - 0.6) / 0.4 - 0.4 * float(i) / float(n)
@@ -2605,8 +2696,15 @@ static var _clen := PackedFloat32Array()
 static var _cval := PackedFloat32Array()
 
 
+## One of the two inks (his black, their slate): it is drawn as a line and never fills a shape.
 static func _is_ink(c: Color) -> bool:
-	return c.r + c.g + c.b < 0.36
+	return c.r + c.g + c.b < 0.36 or c == Pal.ENEMY
+
+
+## The mode a two-tone drawing is laid in: what an enemy makes (their ink, their red) and what glances off him has its lines
+## in the enemies' ink.
+static func _pen(c: Color) -> int:
+	return Brush.FOE if c == Pal.ENEMY or c == Pal.DANGER or c == Pal.MID else Brush.PLAIN
 
 
 ## Opaque: the kit draws nothing see-through (a colour that comes in with alpha is drawn solid).

@@ -534,7 +534,7 @@ func _numbers() -> void:
 		"flop": [["%.1f초" % F.TR_FLOP_STUN, true], ["%.1f초" % F.FISH_STUN, true]],
 		"fish": [[pc.call(F.LEG_FISH_MULT), true], ["%d번" % F.LEG_FISH_EVERY, true], ["%.1f초" % F.FISH_STUN, true]],
 		"hook": [[pc.call(F.LEG_HOOK_MULT), true], ["%d번" % F.LEG_HOOK_EVERY, true]],
-		"net": [[pc.call(F.LEG_NET_MULT), true], ["쿨 %d초" % roundi(F.LEG_NET_CD), true], [" %d초 동안" % roundi(F.LEG_NET_HOLD), true]],
+		"net": [[pc.call(F.LEG_NET_MULT), true], ["쿨타임 %d초" % roundi(F.LEG_NET_CD), true], [" %d초 동안" % roundi(F.LEG_NET_HOLD), true]],
 	}
 	for t: Dictionary in j.traits() + j.legacies():
 		var s := " ".join([String(t.desc), String(t.detail)] + CardLimits.of("trait:fisher:%s" % t.id) + CardLimits.of("legacy:fisher:%s" % t.id))

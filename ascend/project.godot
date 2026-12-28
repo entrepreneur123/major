@@ -6,11 +6,11 @@ config_version=5
 [application]
 
 config/name="ASCEND"
-config/description="Portrait job-advancement action roguelite prototype"
-config/version="0.10.0"
+config/description="ASCEND: one-handed augment action"
+config/version="0.12.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/icon="res://icon.svg"
+config/icon="res://icon.png"
 config/quit_on_go_back=false
 boot_splash/bg_color=Color(1, 1, 1, 1)
 boot_splash/show_image=false

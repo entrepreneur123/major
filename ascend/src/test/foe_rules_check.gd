@@ -373,6 +373,7 @@ func _last_ring() -> void:
 func _db() -> void:
 	var names := {}
 	var latin := RegEx.create_from_string("[A-Za-z]")
+	var order := RegEx.create_from_string("(라|마라|세요|십시오)[.!]")
 	for r: Dictionary in Prisms.LIST:
 		names[String(r.name)] = "the prism"
 	for kind: StringName in EnemyDB.DATA:
@@ -382,7 +383,11 @@ func _db() -> void:
 		var n := String(d.name)
 		_yes("db", "%s: its script is there" % kind, EnemyDB.exists(kind))
 		_yes("db", "%s: a name of its own in Korean (%s%s)" % [kind, n, ", also " + String(names[n]) if names.has(n) else ""], not names.has(n) and latin.search(n) == null and n.length() in range(2, 9))
-		_yes("db", "%s: a hint that fits (%s)" % [kind, d.hint], int(d.min_stage) >= 99 or String(d.hint).length() in range(6, 40) and latin.search(String(d.hint)) == null)
+		_yes("db", "%s: a hint that fits (%s)" % [kind, d.hint], String(d.hint).length() in range(6, 25) and latin.search(String(d.hint)) == null)
+		var how: Dictionary = EnemyDB.HOW.get(kind, {})
+		for part: String in ["attack", "trait"]:
+			var said := String(how.get(part, ""))
+			_yes("db", "%s: its %s is told in whole sentences, and tells no one what to do" % [kind, part], said.length() in range(20, 110) and said.ends_with(".") and latin.search(said) == null and order.search(said) == null)
 		names[n] = String(kind)
 
 

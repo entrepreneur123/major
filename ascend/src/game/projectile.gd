@@ -137,6 +137,17 @@ func _hero_col() -> Color:
 	return world.player.job_accent()
 
 
+## The mark on the ground right under it. An enemy's shot flies over everybody, its mark lies under everybody: the World
+## paints it with the floor (draw_ground). (A lobbed thing with a picture of its own has its circle there.)
+func paint_spot(ci: CanvasItem, at: Vector2) -> void:
+	if lob:
+		if not draw_fn.is_valid():
+			var k := clampf(1.0 - (height - 8.0) / maxf(lob_h * 1.6, 1.0), 0.4, 1.0)
+			Brush.put(ci, A_DAB, 0, 2, at, Vector2.RIGHT, radius * 0.95 * k, Pal.TRACK, Brush.FLAT, 0.42)
+	elif team == 1:
+		Brush.put(ci, A_DAB, 0, 2, at, Vector2.RIGHT, radius * 1.2, Pal.tint(Pal.DANGER, SPOT), Brush.FLAT, 0.42)
+
+
 func _draw() -> void:
 	if draw_fn.is_valid():
 		draw_fn.call(self)
@@ -146,11 +157,8 @@ func _draw() -> void:
 	var d := vel / sp if sp > 1.0 else Vector2.RIGHT
 	var foe := team == 1
 	var ink := Pal.DANGER if foe else _hero_col()
-	if lob:
-		var k := clampf(1.0 - (height - 8.0) / maxf(lob_h * 1.6, 1.0), 0.4, 1.0)
-		Brush.put(self, A_DAB, 0, 2, Vector2.ZERO, Vector2.RIGHT, radius * 0.95 * k, Pal.TRACK, Brush.FLAT, 0.42)
-	elif foe:
-		Brush.put(self, A_DAB, 0, 2, Vector2.ZERO, Vector2.RIGHT, radius * 1.2, Pal.tint(Pal.DANGER, SPOT), Brush.FLAT, 0.42)
+	if not foe:
+		paint_spot(self, Vector2.ZERO)
 	var tail := 0.0
 	if sp >= TAIL_FROM and not lob:
 		tail = minf(minf(sp * TAIL_SEC, TAIL_MAX), travelled)
@@ -187,7 +195,7 @@ static func clot(ci: CanvasItem, c: Vector2, d: Vector2, r: float, tail: float) 
 	var f := int(G.rt * 12.0) % 3
 	if tail > r * 2.0:
 		Brush.line(ci, A_STREAK, f, 0, c - d * tail, c - d * r * 0.4, r * 2.1, Pal.DANGER, Brush.FLAT)
-	Brush.put(ci, A_SHOT, f, 0, c, d, r, Pal.DANGER)
+	Brush.put(ci, A_SHOT, f, 0, c, d, r, Pal.DANGER, Brush.FOE)
 
 
 ## The hero's ball: a contour in his colour round a white inside, and a thin tail.

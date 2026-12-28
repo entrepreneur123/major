@@ -211,7 +211,7 @@ func _draw() -> void:
 	var art := Rect2(_art.position + off, _art.size)
 	UiKit.panel(self, sheet)
 	var it := _items[_i]
-	Ink.rrect(self, art, UiKit.RADIUS_S, UiKit.SOFT if it.rarity == Rarity.COMMON else Rarity.tint(it.rarity, 0.12))
+	UiKit.tile(self, art, UiKit.SOFT if it.rarity == Rarity.COMMON else Rarity.tint(it.rarity, 0.12), UiKit.RADIUS_S)
 	Rarity.frame(self, art, it.rarity, UiKit.LINE + 0.5, UiKit.RADIUS_S)
 	StatSheet.draw_art(self, art, it)
 	var left := sheet.position.x + PAD

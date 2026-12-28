@@ -438,7 +438,7 @@ func _act(dt: float) -> void:
 		_sv[FLAT] -= 2.1
 		_sv[NOD] += 3.0
 		if state == &"deploy":
-			G.fx.dust(position, 5)
+			G.fx.foe_dust(position, 5)
 	elif _s[LOW] < 4.0:
 		_down = false
 	_swing(TUBE, tube, tk, tc, dt)
@@ -548,11 +548,11 @@ func _head(at: Vector2, roll: float, way: float, w: float, hid: float, alarm: bo
 
 
 func _fx_deploy() -> void:
-	G.fx.dust(position, 2)
+	G.fx.foe_dust(position, 2)
 
 
 func _fx_pack() -> void:
-	G.fx.dust(position, 4)
+	G.fx.foe_dust(position, 4)
 	_sv[LOW] = -190.0
 	_sv[FLAT] += 1.8
 
@@ -575,9 +575,9 @@ func _fx_launch(to: Vector2) -> Projectile:
 	_sv[HOP] = 95.0
 	_sv[ROLL] -= 0.7
 	var mouth := _mouth_world()
-	G.fx.ring(mouth, 6.0, 36.0, 0.2, Pal.DARK, 4.0, 1.0)
-	G.fx.sparks(mouth, Vector2(0.0, -1.0), 6, Pal.DARK, 420.0, 0.5, 0.2, 3.0)
-	G.fx.dust(position, 4)
+	G.fx.ring(mouth, 6.0, 36.0, 0.2, Pal.ENEMY, 4.0, 1.0)
+	G.fx.sparks(mouth, Vector2(0.0, -1.0), 6, Pal.ENEMY, 420.0, 0.5, 0.2, 3.0)
+	G.fx.foe_dust(position, 4)
 	G.fx.shake(0.1)
 	if not _shell_draw.is_valid():
 		_shell_draw = _shell_look()
@@ -585,14 +585,13 @@ func _fx_launch(to: Vector2) -> Projectile:
 		"team": 1, "pos": position, "radius": 9.0, "amount": 0.0,
 		"lob": {"to": to, "dur": SHELL_FALL, "h": SHELL_APEX}, "draw_fn": _shell_draw,
 	})
-	pr.z_index = 40                 # it flies over everybody's head
 	return pr
 
 
 ## A shell that will never land (its mortar died): it pops in the air.
 func _fx_dud(shell: Projectile) -> void:
 	var at := shell.position - Vector2(0.0, shell.height)
-	G.fx.ring(at, 4.0, 26.0, 0.2, Pal.DARK, 3.0, 1.0)
+	G.fx.ring(at, 4.0, 26.0, 0.2, Pal.ENEMY, 3.0, 1.0)
 	G.fx.shards(at, 4, Pal.MID, 200.0, 7.0)
 
 

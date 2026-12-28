@@ -1004,7 +1004,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"quick", "name": "빨리 달구기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "네 번만 맞혀도 팬이 뜨거워진다",
-			"detail": "여섯 번이 네 번으로 준다. 한 번에 두 명을 맞히면 두 번으로 센다. 라운드가 바뀌어도 이어 센다.",
+			"detail": "여섯 번이 네 번으로 준다. 한 번에 두 명을 맞히면 두 번으로 센다. 스테이지가 바뀌어도 이어 센다.",
 		},
 		{
 			"id": &"long", "name": "오래 뜨거운 팬", "group": "공", "build": "특성", "rarity": Rarity.RARE,
@@ -1050,16 +1050,16 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"heat", "kind": "trait", "name": "달군 팬", "desc": "평타 10번 맞히면 3초간 불을 붙인다",
-			"detail": "한 번에 두 명을 맞히면 두 번으로 센다. 뜨거울 때 평타로 맞힌 적마다 불이 붙어 3초 동안 공격력 45% 피해를 받는다. 다시 맞히면 3초를 새로 센다. 라운드가 바뀌어도 이어 센다.",
+			"detail": "한 번에 두 명을 맞히면 두 번으로 센다. 뜨거울 때 평타로 맞힌 적마다 불이 붙어 3초 동안 공격력 45% 피해를 받는다. 다시 맞히면 3초를 새로 센다. 스테이지가 바뀌어도 이어 센다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"heat"),
 		},
 		{
 			"id": &"smack", "kind": "basic", "name": "팬으로 치기", "desc": "평타 4번마다 팬으로 친다. 80%, 기절",
-			"detail": "빗나간 평타도 세고, 라운드가 바뀌어도 이어 센다. 앞쪽으로 화면 폭의 1/7쯤 안에 있는 적이 모두 맞고 0.4초 기절한다.",
+			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 앞쪽으로 화면 폭의 1/7쯤 안에 있는 적이 모두 맞고 0.4초 기절한다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"smack"),
 		},
 		{
-			"id": &"toss", "kind": "skill", "name": "볶기", "desc": "앞의 적을 던져 올린다. 280%, 쿨 12초",
+			"id": &"toss", "kind": "skill", "name": "볶기", "desc": "앞의 적을 던져 올린다. 280%, 쿨타임 12초",
 			"detail": "팬은 화면 폭의 1/4쯤까지 닿는다. 올릴 때 공격력 150%, 떨어질 때 130% 피해를 준다. 맞아도 끊기지 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"toss"),
 		},

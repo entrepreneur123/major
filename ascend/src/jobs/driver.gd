@@ -1205,7 +1205,7 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"start", "name": "3단 출발", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "라운드를 기어 3단으로 시작한다",
+			"desc": "스테이지를 기어 3단으로 시작한다",
 			"detail": "3단이면 이동 속도 +9%, 모든 피해 +15%다. 시작한 뒤에는 평소처럼 오르내린다.",
 		},
 		{
@@ -1240,7 +1240,7 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"refund", "name": "여럿 치면 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "차로 4명을 칠 때마다 스킬 쿨 -1초",
+			"desc": "차로 4명을 칠 때마다 스킬 쿨타임 -1초",
 			"detail": "3명만 쳤으면 다음 돌진에 이어서 센다. 각성 뒤에는 갈 때와 올 때 친 수를 합쳐서 센다.",
 		},
 	]
@@ -1252,16 +1252,16 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"gear", "kind": "trait", "name": "속도 붙이기", "desc": "달릴수록 빠르고 세진다. 3단까지",
-			"detail": "0.6초 달릴 때마다 1단 오르고, 1단마다 이동 속도 +3%, 모든 피해 +5%다. 라운드가 바뀌어도 이어진다.",
+			"detail": "0.6초 달릴 때마다 1단 오르고, 1단마다 이동 속도 +3%, 모든 피해 +5%다. 스테이지가 바뀌어도 이어진다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"gear"),
 		},
 		{
 			"id": &"tyre", "kind": "basic", "name": "타이어 굴리기", "desc": "평타 5번마다 타이어를 굴린다. 90%",
-			"detail": "빗나간 평타도 세고, 라운드가 바뀌어도 이어 센다. 겨눈 쪽으로 화면 폭의 2/5쯤 굴러가며 지나는 적을 모두 친다.",
+			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 겨눈 쪽으로 화면 폭의 2/5쯤 굴러가며 지나는 적을 모두 친다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"tyre"),
 		},
 		{
-			"id": &"car", "kind": "skill", "name": "자동차 돌진", "desc": "차를 타고 들이받는다. 220%, 쿨 13초",
+			"id": &"car", "kind": "skill", "name": "자동차 돌진", "desc": "차를 타고 들이받는다. 220%, 쿨타임 13초",
 			"detail": "미는 쪽으로, 안 밀면 적이 많은 쪽으로 화면 폭의 7/10쯤까지 달린다. 차 안에서는 맞지 않고, 끊기지도 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"car"),
 		},

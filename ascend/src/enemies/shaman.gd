@@ -173,30 +173,29 @@ var _grip_x: float = 0.0
 func _fx_cast_start(target: Vector2) -> void:
 	var tal := position + Vector2(-34.0 * facing, -(body_h + 24.0)) * draw_scale
 	G.fx.line(tal, target, Pal.DANGER, 2.5, 0.3)
-	G.fx.ring(position, 14.0, 60.0, 0.25, Pal.DARK, 3.0)
+	G.fx.ring(position, 14.0, 60.0, 0.25, Pal.ENEMY, 3.0)
 	G.fx.ring(target, BLAST_R, BLAST_R * 0.5, 0.3, Pal.DANGER, 3.0, 1.0)
 
 
 ## The strike frame: a bolt from above and a blast exactly as wide as the warned circle.
 func _fx_blast(center: Vector2, landed: bool) -> void:
 	G.fx.bolt(center + Vector2(50.0, -760.0), center, Pal.DANGER, 8.0, 0.2)
-	G.fx.bolt(center + Vector2(-30.0, -760.0), center, Pal.DARK, 4.0, 0.16)
-	G.fx.blast(center, BLAST_R, 0.28, Pal.DARK, 1.0)
+	G.fx.bolt(center + Vector2(-30.0, -760.0), center, Pal.ENEMY, 4.0, 0.16)
+	G.fx.blast(center, BLAST_R, 0.28, Pal.ENEMY, 1.0)
 	for i in 3:
 		var d := Mx.dir(float([0.35, 2.7, 3.5][i]) + 0.4 * float(G.frame % 3))
-		G.fx.dust(center + d * BLAST_R * 0.8, 4, 170.0, d)
+		G.fx.foe_dust(center + d * BLAST_R * 0.8, 4, 170.0, d)
 	G.fx.star(center + Vector2(0.0, -16.0), BLAST_R * 0.8, 8, Pal.DANGER, 0.12)
-	G.fx.sparks(center + Vector2(0.0, -16.0), Vector2.ZERO, 10, Pal.DARK, 560.0, 3.2, 0.3, 3.5)
+	G.fx.sparks(center + Vector2(0.0, -16.0), Vector2.ZERO, 10, Pal.ENEMY, 560.0, 3.2, 0.3, 3.5)
 	G.fx.scorch(center, BLAST_R * 0.7)
 	G.fx.crack(center, BLAST_R * 0.7, 5)
-	G.fx.flash(Pal.LIGHT, 0.22, 0.08)
+	G.fx.zoom_punch(0.016)
 	if not landed:
 		G.fx.shake(0.3)
 
 
 ## The caster was killed or stunned mid-cast: the circle is gone.
 func _fx_cast_cancel() -> void:
-	G.fx.text(chest() + Vector2(0.0, -104.0), "시전 차단", Pal.DARK, 22, 0.9)
 	G.fx.shards(chest() + Vector2(0.0, -40.0), 5, Pal.LIGHT, 320.0, 7.0)
 	G.fx.ring(_target, BLAST_R, BLAST_R * 0.6, 0.2, Pal.MID, 3.0, 1.0)
 

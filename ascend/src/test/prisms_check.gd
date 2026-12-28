@@ -622,13 +622,13 @@ func _t_undying() -> void:
 	_go(1.1)
 	w.hurt_player(p.max_hp * 0.1, p.position + Vector2(0, 40))
 	_ck("2.1 s later he can", (hp - p.hp) / p.max_hp, 0.1)
-	p.emit1(&"stage_start", 6)
-	p.emit1(&"stage_start", 7)
 	var boss_at := 0
 	for s in range(1, 30):
 		if Cfg.is_boss_stage(s):
 			boss_at = s
 			break
+	p.emit1(&"stage_start", boss_at)
+	_ck("spent until a boss stage is won", 1.0 if p.vars[&"undying_once"].armed else 0.0, 0.0)
 	p.emit1(&"stage_start", boss_at + 1)
 	_hurt(3.0)
 	_ck("after a boss it holds again", p.hp / p.max_hp, 0.30)

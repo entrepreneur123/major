@@ -13,7 +13,7 @@ extends UiScreen
 ##     │ ╰──────╯  효과 한 줄                   │   프리즘 three bands): a small PICTURE on a tile tinted
 ##     ╰──────────────────────────────────────╯   the same, the name large, one or two short lines,
 ##     … five cards; the job round shows only the real jobs, as larger cards …    the grade as a chip
-##     ( 새로고침 1 ) ( 자세히 ) (    선택    )
+##     ( 새로고침 1번 ) ( 자세히 ) (    선택    )
 ##
 ## The picture (CardArt): a job card shows the hero in that job's hat and weapon — the game's own
 ## figure, breathing, and swinging its combo once it is selected; an inherited trait, a stat and a
@@ -41,6 +41,7 @@ const CARD_H_TIGHT := 112.0        # a short screen with the hero's sheet above 
 const SHEET_GAP := 14.0            # the hero's sheet → the round's title
 const CHIP_FS := 20                # the grade chip on a card
 const PAD := 14.0                  # card edge → picture tile
+const NAME_GAP := 16.0            # the name of a card → its first line (the brush hangs lower than a printed letter)
 const TEXT_GAP := 26.0             # tile → words
 const TEXT_R := 24.0               # words → card edge
 const NAME_JOB := 48               # a job's name (a larger card)
@@ -132,7 +133,7 @@ class FigPaint extends Control:
 		# another card is chosen: this one steps back (a sheet over it — fading the figure itself would
 		# show every joint through its limbs)
 		if card.dim > 0.01:
-			Ink.rrect(self, Rect2(0.0, 0.0, s, s), UiKit.RADIUS_S, UiKit.a(UiKit.PAPER, 0.62 * card.dim))
+			UiKit.tile(self, Rect2(0.0, 0.0, s, s), UiKit.a(UiKit.PAPER, 0.62 * card.dim), UiKit.RADIUS_S)
 
 
 var _info: Dictionary = {}
@@ -143,6 +144,7 @@ var _state: int = IDLE
 var _state_t: float = 0.0
 var _left: int = 0                   # rerolls left
 var _title: String = ""
+var _sub: String = ""                    # one line under it, the first time a kind of round is met that does not explain itself
 var _title_at := Vector2.ZERO
 var _btn_ok: UiKit.Btn
 var _btn_rr: UiKit.Btn
@@ -151,7 +153,6 @@ var _dive_to := Vector2(360.0, 900.0)
 var _hand_t0: float = 0.0            # screen time at which the current hand started to enter
 var _done: bool = false
 var _hero_accent: Color = UiKit.INK
-var _any_fig: bool = false
 var _sheet: StatSheet.Block = null       # the hero's numbers and picks, above the hand
 var _sheet_on: bool = false
 var _books: Dictionary = {}              # the books of drawings the hand needs (keys)
@@ -165,7 +166,9 @@ func setup(info: Dictionary, on_pick: Callable) -> void:
 	_on_pick = on_pick
 	_title = String(info.get("title", ""))
 	_left = int(info.get("rerolls_left", 0))
-	_btn_rr = add_button(&"reroll", "새로고침 %d" % _left)
+	if int(info.get("round", 0)) in [Cfg.Round.SUBJOB, Cfg.Round.TRAIT] and not Save.hint_seen(_sub_id()):
+		_sub = String(info.get("sub", ""))
+	_btn_rr = add_button(&"reroll", _again())
 	_btn_info = add_button(&"info", "자세히")
 	_btn_ok = add_button(&"ok", "선택", UiKit.Btn.SOLID)
 	_btn_rr.born = 0.12
@@ -180,9 +183,10 @@ func setup(info: Dictionary, on_pick: Callable) -> void:
 		_hero_accent = CardArt.accent_of(G.player.job.id)
 	if G.player != null and G.dir != null:
 		_sheet = StatSheet.Block.new()
-		_sheet.note = "%s %d" % [UiKit.ROUND_WORD, int(info.get("stage", 1))]
-		if Mode.cur != Mode.NORMAL:
-			_sheet.note += " · " + Mode.name_of(Mode.cur)
+		_sheet.note = "%s · %s %d" % [Land.label(Land.cur), UiKit.ROUND_WORD, G.dir.shown_stage()]
+		var step: Array = info.get("step", [])
+		if step.size() == 2:                  # the cards before a run that starts later: how many are still to come
+			_sheet.note += " · 준비 %d / %d" % step
 		_sheet.read(G.player, G.dir.picks)
 	_btn_tally = add_button(&"tally", "")
 	_btn_tally.shown = TallyPage.has_any()
@@ -199,7 +203,7 @@ func _take_hand(hand: Array) -> void:
 			old.cell.queue_free()
 	_cards.clear()
 	_sel = -1
-	_any_fig = false
+	stirs = false
 	# the job round shows the real jobs only: a job card without a job (방랑) is filler there
 	var real_jobs := false
 	if int(_info.get("round", Cfg.Round.NONE)) == Cfg.Round.JOB:
@@ -260,7 +264,7 @@ func _take_hand(hand: Array) -> void:
 			(c.cell as FigCell).paint.card = c
 			c.cell.visible = false
 			add_child(c.cell)
-			_any_fig = true
+			stirs = true
 		_cards.append(c)
 
 
@@ -345,7 +349,7 @@ func layout() -> void:
 	_btn_ok.rect = Rect2(bx, btn_y, x0 + w - bx, UiKit.BTN_H)
 	var n := maxi(1, _cards.size())
 	var cards_bottom := btn_y - 24.0
-	var head_h := float(UiKit.T_TITLE) + 26.0
+	var head_h := float(UiKit.T_TITLE) + 26.0 + (UiKit.T_CAP + 12.0 if _sub != "" else 0.0)
 	var top_y := ui.my + 16.0
 	var avail := cards_bottom - (top_y + head_h)
 	var jobs := n <= 3
@@ -400,7 +404,7 @@ func layout() -> void:
 		var pitch := float(c.body_fs) * 1.3
 		c.text_h = float(c.title_fs) + cap_h
 		if not c.body.is_empty():
-			c.text_h += 10.0 + pitch * c.body.size() - (pitch - c.body_fs)
+			c.text_h += NAME_GAP + pitch * c.body.size() - (pitch - c.body_fs)
 		if c.cell != null:
 			c.cell.size = Vector2(c.side, c.side)
 			var fp := (c.cell as FigCell).paint
@@ -510,8 +514,12 @@ func key(code: int) -> void:
 		_reroll()
 
 
+## A pick cannot be skipped. The cards before a run that starts further on are no fight yet, and there is no pause button
+## to leave them by: there the back key goes home (the run is kept, and comes back with this very hand).
 func back() -> bool:
-	return true                           # a pick cannot be skipped
+	if _state == IDLE and t >= lock_until and G.dir != null and G.dir.before_first_fight():
+		ui.save_and_quit()
+	return true
 
 
 func _select(i: int) -> void:
@@ -534,9 +542,20 @@ func _select(i: int) -> void:
 	touch_anim(0.3)
 
 
+func _sub_id() -> String:
+	return "round_%d" % int(_info.get("round", 0))
+
+
+## 새로고침 and how often it may still be used in this run.
+func _again() -> String:
+	return "새로고침 %d번" % _left if _left > 0 else "새로고침"
+
+
 func _confirm() -> void:
 	if _sel < 0 or _state != IDLE:
 		return
+	if _sub != "":
+		Save.mark_hint(_sub_id())
 	_state = PICK
 	_state_t = 0.0
 	lock_until = INF
@@ -574,7 +593,7 @@ func _swap_hand() -> void:
 		_btn_rr.deny()
 		return
 	_left = maxi(0, _left - 1)
-	_btn_rr.set_label("새로고침 %d" % _left)
+	_btn_rr.set_label(_again())
 	_btn_rr.enabled = false               # one per run: spent
 	_btn_ok.enabled = false
 	if _sheet != null and G.player != null:
@@ -704,7 +723,7 @@ func _place_cards() -> void:
 				# At rest they only breathe, and slowly: every other frame is enough for each, in turn. Five men in
 				# their skins would cost as much as a fight for as long as the player reads. (Not at 30 frames.)
 				var still := _state == IDLE and i != _sel and t > c.born + 0.4 and (_sel < 0 or t > _cards[_sel].sel_t + 0.3)
-				if not still or Save.saver or (i + Engine.get_process_frames()) & 1 == 0:
+				if not still or Engine.max_fps == 30 or (i + Engine.get_process_frames()) & 1 == 0:
 					(c.cell as FigCell).paint.queue_redraw()
 
 
@@ -714,6 +733,8 @@ func _draw() -> void:
 	if not picking:
 		var te := UiKit.out(UiKit.prog(t, 0.0, 0.12))
 		UiKit.text(self, _title_at.x - 14.0 * (1.0 - te), _title_at.y, _title, UiKit.T_TITLE, UiKit.a(UiKit.INK, te), false)
+		if _sub != "":
+			UiKit.text(self, _title_at.x, _title_at.y + UiKit.T_TITLE + 10.0, _sub, UiKit.T_CAP, UiKit.a(UiKit.GREY, te), false)
 		draw_buttons()
 		_draw_tally()
 		if _sheet_on and t >= 0.06:
@@ -784,14 +805,15 @@ func _draw_card(c: Card, selected: bool) -> void:
 	var tile := Rect2(-half.x + pad, -half.y + pad, c.side, c.side)
 	draw_set_transform(c.mid, c.rot, Vector2(c.sc, c.sc))
 	# the panel: outlined in its grade's colour; thick when it is the chosen one, pale when another is
-	Ink.rrect(self, r, UiKit.RADIUS, UiKit.PAPER)
+	var hand := UiKit.hand_at(c.rect)
+	UiKit.tile(self, r, UiKit.PAPER, UiKit.RADIUS, hand)
 	if c.rarity == Rarity.COMMON:
-		UiKit.panel(self, r, Color(0, 0, 0, 0), UiKit.INK.lerp(UiKit.FAINT, c.dim * 0.8), UiKit.LINE_BOLD if selected else UiKit.LINE)
+		UiKit.panel(self, r, Color(0, 0, 0, 0), UiKit.INK.lerp(UiKit.FAINT, c.dim * 0.8), UiKit.LINE_BOLD if selected else UiKit.LINE, UiKit.RADIUS, hand)
 	else:
-		Rarity.frame(self, r, c.rarity, UiKit.LINE_BOLD if selected else UiKit.LINE + 0.5, UiKit.RADIUS, 1.0 - 0.6 * c.dim)
+		Rarity.frame(self, r, c.rarity, UiKit.LINE_BOLD if selected else UiKit.LINE + 0.5, UiKit.RADIUS, 1.0 - 0.6 * c.dim, hand)
 	# the picture on its tile, tinted with the grade
 	var tile_bg := UiKit.SOFT if c.rarity == Rarity.COMMON and not selected else Rarity.tint(c.rarity, 0.2 if selected else 0.1)
-	UiKit.panel(self, tile, tile_bg, Color(0, 0, 0, 0), 0.0, UiKit.RADIUS_S)
+	UiKit.tile(self, tile, tile_bg, UiKit.RADIUS_S, hand)
 	if not c.fig:
 		var k := c.sc
 		if selected:
@@ -802,7 +824,7 @@ func _draw_card(c: Card, selected: bool) -> void:
 	var x := tile.end.x + TEXT_GAP
 	var y := -c.text_h * 0.5
 	UiKit.text(self, x, y, c.title, c.title_fs, UiKit.INK, false)
-	y += c.title_fs + 10.0
+	y += c.title_fs + NAME_GAP
 	var pitch := float(c.body_fs) * 1.3
 	for ln in c.body:
 		UiKit.text(self, x, y, ln, c.body_fs, UiKit.TEXT2, false)
@@ -820,7 +842,7 @@ func _draw_card(c: Card, selected: bool) -> void:
 		UiKit.text(self, rx - c.chip_w - 12.0, ry + 4.0, c.meta, UiKit.T_CAP, UiKit.GREY, false, UiKit.R, c.meta_w)
 	# another card is chosen: this one steps back
 	if c.dim > 0.01:
-		UiKit.panel(self, r.grow(-UiKit.LINE), UiKit.a(UiKit.PAPER, 0.46 * c.dim), Color(0, 0, 0, 0), 0.0, UiKit.RADIUS - UiKit.LINE)
+		UiKit.panel(self, r.grow(-UiKit.LINE), UiKit.a(UiKit.PAPER, 0.46 * c.dim), Color(0, 0, 0, 0), 0.0, UiKit.RADIUS - UiKit.LINE, hand)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

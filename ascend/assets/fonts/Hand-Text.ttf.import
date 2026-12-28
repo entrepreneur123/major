@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cgkmab5hurl4e"
-path="res://.godot/imported/Pretendard-Black.otf-e24b05473bd92daed72abca520244524.fontdata"
+uid="uid://d3jdu2w6qi0vl"
+path="res://.godot/imported/Hand-Text.ttf-c39bd8f223f6180dc26f400cc9a53e85.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Pretendard-Black.otf"
-dest_files=["res://.godot/imported/Pretendard-Black.otf-e24b05473bd92daed72abca520244524.fontdata"]
+source_file="res://assets/fonts/Hand-Text.ttf"
+dest_files=["res://.godot/imported/Hand-Text.ttf-c39bd8f223f6180dc26f400cc9a53e85.fontdata"]
 
 [params]
 

@@ -136,7 +136,7 @@ static func pack(dir: Director) -> Dictionary:
 	for e in w.enemies:
 		if e.dead and e.affix == &"split":
 			for at in World.split_places(e):     # it is falling apart right now
-				foes.append({"kind": "slime", "x": at.x, "y": Cfg.unplace_y(at.y), "hp": 1.0, "face": 1, "o": {"instant": true}})
+				foes.append({"kind": String(Land.LIST[Land.cur - 1].first), "x": at.x, "y": Cfg.unplace_y(at.y), "hp": 1.0, "face": 1, "o": {"instant": true}})
 	var pools: Array = []
 	for pool in w.pools:
 		var q := take(pool, ["r", "amount", "seed"], ["from", "until"])
@@ -282,6 +282,7 @@ static func unpack(dir: Director, f: Dictionary) -> bool:
 	if bosses != (1 if real else 0):
 		return false
 	dir.form = form
+	EnemyDB.read_all(form)
 	dir.waves = waves
 	dir.wave = wave
 	dir.phase = Director.Phase.FIGHT

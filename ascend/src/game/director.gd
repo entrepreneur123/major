@@ -7,10 +7,9 @@ extends RefCounted
 ## Stage 1 opens with the founder's sketch: the bare figure at the bottom, four weak blobs in the top
 ## half (one on top, three in a row). Beat them bare-handed, THEN the job choice, then stage 1 proper.
 ## Every stage is the same one-screen court. What stands where is src/stages/formations.gd — the same
-## every run. Stages 3, 6, 9 ... are boss slots: the real boss when its script exists
-## (EnemyDB.boss_for), until then the elite formation the table gives for that stage.
-## Past the last designed stage (18) the table loops from stage 7 on with more elites, and
-## EnemyDB's HP / damage curves steepen: that is where a run is meant to end.
+## every run of a land (src/game/land.gd). Every fifth stage (Cfg.BOSS_EVERY) is a boss slot: the real boss
+## when its script exists (EnemyDB.boss_for), until then the leader the land's book gives for that stage.
+## Stage 50 (Land.STAGES) is the last one: clearing it wins the run and finishes the land.
 ##
 ## HOW A ROUND STARTS AND ENDS (the picture and its clock are src/game/round_show.gd; the flow is here):
 ##   THE FACE-OFF   the round opens with wave 1 standing at its posts in the top half and the hero on
@@ -41,13 +40,15 @@ extends RefCounted
 ##   G.ui.open_awaken(job: Job, on_done: Callable)             hold-to-awaken panel → on_done.call()
 ##   G.ui.banner(kind: StringName, data: Dictionary)
 ##        &"wave"      {wave, waves}                 wave `wave` of `waves` arrives
-##        &"frenzy"    {}
+##        &"frenzy", &"late"   {}             the two warnings of the round's clock
+##        &"over"      {}                         the round is won: neither of them holds any more
+##        &"land"      {name, hint, open}         what the next land still asks for, or that it is open
 ##        (&"stage", &"boss", &"new_enemy" and &"clear" are no longer sent: RoundShow stages those.
 ##         boss_ref / champ_ref is still the body to hang a boss bar on.)
 ##   G.ui.toast(text) / G.ui.open_result(stats: Dictionary) / G.ui.on_run_start()
 ##
-## MODE (src/game/mode.gd): the heal after a round, the rerolls of a run and the moment a round turns
-## frantic come from Mode; enemy numbers are scaled where they are made (EnemyDB, World, Enemy).
+## LAND (src/game/land.gd): the rerolls of a run and the moment a stage turns frantic come from there; enemy
+## numbers are scaled where they are made (EnemyDB, World, Enemy).
 ##
 ## SAVE / RESUME (Save.run, see src/game/save.gd): the run is checkpointed whenever a round opens — its
 ## cards on the table (_open_round), its pick made (_on_pick), or a round without cards about to stand
@@ -61,7 +62,7 @@ extends RefCounted
 
 enum Phase { IDLE, WARMUP, AUGMENT, INTRO, FIGHT, CLEAR, DEAD }
 
-# (the heal after a round, and the moment a round that drags on turns frantic, are Mode's)
+# (the moment a stage that drags on turns frantic is Land.FRENZY_AT)
 const WARMUP_MAX := 20.0
 const INTRO_TIME := 0.45             # banner → the stage clock starts (the hero is free the whole time)
 const CLEAR_TIME := 0.9              # last kill → the next stage begins (world seconds)
@@ -84,6 +85,7 @@ const RESULT_AT := 1.8               # death → the result screen (real seconds
 ## Somebody still standing when it is over, and the run is over, whatever health is left.
 const ROUND_LIMIT := 120.0
 const LIMIT_NOTE := 30.0             # with this much left the rule is said once, in the line under the clock
+const LAST_WAVE_BY := 85.0           # ... and by then the last wave of the slowest fight has walked in (see wave_wait)
 const LIMIT_TICKS := 10              # ... and the last seconds are heard
 const LIMIT_SKILL := 1.5             # a skill already under way at the end is still carried through, this long at most
 const DEAD_SLOW := 0.15              # the world's speed while the death beat holds (the death blow's own slow motion)
@@ -117,18 +119,20 @@ var stage: int = 0
 var phase: int = Phase.IDLE
 var wave: int = 0                     # 1-based index of the newest wave on the floor (0 = none yet)
 var waves: int = 0
-var is_boss_stage: bool = false       # a boss SLOT (3, 6, 9 ...), fought as a real boss or as an elite formation
+var is_boss_stage: bool = false       # a boss SLOT (every fifth), fought as a real boss or as an elite formation
 var boss_ref: Enemy = null            # the real boss (a boss script exists), else null
 var champ_ref: Enemy = null           # the champion of a boss-slot elite formation, else null (check is_instance_valid)
 var stage_time: float = 0.0
 var timed_out: bool = false           # this run ended because a round's time was up
 var run_time: float = 0.0             # seconds of actual play (world clock)
-var run_best: int = -1                # the mode's best round when this run began (a round won writes the record at once)
-var rerolls_left: int = Mode.REROLLS[Mode.NORMAL]
+var rerolls_left: int = Cfg.REROLLS_PER_RUN
 var picks: Array[Dictionary] = []     # every card chosen this run, in order
 var deck: Deck
 var rng := RandomNumberGenerator.new()
 var start_stage: int = 1
+var from_stage: int = 1               # the stage this run fights first (Land.SKIP: the rounds before it only deal cards)
+var began: Dictionary = {}            # how far the land was when this run began: see _land_now (for the result page)
+var won: bool = false                 # the land's last stage is won: the run ends with its page
 var start_job: StringName = &""
 var form: Dictionary = {}             # the resolved formation being fought (Formations.stage)
 var round_show: RoundShow = null      # the staging layer (null with --noshow): start / clear / death beats
@@ -163,11 +167,14 @@ var _save_t: float = 0.0              # stage_time at which the fight is stored 
 var _picked: bool = false             # this round's pick is made (what a checkpoint records)
 
 
-func start_run() -> void:
+## `from`: 1, or Land.SKIP in a land that was finished before — then the card screens of the stages before it
+## come one after the other and the first fight is that stage's.
+func start_run(from: int = 1) -> void:
 	Save.clear_run()                  # a new run replaces the saved one
 	G.new_seed()                      # every run deals its own cards, also the second one of a session
 	_reset()
-	run_best = Save.best_of(Mode.cur)
+	from_stage = clampi(from, 1, Land.STAGES)
+	began = _land_now()
 	if G.ui != null and G.ui.has_method("on_run_start"):
 		G.ui.on_run_start()
 	if start_stage > 1 or G.args.has("grant"):
@@ -191,7 +198,7 @@ func resume_run() -> bool:
 	var to_stage := int(d.get("stage", 0))
 	if to_stage < 1 or ids.is_empty() or ids.size() != at.size():
 		return false
-	Mode.set_cur(int(d.get("mode", Mode.NORMAL)))
+	Land.set_cur(int(d.get("land", 1)))
 	G.seed_base = int(d.get("seed", G.seed_base))
 	_reset()
 	G.t = maxf(0.0, float(d.get("now", 0.0)))     # the world's clock goes on where it was
@@ -217,10 +224,12 @@ func resume_run() -> bool:
 		return false                  # a run is only saved once it has a job
 	# the deck goes on from a point of its own (not the sequence a fresh run starts with)
 	deck.rng.seed = G.seed_base + 4242 + to_stage * 7919
-	rerolls_left = clampi(int(d.get("rerolls", 0)), 0, Mode.rerolls())
+	rerolls_left = clampi(int(d.get("rerolls", 0)), 0, Cfg.REROLLS_PER_RUN)
+	from_stage = clampi(int(d.get("from", 1)), 1, Land.STAGES)
+	var then: Variant = d.get("began")
+	began = then if then is Dictionary else _land_now()
 	run_time = maxf(0.0, float(d.get("time", 0.0)))
 	Tally.unpack(d.get("tally", {}))
-	run_best = int(d.get("best", Save.best_of(Mode.cur)))
 	p.kills = maxi(0, int(d.get("kills", 0)))
 	p.best_combo = maxi(0, int(d.get("combo", 0)))
 	FightSave.begin(G.t)              # (no foe is on the floor yet: nothing kept may stand for one)
@@ -264,13 +273,13 @@ func _digest() -> String:
 	var parts := PackedStringArray()
 	for k in StatSheet.KEYS:
 		parts.append("%s=%s" % [k, d[k]])
-	return "mode=%d job=%s awake=%s picks=%d rerolls=%d kills=%d | %s" % [Mode.cur, p.job.id, str(p.awakened), picks.size(), rerolls_left, p.kills, " ".join(parts)]
+	return "land=%d job=%s awake=%s picks=%d rerolls=%d kills=%d | %s" % [Land.cur, p.job.id, str(p.awakened), picks.size(), rerolls_left, p.kills, " ".join(parts)]
 
 
 ## Is there anything of this run worth keeping? (From the job choice on.)
 func can_save() -> bool:
 	var p := world.player
-	return phase != Phase.IDLE and phase != Phase.DEAD and not p.dead and p.job != null and p.job.id != &"novice" and not picks.is_empty()
+	return phase != Phase.IDLE and phase != Phase.DEAD and not won and not p.dead and p.job != null and p.job.id != &"novice" and not picks.is_empty()
 
 
 func _pick_ids() -> Array:
@@ -299,12 +308,12 @@ func _checkpoint(at_stage: int, picked: bool, hand: Array = [], rest: float = 0.
 	for c: Dictionary in hand:
 		hand_ids.append(String(c.get("id", "")))
 	Save.store_run({
-		"mode": Mode.cur, "seed": G.seed_base, "stage": at_stage, "picks": both[0], "pick_stage": both[1],
+		"land": Land.cur, "from": from_stage, "began": began, "seed": G.seed_base, "stage": at_stage, "picks": both[0], "pick_stage": both[1],
 		"hand": hand_ids, "picked": picked, "rerolls": rerolls_left,
 		"hp": clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0), "time": run_time, "kills": p.kills, "combo": p.best_combo,
 		"job": String(p.job.id), "fight": {}, "spent": _spent(), "keep": p.pack_keeps(),
 		"tally": Tally.pack(),
-		"hero": FightSave.pack_hero(p), "now": FightSave.now, "rng": _dice(), "best": run_best,
+		"hero": FightSave.pack_hero(p), "now": FightSave.now, "rng": _dice(),
 	})
 	if G.args.has("savetest"):
 		print("SAVETEST checkpoint stage=%d picked=%s %s" % [at_stage, str(picked), _digest()])
@@ -391,7 +400,10 @@ func _reset() -> void:
 	Tally.clear()
 	timed_out = false
 	picks.clear()
-	rerolls_left = Mode.rerolls()
+	rerolls_left = Cfg.REROLLS_PER_RUN
+	from_stage = 1
+	began = {}
+	won = false
 	_resume = {}
 	_picked = false
 	deck = Deck.new()
@@ -492,8 +504,12 @@ func _begin_stage(n: int) -> void:
 	_real_boss = false
 	_round = deck.round_kind(n)
 	_picked = false
-	if n == 1 and world.player.job != null and world.player.job.id == &"novice":
+	if n == 1 and from_stage == 1 and world.player.job != null and world.player.job.id == &"novice":
 		_begin_warmup()
+		return
+	if n < from_stage and (_round == Cfg.Round.NONE or _resume.get("picked", false)):
+		_resume = {}
+		_begin_stage(n + 1)               # before the run's first fight a stage is its cards and nothing else
 		return
 	if _resume.get("picked", false):
 		# a resumed run whose pick for this round is already among its picks: straight to the fight —
@@ -553,7 +569,7 @@ func _open_round() -> void:
 			if G.ui != null and G.ui_rounds and G.ui.has_method("open_augment"):
 				G.ui.open_augment({
 					"stage": stage, "round": _round, "title": Cfg.ROUND_LABEL[_round], "sub": Cfg.ROUND_SUB[_round], "cards": _hand,
-					"rerolls_left": maxi(rerolls_left, 1), "can_reroll": false, "on_reroll": func() -> Array: return [],
+					"step": _draft_step(), "rerolls_left": maxi(rerolls_left, 1), "can_reroll": false, "on_reroll": func() -> Array: return [],
 				}, _on_form_pick)
 				_auto_at = G.rt + float(G.args.get("autopick", "0")) if G.args.has("autopick") else -1.0
 			else:
@@ -571,7 +587,7 @@ func _open_round() -> void:
 	if _hand.is_empty():
 		_picked = true
 		_checkpoint(stage, true)
-		_intro()
+		_after_cards()
 		return
 	_checkpoint(stage, false, _hand)
 	if G.args.has("savetest"):
@@ -605,8 +621,45 @@ func _round_info() -> Dictionary:
 	return {
 		"stage": stage, "round": _round, "title": Cfg.ROUND_LABEL[_round], "sub": Cfg.ROUND_SUB[_round],
 		"cards": _hand, "rerolls_left": rerolls_left, "can_reroll": rerolls_left > 0 and deck.can_reroll(_round, stage, world.player, _hand),
-		"on_reroll": _on_reroll,
+		"on_reroll": _on_reroll, "step": _draft_step(),
 	}
+
+
+## The cards of this round are done: on to its fight — or, before the run's first fight, to the next cards.
+func _after_cards() -> void:
+	if stage < from_stage:
+		world.player.hp = world.player.max_hp      # nobody has hurt him yet
+		_begin_stage(stage + 1)
+	else:
+		_intro()
+
+
+## How far the land is by now: its record, the jobs that count for the next one, and whether it was ever finished.
+static func _land_now() -> Dictionary:
+	return {"best": Save.reached(Land.cur), "gate": Save.gate_jobs(Land.cur).size(), "done": Save.land_done(Land.cur)}
+
+
+## Which of the card screens before the run's first fight this is: [2, 7] ([] = a round like any other).
+func _draft_step() -> Array:
+	if from_stage <= 1 or stage > from_stage:
+		return []
+	var at := 0
+	var all := 0
+	for s in range(1, from_stage + 1):
+		if Cfg.round_for(s) != Cfg.Round.NONE:
+			all += 1
+			at += 1 if s <= stage else 0
+	return [at, all]
+
+
+## Is this one of the card screens in front of a run that starts further on?
+func before_first_fight() -> bool:
+	return from_stage > 1 and stage <= from_stage and phase == Phase.AUGMENT
+
+
+## The stage the player is told he is in: while the cards before the first fight are dealt, that fight's.
+func shown_stage() -> int:
+	return maxi(stage, from_stage)
 
 
 func _on_reroll() -> Array:
@@ -643,12 +696,15 @@ func _on_pick(card: Dictionary) -> void:
 	if card.is_empty() or card.get("locked", false):
 		world.paused = false
 		_checkpoint(stage, true)
-		_intro()
+		_after_cards()
 		return
 	_apply_card(card, stage)
 	_keep_books()
 	_checkpoint(stage, true)
 	world.paused = false
+	if stage < from_stage:
+		_after_cards()
+		return
 	var p := world.player
 	p.set_invuln(1.0)
 	_pick_beat(card)
@@ -826,9 +882,8 @@ func _intro() -> void:
 	champ_ref = null
 	_real_boss = is_boss_stage and EnemyDB.exists(EnemyDB.boss_for(stage))
 	form = _load_form()
+	EnemyDB.read_all(form)
 	waves = 1 if _real_boss else (form.waves as Array).size()
-	for w: Dictionary in form.waves:
-		EnemyDB.ready((w.units as Array).map(func(u: Dictionary) -> StringName: return u.kind))
 	_round_combo = 0
 	_fin_stage = -1
 	Sfx.play(&"boss_intro" if is_boss_stage else &"stage_start")
@@ -854,7 +909,7 @@ func _face_off(kind: StringName) -> void:
 	var p := world.player
 	var info := {"stage": stage, "kind": kind, "lead": lead}
 	if kind == &"boss":
-		info["name"] = _boss_banner().name
+		info["name"] = _boss_title()
 	# a threat the player has never met: its figure, its name and how to beat it
 	if kind != &"warm" and not _real_boss and not G.args.has("only"):
 		var news: Array[StringName] = []
@@ -984,20 +1039,19 @@ func _only_form() -> Dictionary:
 	return Formations.only(kinds, want_elite, stage)
 
 
-func _boss_banner() -> Dictionary:
+## Who leads this stage, by name.
+func _boss_title() -> String:
 	if _real_boss:
 		var k := EnemyDB.boss_for(stage)
-		var d: Dictionary = EnemyDB.DATA[k]
-		return {"stage": stage, "name": _boss_name(k, EnemyDB.boss_cycle(stage)), "sub": d.get("sub", "")}
+		return _boss_name(k, EnemyDB.boss_cycle(stage))
 	# the elite formation's champion
 	var f_waves: Array = form.waves
 	for w: Dictionary in f_waves:
 		var units: Array = w.units
 		for u: Dictionary in units:
 			if u.get("champ", false):
-				var nm: String = u.get("title", EnemyDB.DATA[u.kind].name)
-				return {"stage": stage, "name": nm, "sub": form.idea, "kind": u.kind}
-	return {"stage": stage, "name": "정예 진형", "sub": form.idea}
+				return u.get("title", EnemyDB.DATA[u.kind].name)
+	return "정예 진형"
 
 
 static func _boss_name(kind: StringName, cycle: int) -> String:
@@ -1074,8 +1128,14 @@ func tick(dt: float) -> void:
 			if phase == Phase.FIGHT:
 				_tick_limit(dt)
 		Phase.CLEAR:
+			world.player.invuln_until = maxf(world.player.invuln_until, G.t + 0.1)      # won is won: nothing takes it back
 			if _phase_t >= _clear_at and not _leaping:
-				_begin_stage(stage + 1)
+				if won:
+					phase = Phase.DEAD        # the run is over, and it was won: its page comes up at once
+					_dead_t = RESULT_AT + 1.0      # (past the moment a fall opens it)
+					_show_result()
+				else:
+					_begin_stage(stage + 1)
 			else:
 				_tick_win(dt)
 
@@ -1125,12 +1185,24 @@ func _start_wave(i: int) -> void:
 		Save.meet_enemy(u.kind)
 		if e != null and e.is_champ:
 			champ_ref = e
+		elif e != null and e.is_elite and G.ui != null and not _met.has(e.affix):
+			_met[e.affix] = true               # (a leader has the row under the clock to himself: nothing could be said there)
+			G.ui.banner(&"new_enemy", {"name": "왕관", "hint": String(EnemyDB.CROWN[e.affix])})
 		if u.wake == Formations.MIDLINE:
 			_midline_armed = true
 	if G.ui != null and waves > 1:
 		G.ui.banner(&"wave", {"wave": wave, "waves": waves})
 	if i > 0:
 		Sfx.play(&"wave_start", 0.7)      # the first wave arrives under the stage's own sting
+
+
+## Seconds until the wave after wave `i` of a round comes whatever is left of this one: the book's time, a little less in a round
+## whose times add up to so much that the last wave would come when the clock already says to hurry.
+static func wave_wait(f_waves: Array, i: int) -> float:
+	var sum := 0.0
+	for k in f_waves.size() - 1:
+		sum += float(f_waves[k].time)
+	return float(f_waves[i].time) * minf(1.0, LAST_WAVE_BY / maxf(sum, 1.0))
 
 
 ## Formation upkeep shared by the warm-up, the intro beat and the fight: the next wave, and the
@@ -1146,7 +1218,7 @@ func _tick_formation() -> void:
 		var w: Dictionary = f_waves[wave - 1]
 		var since := G.t - _wave_at
 		var chained := float(w.time) < WAVE_MIN_GAP          # the table asks for "right after"
-		if since >= float(w.time) or (not chained and since >= WAVE_MIN_GAP and world.alive_count() <= int(w.left)):
+		if since >= wave_wait(f_waves, wave - 1) or (not chained and since >= WAVE_MIN_GAP and world.alive_count() <= int(w.left)):
 			_start_wave(wave)
 
 
@@ -1160,7 +1232,7 @@ func _tick_fight() -> void:
 	if wave >= waves and _floor_empty():
 		_stage_clear()
 		return
-	if not world.frenzy and stage_time >= Mode.frenzy_at():
+	if not world.frenzy and stage_time >= Land.FRENZY_AT:
 		world.frenzy = true
 		world.release_posts(&"", 0.1)
 		if G.ui != null:
@@ -1293,21 +1365,36 @@ func _stage_clear() -> void:
 	_midline_armed = false
 	world.collect_orbs()
 	world.clear_enemy_projectiles()
-	world.pools.clear()                 # (nothing on the floor outlives them)
-	world.rings.clear()
-	var heal := p.max_hp * Mode.clear_heal(was_boss)
-	var got := p.heal(heal, false)
+	world.clear_floor()                 # (nothing they left on the floor outlives them)
+	p.invuln_until = maxf(p.invuln_until, G.t + 0.1)      # (and what lands in this very step: see Phase.CLEAR in tick())
 	p.emit1(&"stage_clear", stage)
 	if round_show != null:
 		var home := p.position
 		if _wants_home():
 			home = _home_spot()
 		round_show.clear({
-			"stage": stage, "boss": was_boss, "time": stage_time, "combo": _round_combo, "heal": int(round(got)),
+			"stage": stage, "boss": was_boss, "time": stage_time, "combo": _round_combo,
 			"hero": p.position, "home": home, "kill": _kill_at if _fin_stage == stage else p.position, "life": CLEAR_MARK,
 		})
 	Sfx.play(&"stage_clear")
-	Save.note_progress(stage, run_time)
+	if G.ui != null and G.ui.has_method("banner"):
+		G.ui.banner(&"over", {})
+	_note_progress()
+
+
+## The stage is won: how far this job has got in this land, and what that opens. The founder's rule: no health for it.
+func _note_progress() -> void:
+	var p := world.player
+	var id: StringName = p.job.id if p.job != null else &""
+	var had := Save.gate_jobs(Land.cur).size()
+	Save.note_stage(Land.cur, id, stage)
+	var now := Save.gate_jobs(Land.cur).size()
+	if stage >= Land.STAGES:
+		won = true
+		Save.clear_run()                  # there is no stage after this one to come back to
+		Save.flush()                      # (the disk was full when the win was to be stored: the run's file has just made room)
+	elif now > had and now <= Land.GATE_JOBS and Land.made(Land.cur + 1) and G.ui != null and G.ui.has_method("banner"):
+		G.ui.banner(&"land", {"name": Land.label(Land.cur + 1), "hint": Land.gate_word(now), "open": now >= Land.GATE_JOBS})
 
 
 ## A touch during the clear beat: the mark leaves, the hero leaps home now (if he has to) and the next
@@ -1489,8 +1576,8 @@ func _show_result() -> void:
 	var p := world.player
 	var res := {
 		"stage": stage, "time": run_time, "kills": p.kills, "best_combo": p.best_combo, "picks": picks,
-		"job": p.job.name if p.job != null else "", "new_record": Save.note_progress(stage - 1, run_time),
-		"mode": Mode.cur, "job_id": p.job.id if p.job != null else &"", "late": timed_out,
+		"job": p.job.name if p.job != null else "", "job_id": p.job.id if p.job != null else &"",
+		"land": Land.cur, "from": from_stage, "began": began, "won": won, "late": timed_out,
 	}
 	G.last_result = res
 	if round_show != null:

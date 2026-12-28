@@ -990,7 +990,7 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"refund", "name": "다음 발사대", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "발사대가 잡은 적마다 쿨 -0.7초",
+			"desc": "발사대가 잡은 적마다 쿨타임 -0.7초",
 			"detail": "발사대의 못이나 무너지며 튄 판자로 쓰러뜨려야 한다. 그때마다 남은 쿨타임이 0.7초 줄어든다.",
 		},
 		{
@@ -1058,16 +1058,16 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"nail", "kind": "trait", "name": "못 박기", "desc": "평타 4번마다 못을 박아 0.3초 기절",
-			"detail": "빗나간 평타도 세고, 라운드가 바뀌어도 이어 센다.",
+			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"nail"),
 		},
 		{
 			"id": &"fan", "kind": "basic", "name": "못 뿌리기", "desc": "평타 5번마다 못 세 개를 뿌린다. 30%",
-			"detail": "가장 가까운 적 쪽으로 퍼져 화면 폭의 절반 남짓 날아간다. 바로 앞의 적은 여러 개를 맞는다. 헛친 평타도 세고, 라운드가 바뀌어도 이어 센다.",
+			"detail": "가장 가까운 적 쪽으로 퍼져 화면 폭의 절반 남짓 날아간다. 바로 앞의 적은 여러 개를 맞는다. 헛친 평타도 세고, 스테이지가 바뀌어도 이어 센다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"fan"),
 		},
 		{
-			"id": &"gun", "kind": "skill", "name": "못 발사대", "desc": "6초 동안 못을 쏜다. 한 발 35%, 쿨 14초",
+			"id": &"gun", "kind": "skill", "name": "못 발사대", "desc": "6초 동안 못을 쏜다. 한 발 35%, 쿨타임 14초",
 			"detail": "내 옆에 서서 화면 폭의 3/5쯤 안의 가장 가까운 적에게 0.5초마다 쏜다. 맞아도 짓는 것은 끊기지 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"gun"),
 		},
