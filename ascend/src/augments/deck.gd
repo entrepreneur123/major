@@ -65,7 +65,7 @@ const STAT_CARDS: Array[Dictionary] = [
 	{"id": &"hunt", "name": "보스 사냥", "group": "공", "build": "강적", "weight": 8.0, "glyph": "사",
 		"mods": [[&"big_dmg", 0.30, 0.44, 0.64]], "lines": ["정예·보스에게 피해 +{0}%"]},
 	{"id": &"wave", "name": "범위 확대", "group": "공", "build": "특성", "weight": 8.0, "glyph": "파",
-		"mods": [[&"area", 0.06, 0.09, 0.13]], "lines": ["공격 범위 +{0}%"]},
+		"mods": [[&"area", 0.08, 0.12, 0.17]], "lines": ["공격 범위 +{0}%"]},
 	{"id": &"hp", "name": "체력 강화", "group": "방", "build": "생존", "weight": 10.0, "glyph": "골",
 		"mods": [[&"max_hp", 0.10, 0.14, 0.20]], "lines": ["최대 체력 +{0}%", "늘어난 만큼 바로 회복"]},
 	{"id": &"def", "name": "방어 강화", "group": "방", "build": "생존", "weight": 10.0, "glyph": "철",

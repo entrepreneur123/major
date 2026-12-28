@@ -39,11 +39,11 @@ class_name Perks
 ## The most a rule can add up to, however many copies are taken (about three 영웅 copies).
 const CAPS := {
 	&"fx_opener": 1.60, &"fx_stand": 0.50, &"fx_revenge": 1.40,
-	&"fx_near": 0.80, &"fx_far": 0.85, &"fx_rest": 6.40, &"fx_run": 0.60, &"fx_still": 0.80, &"fx_bunch": 1.30, &"fx_last": 2.00,
+	&"fx_near": 0.80, &"fx_far": 0.85, &"fx_rest": 6.40, &"fx_run": 0.60, &"fx_still": 1.10, &"fx_bunch": 1.30, &"fx_last": 2.00,
 	&"fx_streak": 0.70, &"fx_fifth": 3.60, &"fx_after": 1.40, &"fx_long": 0.16, &"fx_weak": 1.00, &"fx_extra": 1.60, &"fx_windup": 2.80,
 	&"fx_mark": 1.00,
 	&"fx_shell": 0.24, &"fx_cover": 0.45,
-	&"fx_recast": 1.80, &"fx_killrun": 0.60, &"fx_slow": 0.60,
+	&"fx_recast": 1.80, &"fx_killrun": 0.60, &"fx_killrun_dmg": 0.50, &"fx_slow": 0.60, &"fx_slow_dmg": 0.30,
 	&"fx_leech_skill": 0.051, &"fx_leech_low": 0.10,
 	&"fx_crowd": 0.60,
 	&"fx_dodge": 0.50, &"fx_halt": 0.80, &"fx_prompt": 6.00, &"fx_follow": 1.60,
@@ -52,7 +52,7 @@ const CAPS := {
 	# the playthings (PerksToys)
 	&"fx_slip": 0.80, &"fx_splash": 6.50, &"fx_snow": 5.50, &"fx_coins": 0.50, &"fx_rps": 0.50, &"fx_scare": 4.00,
 	&"fx_plane": 0.60, &"fx_close": 4.00, &"fx_balloon": 0.90,
-	&"fx_spring": 0.70, &"fx_star": 0.60, &"fx_flick": 3.00, &"fx_pebble": 4.20, &"fx_flick_dmg": 18.00, &"fx_giftbox": 1.10, &"fx_ouch": 4.00,
+	&"fx_spring": 0.70, &"fx_spring_dmg": 11.00, &"fx_star": 0.60, &"fx_flick": 3.00, &"fx_pebble": 4.20, &"fx_flick_dmg": 18.00, &"fx_giftbox": 1.10, &"fx_ouch": 4.00,
 	&"fx_three": 7.90,
 }
 
@@ -75,7 +75,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"run", "name": "달리며 치기", "group": "공", "build": "기동", "weight": 8.0, "glyph": "달",
 		"mods": [[&"fx_run", 0.12, 0.17, 0.25]], "lines": ["움직이는 동안 주는 피해 +{0}%"], "perk": &"run"},
 	{"id": &"still", "name": "제자리 공격", "group": "공", "build": "평타", "weight": 8.0, "glyph": "섬",
-		"mods": [[&"fx_still", 0.16, 0.24, 0.34]], "lines": ["멈춰 서 있는 동안 공격 속도 +{0}%"], "perk": &"still"},
+		"mods": [[&"fx_still", 0.22, 0.32, 0.46]], "lines": ["멈춰 서 있는 동안 공격 속도 +{0}%"], "perk": &"still"},
 	{"id": &"stand", "name": "버티기", "group": "방", "build": "생존", "weight": 8.0, "glyph": "버",
 		"mods": [[&"fx_stand", 0.12, 0.18, 0.26]], "lines": ["멈춰 서 있는 동안 받는 피해 -{0}%, 밀리지도 않는다"], "perk": &"stand"},
 	# --- whom he hits ---
@@ -134,9 +134,9 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"recast", "name": "적중 충전", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "충", "needs": "skill",
 		"mods": [[&"fx_recast", 0.35, 0.50, 0.75], [&"skill_dmg", 0.10, 0.15, 0.22]], "units": ["n", ""], "lines": ["스킬에 맞은 적마다 쿨타임 -{0}초, 5명까지", "스킬 피해 +{1}%"], "perk": &"recast"},
 	{"id": &"killrun", "name": "잡고 달리기", "group": "유", "build": "기동", "weight": 8.0, "glyph": "잡",
-		"mods": [[&"fx_killrun", 0.15, 0.22, 0.32]], "lines": ["처치하면 2초 동안 이동 속도 +{0}%"], "perk": &"killrun"},
+		"mods": [[&"fx_killrun", 0.15, 0.22, 0.32], [&"fx_killrun_dmg", 0.08, 0.12, 0.17]], "lines": ["처치하면 2초 동안 이동 속도 +{0}%", "그동안 피해 +{1}%"], "perk": &"killrun"},
 	{"id": &"slow", "name": "발목 잡기", "group": "유", "build": "기동", "weight": 8.0, "glyph": "발",
-		"mods": [[&"fx_slow", 0.20, 0.30, 0.42]], "lines": ["때린 적이 2초 동안 {0}% 느려진다"], "perk": &"slow"},
+		"mods": [[&"fx_slow", 0.20, 0.30, 0.42], [&"fx_slow_dmg", 0.05, 0.07, 0.10]], "lines": ["때린 적이 2초 동안 {0}% 느려진다", "느려진 적에게 피해 +{1}%"], "perk": &"slow"},
 	{"id": &"prompt", "name": "스킬 바로 쓰기", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "바", "needs": "skill",
 		"mods": [[&"fx_prompt", 2.0, 3.0, 4.0], [&"skill_dmg", 0.14, 0.20, 0.30]], "units": ["n", ""], "lines": ["스킬이 준비되고 1초 안에 쓰면 쿨타임 -{0}초", "스킬 피해 +{1}%"], "perk": &"prompt"},
 	# --- playthings: one sees them on the floor (PerksToys) ---
@@ -159,7 +159,8 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"balloon", "name": "풍선", "group": "방", "build": "생존", "weight": 12.0, "glyph": "풍",
 		"mods": [[&"fx_balloon", 0.18, 0.25, 0.36]], "lines": ["스테이지마다 처음 맞을 때 풍선이 대신 터져 피해 -{0}%, 가까운 적은 밀려난다"], "perk": &"balloon"},
 	{"id": &"spring", "name": "용수철 신발", "group": "유", "build": "기동", "weight": 12.0, "glyph": "용",
-		"mods": [[&"fx_spring", 0.26, 0.36, 0.50]], "lines": ["벽으로 달려가면 튕겨 난다. 내려선 뒤 1초까지 이동 속도 +{0}%, 받는 피해도 그만큼 감소"], "perk": &"spring"},
+		"mods": [[&"fx_spring", 0.26, 0.36, 0.50], [&"fx_spring_dmg", 2.5, 3.5, 5.0]],
+		"lines": ["벽으로 달려가면 튕겨 난다. 내려선 뒤 1초까지 이동 속도 +{0}%, 받는 피해도 그만큼 감소", "내려선 곳의 적을 밟아 피해 {1}%"], "perk": &"spring"},
 	{"id": &"star", "name": "별 줍기", "group": "공", "build": "", "weight": 12.0, "glyph": "별",
 		"mods": [[&"fx_star", 0.09, 0.13, 0.18]], "lines": ["스테이지마다 별이 하나 떨어진다. 8초 안에 주우면 스테이지 끝까지 피해 +{0}%"], "perk": &"star"},
 	{"id": &"flick", "name": "딱밤", "group": "방", "build": "생존", "weight": 12.0, "glyph": "딱",
@@ -744,11 +745,21 @@ static func _recast(p: Player) -> void:
 ## &"takedown" is Growth's: a kill, or a boss losing another step of its health.
 static func _killrun(p: Player) -> void:
 	Growth.attach(p)
+	var until := [-1.0]
+	p.keep_vars(&"perk_killrun", until, [], [0])
 	p.on(&"takedown", func(_e: Enemy) -> void:
-		p.stats.add(&"perk_killrun", &"move", p.stats.get_stat(&"fx_killrun"), "buff", G.t + KILLRUN_TIME), OWNER)
+		until[0] = G.t + KILLRUN_TIME
+		p.stats.add(&"perk_killrun", &"move", p.stats.get_stat(&"fx_killrun"), "buff", until[0]), OWNER)
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if h.is_direct() and G.t < float(until[0]):
+			_boost(h, p.stats.get_stat(&"fx_killrun_dmg"), &"stat:killrun"), OWNER)
 
 
+## Whoever made him slow: 바나나 껍질, 물풍선 and ice count as well.
 static func _slow(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if h.is_direct() and G.t < e.slow_until:
+			_boost(h, p.stats.get_stat(&"fx_slow_dmg"), &"stat:slow"), OWNER)
 	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
 		if h.is_direct() and not e.dead:
 			e.add_slow(1.0 - p.stats.get_stat(&"fx_slow"), SLOW_TIME), OWNER)

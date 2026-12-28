@@ -112,7 +112,8 @@ static func most(c: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var mods: Array = c.get("mods", [])
 	var units: Array = c.get("units", [])
-	var line := ""
+	var lines: Array = (c.get("lines", []) as Array).duplicate()
+	var told: Array[int] = []
 	for k in mods.size():
 		var stat: StringName = mods[k][0]
 		var cap := Stats.cap_of(stat)
@@ -121,13 +122,13 @@ static func most(c: Dictionary) -> Array[String]:
 		# a rule's number: the card's own line with the cap in it
 		var unit := String(units[k]) if k < units.size() else ""
 		var said := num(1.0 / maxf(cap, 0.001) if unit == "every" else cap if unit == "n" else cap * 100.0)
-		if line == "":
-			for raw: Variant in c.get("lines", []):
-				if String(raw).contains("{%d}" % k):
-					line = String(raw)
-		line = line.replace("{%d}" % k, said)
-	if line != "":
-		out.append(line)
+		for i in lines.size():
+			if String(lines[i]).contains("{%d}" % k):
+				lines[i] = String(lines[i]).replace("{%d}" % k, said)
+				if not i in told:
+					told.append(i)
+	for i in told:
+		out.append(String(lines[i]))
 	return out
 
 

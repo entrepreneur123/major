@@ -6,6 +6,7 @@ class_name PerksToysMore
 const OWNER := &"perk"
 const T_FLICK := &"toy_flick"
 const T_PEBBLE := &"toy_pebble"
+const T_SPRING := &"toy_spring"
 # 풍선
 const AIR_TALL := 23.0              # px of its page's radius
 const AIR_ROPE := 88.0              # px of string from his belt to the knot
@@ -22,6 +23,8 @@ const SPRING_FAR := 205.0
 const SPRING_HIGH := 74.0
 const SPRING_GAP := 2.5             # s on his feet before the next one: he cannot stay quick and tough by leaning on a wall
 const SPRING_TIME := 1.0            # quicker and tougher so long after he landed (and in the air)
+const SPRING_R := 120.0             # px round the spot where he comes down (x area): they are trodden on ...
+const SPRING_KNOCK := 70.0          # ... and thrown back
 const SPRING_WORD := "띠용!"
 const FEET: Array[int] = [Rig.J_FT_B, Rig.J_FT_F]
 # 별 줍기
@@ -336,6 +339,7 @@ static func _spring_fly(p: Player, s: Dictionary) -> void:
 		p.pop_squash(1.3, 0.7)
 		G.fx.dust(p.position, 4, 120.0)
 		PerksToys._sfx(&"jump_land", 0.35, 1.3)
+		Prisms._nova(p, SPRING_R, p.stats.get_stat(&"fx_spring_dmg"), 0.0, SPRING_KNOCK, T_SPRING)
 
 
 # --- 별 줍기: one falls every round -----------------------------------------------------------------------------------------

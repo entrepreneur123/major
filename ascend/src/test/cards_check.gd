@@ -356,6 +356,8 @@ func _rule(c: Dictionary) -> void:
 		var plain := _p.stats.get_stat(&"move")
 		_scene(id, 1, "on just out")
 		_say(id, "quicker as well", x, _p.stats.get_stat(&"move") / plain - 1.0, 0.004)
+	if id == &"slow" or id == &"killrun":
+		_check_second(c)
 	# everything else: the same scene without and with the card. gain = with / without - 1 (or 1 - with / without)
 	var less := id in [&"stand", &"cover", &"slow", &"crowd"]
 	for scene: String in _scenes(id):
@@ -703,11 +705,39 @@ func _real_swings(id: StringName, x: float, x2: float) -> void:
 			_say(id, "a strong swing was seen", 1.0, 0.0)
 
 
+## 발목 잡기 and 잡고 달리기 make the hero's own blows harder as well: on whom is slow, and as long as he runs.
+func _check_second(c: Dictionary) -> void:
+	var id: StringName = c.id
+	var stat: StringName = c.mods[1][0]
+	var x := float(c.mods[1][1 + _tier])
+	var cap: float = Perks.CAPS[stat]
+	var got: Array[Array] = []
+	var copies: Array[int] = [0, 1, 2, int(ceil(cap / x)) + 1]
+	for n: int in copies:
+		_fresh(id, n)
+		var e := _dummy(_p.position + Vector2(0, -90))
+		var first := _hit(e)
+		if id == &"killrun":
+			var weak := _dummy(_p.position + Vector2(60, -90), {"hp": 0.1})
+			_hit(weak)
+			assert(weak.dead)
+		var then := _hit(e)
+		_wait(2.2)
+		e.slow_until = 0.0
+		got.append([first, then, _hit(e)])
+	for i in range(1, copies.size()):
+		var want := minf(cap, x * copies[i])
+		_say(id, "the blow before x%d" % copies[i], 0.0, float(got[i][0]) / float(got[0][0]) - 1.0)
+		_say(id, "the blow while it lasts x%d" % copies[i], want, float(got[i][1]) / float(got[0][1]) - 1.0)
+		_say(id, "2.2 s later x%d" % copies[i], 0.0, float(got[i][2]) / float(got[0][2]) - 1.0)
+
+
 ## A real cast into a crowd: how much sooner the button is back, per enemy it hit.
 func _check_recast(x: float, x2: float) -> void:
 	for crowd: int in [3, 7]:
 		var left: Array[float] = []
 		var hits := 0
+		var most := 0.0                      # (a cooldown never ends before its floor)
 		for n in 3:
 			_fresh(&"recast", n)
 			for i in crowd:
@@ -718,10 +748,11 @@ func _check_recast(x: float, x2: float) -> void:
 			while G.t - at < 3.0:
 				_w._step(DT)
 			left.append(_p.cd_skill.ready_at - at)
+			most = _p.cd_skill.total - (_p.cd_skill.min_ready_at - at)
 			hits = _skill_hits.size()
 		var paid := mini(hits, Perks.RECAST_MAX)
 		_say(&"recast", "%d in the crowd, %d hit" % [crowd, hits], x * paid, left[0] - left[1], 0.02)
-		_say(&"recast", "%d in the crowd, %d hit x2" % [crowd, hits], x2 * paid, left[0] - left[2], 0.02)
+		_say(&"recast", "%d in the crowd, %d hit x2" % [crowd, hits], minf(x2 * paid, most), left[0] - left[2], 0.02)
 
 
 ## The skill comes back; how much sooner is it back again when it is used at once, and when it is used later?
@@ -785,6 +816,14 @@ func _toys_fresh(id: StringName, n: int) -> void:
 		if String(h.tag).begins_with("toy_"):
 			_toy_dealt.append(h.amount)
 			_toy_who.append(e.get_instance_id()), &"check")
+
+
+## The second number of a card (the first comes with every scene).
+func _second(id: StringName) -> float:
+	for c in Perks.CARDS:
+		if c.id == id:
+			return float(c.mods[1][1 + _tier])
+	return 0.0
 
 
 func _toys(kind: Variant) -> int:
@@ -1127,6 +1166,17 @@ func _check_toy_more(id: StringName, x: float, x2: float) -> void:
 				_wait(PerksToysMore.SPRING_TIME + 0.1)
 				_say(id, "over: as quick as before", pace, _p.stats.get_stat(&"move"))
 				_say(id, "over: takes what he took", 0.0, 1.0 - _hurt(0.05) / plain, 0.01)
+			for n: int in [1, 2]:                   # where he comes down they are trodden on
+				_toys_fresh(id, n)
+				_p.input_locked = false
+				_p.position = Vector2(Cfg.ARENA.end.x - Cfg.ARENA_PAD - 60.0, Cfg.ARENA.get_center().y)
+				var under := _dummy(Vector2(Cfg.ARENA.end.x - Cfg.ARENA_PAD - PerksToysMore.SPRING_FAR, _p.position.y + 60.0))
+				var off := _dummy(under.position + Vector2(-200.0, 0.0))
+				Pad.stick = Vector2.RIGHT
+				_run(0.9)
+				Pad.stick = Vector2.ZERO
+				_say(id, "comes down on one, in ATK x%d" % n, _second(id) * n, (_toy_dealt[0] if not _toy_dealt.is_empty() else 0.0) / _p.atk(), 0.01)
+				_say(id, "... and on nobody else x%d" % n, 1.0, float(_toy_who == [under.get_instance_id()] and off.hp == off.max_hp))
 			_toys_fresh(id, 1)                      # along the edge, and leaning on it: nothing
 			_p.input_locked = false
 			_p.position = Vector2(Cfg.ARENA.end.x - Cfg.ARENA_PAD, Cfg.ARENA.get_center().y)
