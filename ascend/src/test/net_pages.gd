@@ -7,7 +7,7 @@ extends Node
 ##   home     guest, without a connection, with an ID, logged out from elsewhere, a newer game's save, a build without a server
 ##   make     → too short, taken, in; the recovery code, copied; "p" is a letter here and no pause
 ##   login    → wrong, right, the question which progress stays, thought better of, and answered
-##   recover, renew, name (from the ranking and back to it), logout, erase (asked twice)
+##   recover, renew, repass (wrong, right, broken off half way), name (from the ranking and back to it), logout, erase (asked twice)
 ##   rank     loading, a hundred and he himself beyond them, he among them, a few, nobody, offline and again, no nickname
 ##   leave    the page is gone before the answer comes
 
@@ -209,6 +209,7 @@ func _off() -> void:
 
 
 func _home() -> void:
+	G.ui.open_title()
 	_played(12840, 23)
 	await _open(&"account")
 	_say("home", "never synced", "아직 안 함 ›", _button(&"sync").value)
@@ -382,6 +383,38 @@ func _rest() -> void:
 	_say("rest", "a new code, not the old one", [&"code", true], [_view(), String(_page().get("_code")) != code and String(_page().get("_code")).length() == 24])
 	code = String(_page().get("_code"))
 	await _tap(&"back")
+	# another password: with the one he has, and he is given the new code with it
+	await _tap(&"repass")
+	await _look("repass")
+	await _type("password0")
+	await _key(KEY_ENTER)
+	await _type("password3")
+	await _tap(&"do")
+	await _frames(20)
+	_say("rest", "the wrong password changes nothing", [&"repass", id], [_view(), Net.login])
+	_say("rest", "... and he is told", true, _page().get("_fault") != "")
+	await _look("repass_wrong")
+	_page().get("_fields")[&"pw"].edit.text = "password1"
+	await _tap(&"do")
+	await _frames(30)
+	_say("rest", "another password: the new code first", [&"code", id, true], [_view(), Net.login, String(_page().get("_code")) != code])
+	code = String(_page().get("_code"))
+	await _tap(&"back")
+	got.clear()
+	Net.make_id(id, "password1", func(r: Dictionary) -> void: got.append(r))
+	await _frames(20)
+	_say("rest", "the old password is none any more", false, got[0].ok)
+	_fake.faults.assign([&"", &"down"])
+	got.clear()
+	Net.new_password("password3", "password1", func(r: Dictionary) -> void: got.append(r))
+	await _frames(30)
+	_say("rest", "broken off half way: he still gets the code that is good now", [false, 24], [got[0].ok, String(got[0].get("recovery", "")).length()])
+	_fake.faults.clear()
+	got.clear()
+	Net.new_password("password3", "password1", func(r: Dictionary) -> void: got.append(r))
+	await _frames(30)
+	_say("rest", "... and the next time it goes through", true, got[0].ok)
+	code = String(got[0].recovery)
 	# the nickname, in Korean
 	await _tap(&"name")
 	await _type("가나다")
@@ -491,6 +524,7 @@ func _rank() -> void:
 	await _frames(30)
 	_fake.frames = 3
 	_say("rank", "a hundred, dots, and his neighbourhood", [&"rows", 108], [_page().get("_state"), _page().get("_rows").size()])
+	_say("rank", "what the marks in the rows mean is said", true, " ".join(_page().get("_marks")).contains("부활:") and " ".join(_page().get("_marks")).contains("오프라인:"))
 	await _look("rank_top")
 	var sheet: DragSheet = _page().get("_sheet")
 	# dragged with a finger
@@ -521,6 +555,11 @@ func _rank() -> void:
 	_fill(4, 0)
 	await _tap(&"week")
 	await _look("rank_few")
+	_fake.board = [_row(1), _row(2)]
+	Net._ranks.clear()
+	await _tap(&"all")
+	_say("rank", "... and nothing where there are none", 0, _page().get("_marks").size())
+	await _tap(&"week")
 	_fill(0, 0)
 	await _tap(&"all")
 	_say("rank", "nobody", &"empty", _page().get("_state"))
@@ -549,13 +588,13 @@ func _rank() -> void:
 	# to the nickname and back
 	Net._ranks.clear()
 	_fill(100, 3, "")
-	await _open(&"rank")
+	await _open(&"rank", {"land": 1, "week": true})
 	await _tap(&"own")
 	_say("rank", "no nickname: there he chooses one", &"name", _view())
 	await _type("새이름")
 	await _key(KEY_ENTER)
 	await _frames(30)
-	_say("rank", "... and is back in the ranking", [true, "새이름"], [_page().get("_state") != null, Net.nick])
+	_say("rank", "... and is back in the ranking, on the list he came from", [true, true, "새이름"], [_page().get("_state") != null, _page().get("_week"), Net.nick])
 
 
 func _gone() -> void:

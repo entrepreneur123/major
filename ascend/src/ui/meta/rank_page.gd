@@ -14,6 +14,7 @@ extends UiScreen
 ##     (                 닫기                     )
 ##
 ## "오프라인": the server did not see the time of that run pass (Net: the ticket). "부활": he was stood up again in it.
+## What those two mean stands over the list as soon as a row has one of them.
 ## Only the rows near the window are drawn: a hundred figures at once would be felt on every phone.
 
 const GAP := 10.0
@@ -29,11 +30,14 @@ const FAR := 10_000                   # the server counts no further
 
 const TEXT := {
 	&"load": ["불러오는 중"],
-	&"empty": ["아직 기록이 없습니다", "랜드 %d에서 판을 끝내면 여기에 올라갑니다."],
+	&"empty": ["아직 기록이 없습니다", "랜드 %d에서 게임을 끝내면 여기에 올라갑니다."],
 	&"empty_week": ["이번 주 기록이 아직 없습니다", "월요일마다 새로 시작합니다."],
-	&"offline": ["서버에 연결하지 못했습니다", "게임은 그대로 할 수 있습니다. 끝낸 판은 연결되면 올라갑니다."],
+	&"offline": ["서버에 연결하지 못했습니다", "게임은 그대로 할 수 있습니다. 끝낸 게임은 연결되면 올라갑니다."],
 	&"off": ["이 빌드는 서버에 연결하지 않습니다"],
 }
+const REVIVED := "부활"
+const UNSEEN := "오프라인"
+const MEANS := {REVIVED: "부활: 한 번 되살아난 게임", UNSEEN: "오프라인: 걸린 시간을 확인하지 못한 게임"}
 
 var _land: int = 1
 var _week: bool = false
@@ -52,6 +56,8 @@ var _own_r := Rect2()
 var _name: String = ""
 var _name_fs: int = UiKit.T_BODY
 var _left: String = ""
+var _marks := PackedStringArray()     # what the marks in the rows mean, in lines
+var _marks_y: float = 0.0
 var _head := PackedStringArray()
 var _more := PackedStringArray()
 var _touch: int = 0
@@ -65,9 +71,10 @@ var _b_again: UiKit.Btn
 var _b_close: UiKit.Btn
 
 
-## `args`: {"land": which (default: the one chosen on the home page)}
+## `args`: {"land": which (default: the one chosen on the home page), "week": true = of this week}
 func setup(args: Dictionary = {}) -> void:
 	_land = Land.clampl(int(args.get("land", Save.land)))
+	_week = bool(args.get("week", false))
 	for n in range(1, Land.COUNT + 1):
 		var b := add_button(StringName("land%d" % n), str(n))
 		b.fs = FS
@@ -82,6 +89,10 @@ func setup(args: Dictionary = {}) -> void:
 		b.fs = FS
 	_sheet = DragSheet.make(self, _draw_rows)
 	_ask()
+
+
+func place() -> Dictionary:
+	return {"land": _land, "week": _week}
 
 
 func opened() -> void:
@@ -155,6 +166,10 @@ func layout() -> void:
 	y += TAB_H + 18.0
 	var low := cv.y - ui.inset_bottom - UiKit.MARGIN - BTN
 	_b_close.rect = Rect2(x, low, w, BTN)
+	_marks_y = y
+	_marks = _meanings(w)
+	if not _marks.is_empty():
+		y += 32.0 * float(_marks.size()) + 6.0
 	var with_own := _state == &"rows"
 	_b_own.shown = with_own
 	_b_own.enabled = not _own.is_empty()
@@ -190,6 +205,24 @@ func layout() -> void:
 		_b_again.rect = Rect2(x + (w - 260.0) * 0.5, _list.get_center().y + 60.0, 260.0, BTN)
 
 
+## The marks that are to be read in the list or in his own row, and what they mean.
+func _meanings(w: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	for m: String in MEANS:
+		if (_rows + [_own]).any(func(r: Dictionary) -> bool: return m in _marks_of(r)):
+			out.append(MEANS[m])
+	return UiKit.lines_of(" · ".join(out), UiKit.T_CAP, w, false, 0) if not out.is_empty() else out
+
+
+static func _marks_of(r: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	if r.get("revived", false):
+		out.append(REVIVED)
+	if not r.get("timed", true):
+		out.append(UNSEEN)
+	return out
+
+
 static func _place(r: Dictionary) -> String:
 	return "%s+" % _num(FAR) if r.far else _num(r.place)
 
@@ -207,13 +240,7 @@ static func _time(sec: int) -> String:
 func _measure(r: Dictionary, w: float) -> void:
 	r["far_word"] = "%s %d%s" % [UiKit.ROUND_WORD, r.stage, " 완료" if r.won else ""]
 	r["time_word"] = _time(r.secs)
-	var marks := PackedStringArray()
-	if r.revived:
-		marks.append("부활")
-	if not r.timed:
-		marks.append("오프라인")
-	marks.append(r.time_word)
-	r["low"] = " · ".join(marks)
+	r["low"] = " · ".join(_marks_of(r) + PackedStringArray([r.time_word]))
 	r["job_word"] = JobDB.name_of(r.job) if r.job != &"" else ""
 	r["who"] = r.name if r.name != "" else ("닉네임 정하기 ›" if r == _own else "이름 없음")
 	var x := _place_w + PIC + 30.0
@@ -268,7 +295,7 @@ func release_all() -> void:
 func pressed_button(id: StringName) -> void:
 	match id:
 		&"close":
-			ui.open_title()
+			ui.leave_page()
 		&"again":
 			_ask()
 		&"all", &"week":
@@ -277,7 +304,7 @@ func pressed_button(id: StringName) -> void:
 				_ask()
 		&"own":
 			if _own.name == "":
-				ui.open_page(&"account", {"view": &"name", "back": &"rank", "land": _land})
+				ui.open_page(&"account", {"view": &"name"})
 			elif _own_at >= 0.0:
 				_sheet.at(_own_at + ROW * 0.5 - _list.size.y * 0.5)
 				_moved()
@@ -290,12 +317,12 @@ func pressed_button(id: StringName) -> void:
 
 func key(code: int) -> void:
 	match code:
-		KEY_ENTER, KEY_SPACE: ui.open_title()
+		KEY_ENTER, KEY_SPACE: ui.leave_page()
 		KEY_LEFT, KEY_RIGHT: pressed_button(&"all" if code == KEY_LEFT else &"week")
 
 
 func back() -> bool:
-	ui.open_title()
+	ui.leave_page()
 	return true
 
 
@@ -308,6 +335,8 @@ func _draw() -> void:
 	UiKit.text(self, _col.x + _col.y, y + 24.0, _name, _name_fs, UiKit.TEXT2, false, UiKit.R)
 	if _left != "":
 		UiKit.text(self, _col.x + _col.y, _b_week.rect.position.y + (TAB_H - UiKit.T_CAP) * 0.5, _left, UiKit.T_CAP, UiKit.GREY, false, UiKit.R)
+	for i in _marks.size():
+		UiKit.text(self, _col.x, _marks_y + 32.0 * float(i), _marks[i], UiKit.T_CAP, UiKit.GREY, false)
 	draw_buttons()
 	if _state == &"rows":
 		if _own.is_empty():

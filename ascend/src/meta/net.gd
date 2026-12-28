@@ -428,6 +428,18 @@ func recover(name: String, code: String, password: String, done: Callable) -> vo
 	await _enter("/v1/recover", {"login": name, "code": code, "password": password}, done)
 
 
+## Another password for the ID he is logged in with. The server changes one only against a recovery code, so a new code is fetched with the
+## old password and used up at once. → like recover. Broken off in between: "recovery" is that code, and the old password still counts.
+func new_password(was: String, password: String, done: Callable) -> void:
+	var name := login
+	await make_id(name, was, func(r: Dictionary) -> void:
+		if not r.ok or not r.has("recovery"):
+			_tell(done, r)
+			return
+		recover(name, r.recovery, password, func(res: Dictionary) -> void:
+			_tell(done, res if res.has("recovery") else res.merged({"recovery": r.recovery}))))
+
+
 func _enter(path: String, body: Dictionary, done: Callable) -> void:
 	await _mine()
 	var r := await _ask("POST", path, JSON.stringify(body), "")

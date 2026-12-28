@@ -7,12 +7,12 @@ extends UiScreen
 ##     ( ID 만들기 ) (  로그인  )
 ##     닉네임                      정하지 않음 ›
 ##     지금 서버에 저장                 3분 전 ›
-##     …                                         new recovery code, log out, delete
+##     …                                         another password, new recovery code, log out, delete
 ##     (              닫기              )
 ##
 ## Every other view is a page of the same kind: words, fields, the button that does it right under them (so that the phone's keyboard,
 ## when it is up, leaves both to be seen), and the way back at the foot.
-##   make, login, recover, name, renew     fields
+##   make, login, recover, name, renew, repass     fields
 ##   code                                  the recovery code: shown this once, so only its own button leaves it
 ##   choose, sure                          two progresses, one stays: which; and what that means
 ##   logout, erase, erase2                 asked, and the last one twice
@@ -29,16 +29,17 @@ const PAD := 28.0
 const HEAD := 34
 const LINE := 38.0                    # from one line of body text to the next
 
-const TITLE := {&"home": "계정", &"make": "ID 만들기", &"login": "로그인", &"recover": "비밀번호 찾기", &"name": "닉네임", &"renew": "새 복구 코드", &"code": "복구 코드",
+const TITLE := {&"home": "계정", &"make": "ID 만들기", &"login": "로그인", &"recover": "비밀번호 찾기", &"name": "닉네임", &"renew": "새 복구 코드", &"repass": "비밀번호 바꾸기", &"code": "복구 코드",
 	&"choose": "기록 고르기", &"sure": "기록 고르기", &"logout": "로그아웃", &"erase": "계정 삭제", &"erase2": "정말 삭제할까요?"}
 ## The fields of a view, and the button under them.
-const FORM := {&"make": [&"id", &"pw"], &"login": [&"id", &"pw"], &"recover": [&"id", &"code", &"pw"], &"name": [&"nick"], &"renew": [&"pw"]}
-const DO := {&"make": "만들기", &"login": "로그인", &"recover": "비밀번호 바꾸고 로그인", &"name": "정하기", &"renew": "새 코드 받기"}
+const FORM := {&"make": [&"id", &"pw"], &"login": [&"id", &"pw"], &"recover": [&"id", &"code", &"pw"], &"name": [&"nick"], &"renew": [&"pw"], &"repass": [&"pw", &"new"]}
+const DO := {&"make": "만들기", &"login": "로그인", &"recover": "비밀번호 바꾸고 로그인", &"name": "정하기", &"renew": "새 코드 받기", &"repass": "바꾸기"}
 const SAY := {
 	&"make": "메일이나 전화번호는 묻지 않습니다. 비밀번호를 잊었을 때 쓸 복구 코드를 바로 다음에 보여 드립니다.",
 	&"login": "",
 	&"recover": "ID를 만들 때 받은 복구 코드를 넣고 새 비밀번호를 정합니다. 다른 휴대폰에서는 로그아웃됩니다.",
 	&"name": "랭킹에 이 이름으로 나옵니다. 한 주에 한 번 바꿀 수 있습니다.",
+	&"repass": "다른 휴대폰에서는 로그아웃됩니다. 복구 코드도 새것으로 바뀌어 바로 다음에 보여 드립니다.",
 	&"renew": "지금 쓰는 비밀번호를 넣으면 새 복구 코드를 드립니다. 전에 받은 코드는 못 쓰게 됩니다.",
 	&"logout": "기록을 서버에 저장한 뒤 이 휴대폰에서는 지웁니다. 같은 ID로 로그인하면 모두 돌아옵니다.",
 }
@@ -116,8 +117,7 @@ class Field:
 
 
 var _view: StringName = &"home"
-var _from: StringName = &""           # the page he came from and goes back to (setup: "back")
-var _args: Dictionary = {}
+var _alone: bool = false              # the page was opened for the nickname only: it leads back to where he came from
 var _fields: Dictionary = {}          # id -> Field
 var _waits: bool = false              # the server has been asked
 var _fault: String = ""
@@ -137,20 +137,20 @@ var _cards: Array[Rect2] = [Rect2(), Rect2()]
 var _b: Dictionary = {}               # id -> Btn
 
 
-## `args`: {"view": which (&"name": from the ranking), "back": the page to go back to, and what that one wants to know}
+## `args`: {"view": which (&"name": from the ranking)}
 func setup(args: Dictionary = {}) -> void:
-	_args = args
-	_from = args.get("back", &"")
+	_alone = args.get("view", &"") == &"name"
 	for row: Array in [[&"make", "ID 만들기"], [&"login", "로그인"], [&"alone", "ID 없이 계속하기"], [&"copy", "복사"], [&"paste", "붙여넣기"], [&"see", "보기"], [&"lost", "비밀번호를 잊었습니다"],
-			[&"phone", ""], [&"account", ""], [&"do", ""], [&"sync", "지금 서버에 저장"], [&"name", "닉네임"], [&"renew", "새 복구 코드 받기"], [&"logout", "로그아웃"], [&"erase", "계정 삭제"], [&"back", ""], [&"yes", ""]]:
+			[&"phone", ""], [&"account", ""], [&"do", ""], [&"sync", "지금 서버에 저장"], [&"name", "닉네임"], [&"repass", "비밀번호 바꾸기"], [&"renew", "새 복구 코드 받기"], [&"logout", "로그아웃"], [&"erase", "계정 삭제"], [&"back", ""], [&"yes", ""]]:
 		_b[row[0]] = add_button(row[0], row[1])
-	for id: StringName in [&"sync", &"name", &"renew", &"logout", &"erase"]:
+	for id: StringName in [&"sync", &"name", &"repass", &"renew", &"logout", &"erase"]:
 		_b[id].look = UiKit.Btn.ROW
 		_b[id].fs = UiKit.T_BODY + 2
 	for id: StringName in [&"paste", &"see", &"lost", &"copy"]:
 		_b[id].fs = UiKit.T_BODY
 	_field(&"id", "ID", "영문·숫자 4~16자", 16, LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS)
 	_field(&"pw", "비밀번호", "8자 이상", 64, LineEdit.KEYBOARD_TYPE_PASSWORD)
+	_field(&"new", "새 비밀번호", "8자 이상", 64, LineEdit.KEYBOARD_TYPE_PASSWORD)
 	_field(&"code", "복구 코드", "ABCD-EFGH-…", 40, LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS)
 	_field(&"nick", "닉네임", "한글·영문·숫자 2~10자", 10, LineEdit.KEYBOARD_TYPE_DEFAULT)
 	Net.changed.connect(_on_net)
@@ -197,7 +197,8 @@ func _go(view: StringName) -> void:
 
 
 func _open_form() -> void:
-	_fields[&"pw"].edit.secret = true
+	for id: StringName in [&"pw", &"new"]:
+		_fields[id].edit.secret = true
 	_b[&"see"].set_label("보기")
 	if _view == &"name":
 		_fields[&"nick"].edit.text = Net.nick
@@ -300,13 +301,13 @@ func _lay_home(y: float) -> void:
 		if Net.out:
 			rows.clear()
 		elif not guest:
-			rows.append_array([&"renew", &"logout"])
+			rows.append_array([&"repass", &"renew", &"logout"])
 		if not Net.out:
 			rows.append(&"erase")
 		_b[&"name"].set_value("%s ›" % (Net.nick if Net.nick != "" else "정하지 않음"), Net.nick == "")
 		_b[&"sync"].set_value((WAITING if _waits else _ago(Net.synced_at)) + " ›", _waits)
 		_b[&"sync"].enabled = not _waits
-		for id: StringName in [&"renew", &"logout", &"erase"]:
+		for id: StringName in [&"repass", &"renew", &"logout", &"erase"]:
 			_b[id].set_value("›", true)
 		for id in rows:
 			_show(id, Rect2(x + 4.0, y, w - 8.0, ROW_H))
@@ -340,7 +341,7 @@ func _lay_form(y: float) -> void:
 	for id: StringName in FORM[_view]:
 		var f: Field = _fields[id]
 		f.shown = true
-		var name: String = "새 비밀번호" if id == &"pw" and _view == &"recover" else f.label
+		var name: String = "새 비밀번호" if id == &"pw" and _view == &"recover" else "지금 비밀번호" if id == &"pw" and _view == &"repass" else f.label
 		_lines.append({"x": x + 4.0, "y": y, "s": name, "fs": UiKit.T_CAP, "col": UiKit.GREY, "heavy": false, "align": UiKit.L})
 		y += UiKit.T_CAP + 12.0
 		var beside := 0.0
@@ -391,8 +392,8 @@ func _lay_choose(y: float) -> void:
 		var name: String = "이 휴대폰" if i == 0 else String(Net.asked_login())
 		_lines.append({"x": r.position.x + 24.0, "y": ly, "s": name, "fs": UiKit.fit(name, UiKit.T_BTN, w - 96.0, false, UiKit.T_CAP), "col": UiKit.INK, "heavy": false, "align": UiKit.L})
 		ly += UiKit.T_BTN + 24.0
-		for row: Array in [["최고 기록", "랜드 %d · %d" % [sum.land, sum.stage] if sum.stage > 0 else "없음"], ["코인", TallyRows.num(sum.coins)], ["보석", TallyRows.num(sum.gems)], ["직업", "%d개" % sum.jobs],
-				["꾸미기", "%d개" % sum.skins], ["하던 판", "%d개" % sum.runs]]:
+		for row: Array in [["최고 기록", Land.label(sum.land) if sum.stage > 0 else "없음"], ["", "%s %d" % [UiKit.ROUND_WORD, sum.stage] if sum.stage > 0 else ""], ["코인", MetaArt.num(sum.coins)], ["보석", MetaArt.num(sum.gems)],
+				["직업", "%d개" % sum.jobs], ["꾸미기", "%d개" % sum.skins], ["저장된 게임", "%d개" % sum.runs]]:
 			_lines.append({"x": r.position.x + 24.0, "y": ly + 2.0, "s": row[0], "fs": UiKit.T_CAP, "col": UiKit.GREY, "heavy": false, "align": UiKit.L})
 			_lines.append({"x": r.end.x - 24.0, "y": ly, "s": row[1], "fs": UiKit.T_BODY, "col": UiKit.INK, "heavy": false, "align": UiKit.R})
 			ly += 44.0
@@ -421,13 +422,13 @@ func _lay_question(y: float) -> void:
 		&"erase":
 			var sum := Cloud.summary(Cloud.build(""))
 			y = _say(y, "이 계정의 모든 것이 서버와 이 휴대폰에서 지워집니다. 되돌릴 수 없습니다.", UiKit.T_BODY, UiKit.INK) + 14.0
-			for line: String in ["코인 %s, 보석 %s" % [TallyRows.num(sum.coins), TallyRows.num(sum.gems)], "직업 %d개, 꾸미기 %d개" % [sum.jobs, sum.skins], "랜드 기록과 도감, 퀘스트, 시즌", "하던 판 %d개" % sum.runs if sum.runs > 0 else "", "랭킹 기록과 닉네임"]:
+			for line: String in ["코인 %s, 보석 %s" % [MetaArt.num(sum.coins), MetaArt.num(sum.gems)], "직업 %d개, 꾸미기 %d개" % [sum.jobs, sum.skins], "랜드 기록과 도감, 퀘스트, 시즌", "저장된 게임 %d개" % sum.runs if sum.runs > 0 else "", "랭킹 기록과 닉네임"]:
 				y = _say(y, "–  " + line) if line != "" else y
 			if sum.paid:
 				y = _say(y + 12.0, "결제해서 얻은 것도 함께 지워집니다.", UiKit.T_BODY, UiKit.INK)
 			yes = "삭제하기"
 		&"erase2":
-			y = _say(y, "%s 지우면 되살릴 수 없습니다." % ("ID %s와 모든 기록을" % Net.login if Net.login != "" else "모든 기록을"), UiKit.T_BODY, UiKit.INK)
+			y = _say(y, "%s 지우면 되살릴 수 없습니다." % ("%s 계정의 모든 기록을" % Net.login if Net.login != "" else "모든 기록을"), UiKit.T_BODY, UiKit.INK)
 			yes = "모두 지우기"
 	if _fault != "":
 		_say(y + 14.0, _fault, UiKit.T_BODY, UiKit.INK)
@@ -546,13 +547,14 @@ func tapped(pos: Vector2) -> void:
 
 func pressed_button(id: StringName) -> void:
 	match id:
-		&"make", &"login", &"name", &"renew", &"logout", &"erase":
+		&"make", &"login", &"name", &"repass", &"renew", &"logout", &"erase":
 			_go(id)
 		&"lost":
 			_go(&"recover")
 		&"see":
 			var e: LineEdit = _fields[&"pw"].edit
 			e.secret = not e.secret
+			_fields[&"new"].edit.secret = e.secret
 			_b[&"see"].set_label("보기" if e.secret else "숨기기")
 			queue_redraw()
 		&"paste":
@@ -603,7 +605,7 @@ func _leave() -> void:
 		return
 	match _view:
 		&"home":
-			ui.open_title()
+			ui.leave_page()
 		&"code":
 			_code = ""
 			_go(&"home" if _two.is_empty() else &"choose")
@@ -621,7 +623,9 @@ func _leave() -> void:
 
 
 func _done_with_name() -> void:
-	if _from == &"" or not ui.open_page(_from, _args):
+	if _alone:
+		ui.leave_page()
+	else:
 		_go(&"home")
 
 
@@ -666,10 +670,13 @@ func _submit() -> void:
 			&"code": bad = "" if _fields[&"code"].words().replace("-", "").replace(" ", "").length() == 20 else "code_form"
 			&"nick": bad = "" if RegEx.create_from_string("^[가-힣A-Za-z0-9]{2,10}$").search(_fields[&"nick"].words()) != null else "name_form"
 			&"pw":
-				if _view in [&"login", &"renew"]:
+				if _view in [&"login", &"renew", &"repass"]:
 					bad = "empty" if pw == "" else ""
 				else:
 					bad = "short_password" if pw.length() < 8 else "weak_password" if pw.to_lower() == id.to_lower() else ""
+			&"new":
+				var other: String = _fields[&"new"].edit.text
+				bad = "short_password" if other.length() < 8 else "weak_password" if other.to_lower() == Net.login.to_lower() else ""
 	if bad != "":
 		_fault = FAULT[bad]
 		Sfx.play(&"ui_deny", 0.6)
@@ -681,6 +688,7 @@ func _submit() -> void:
 	match view:
 		&"make": Net.make_id(id, pw, _on_entered)
 		&"renew": Net.make_id(Net.login, pw, _on_entered)
+		&"repass": Net.new_password(pw, _fields[&"new"].edit.text, _on_entered)
 		&"login": Net.log_in(id, pw, _on_entered)
 		&"recover": Net.recover(id, _fields[&"code"].words(), pw, _on_entered)
 		&"name": Net.rename(_fields[&"nick"].words(), _on_named)
@@ -696,8 +704,10 @@ func _on_entered(res: Dictionary) -> void:
 	if not res.ok and _code == "":
 		_failed(res)
 		return
-	_said = "ID를 만들었습니다." if view == &"make" else "새 복구 코드를 받았습니다." if view == &"renew" else "로그인했습니다."
-	if not res.ok:
+	_said = "ID를 만들었습니다." if view == &"make" else "새 복구 코드를 받았습니다." if view == &"renew" else "비밀번호를 바꿨습니다." if view == &"repass" else "로그인했습니다."
+	if not res.ok and view == &"repass":
+		_said = "비밀번호를 바꾸지 못했습니다. 복구 코드만 새것으로 바뀌었습니다."
+	elif not res.ok:
 		_said = "비밀번호를 바꿨습니다. 새 비밀번호로 로그인해 주세요."
 	_b[&"copy"].set_label("복사")
 	Sfx.play(&"ui_flip", 0.6)
@@ -740,7 +750,7 @@ func _failed(res: Dictionary) -> void:
 	var word := String(res.get("error", "server"))
 	match word:
 		"wrong":
-			_fault = "ID나 복구 코드가 맞지 않습니다." if _view == &"recover" else "비밀번호가 맞지 않습니다." if _view == &"renew" else "ID나 비밀번호가 맞지 않습니다."
+			_fault = "ID나 복구 코드가 맞지 않습니다." if _view == &"recover" else "비밀번호가 맞지 않습니다." if _view in [&"renew", &"repass"] else "ID나 비밀번호가 맞지 않습니다."
 		"slow_down":
 			_fault = "너무 자주 시도했습니다. %s 뒤에 다시 해 주세요." % Cal.left_word(Acct._int(res.get("wait", 60))).trim_suffix(" 남음")
 		"name_soon":
