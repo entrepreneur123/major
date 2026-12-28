@@ -1214,11 +1214,18 @@ func _live(runs: int, stage: int, skins_first: bool, with_ads: bool = false) -> 
 	return out
 
 
-## The character he saves his coins for: the cheapest one whose quest he has not done.
+## The character he saves his coins for: the cheapest one whose quest he has not done, and of two at the same price the one whose quest
+## is further from done (both stand on its page).
 func _cheapest() -> StringName:
 	var got: StringName = &""
+	var least := INF
 	for id: StringName in Chars.QUEST:
-		if not Chars.open(id) and not Chars.quest_done(id) and (got == &"" or int(Chars.price(id)[1]) < int(Chars.price(got)[1])):
+		if Chars.open(id) or Chars.quest_done(id):
+			continue
+		var at := Chars.quest_at(id)
+		var much := float(Chars.price(id)[1]) + float(at[0]) / float(at[1])
+		if much < least:
+			least = much
 			got = id
 	return got
 
@@ -1241,7 +1248,7 @@ func _econ() -> void:
 	print("ECON %-9s %s" % ["", "  ".join(all.keys())])
 	for id in ids:
 		print("ECON %-9s %s" % [id, "   ".join(all.values().map(func(o: Dictionary) -> String: return _when(o.quest, id)))])
-	print("ECON the day on which he has saved the COINS for it, when he buys the cheapest one whose quest is not done yet")
+	print("ECON the day on which he has saved the COINS for it, when he buys the cheapest one whose quest is furthest from done")
 	for id in ids:
 		print("ECON %-9s %s" % [id, "   ".join(all.values().map(func(o: Dictionary) -> String: return _when(o.coin, id)))])
 	for k: String in all:

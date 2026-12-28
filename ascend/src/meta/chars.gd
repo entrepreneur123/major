@@ -10,25 +10,26 @@ class_name Chars
 ##
 ## A quest counts from the first start, whether its page was ever opened or not. What it counts is in Quests (EVENTS).
 
-## The prices (store_check --sc=econ): one run a day to stage 20 brings about 1,000 coins and 28 gems a day. A 희귀 one is three days of coins
-## (its quest takes two to five days), an 영웅 one eight (the quests: one to three weeks), the first 프리즘 one a month of free gems.
+## The prices (store_check --sc=econ): one run a day to stage 20 (ten minutes) brings about 1,100 coins and 34 gems a day. A 희귀 one is three
+## days of coins (its quest takes five to seven days), an 영웅 one a week (the quests: three to five weeks), the first 프리즘 one three weeks of
+## free gems. Who plays three such runs a day has the quests done in a third of that.
 const PRICE := {Rarity.RARE: [Acct.COIN, 3000], Rarity.EPIC: [Acct.COIN, 8000], Rarity.PRISM: [Acct.GEM, 900]}
 const FIRST := &"knight"
 
 ## job -> its quest: what is counted, how many, and the words. "best": it is the highest value, not the sum.
-## How long they take follows from what was measured (the table in Quests): a 희귀 one 1 to 3 hours of play, an 영웅 one 5 to 12; all of
+## How long they take follows from what was measured (the table in Quests): a 희귀 one about an hour of play, an 영웅 one 4 to 6; all of
 ## them count from the first run on, side by side. Each can be done with the four free jobs. Two ask how good he is and not how long
 ## he plays: carp wants land 1 to its end once, tamer land 2, which three jobs at stage 30 open (Land.GATE).
 const QUEST := {
-	&"archer": {"ev": "clean", "of": 40, "text": "스테이지 5부터, 한 대도 맞지 않고 40번 깨기"},
-	&"pirate": {"ev": "boss", "of": 25, "text": "보스 스테이지 25번 깨기"},
-	&"medic": {"ev": "low", "of": 20, "text": "체력 30% 아래로 스테이지 20번 깨기"},
-	&"fireman": {"ev": "fast", "of": 60, "text": "스테이지 5부터, 20초 안에 60번 깨기"},
-	&"fisher": {"ev": "kill", "of": 5000, "text": "적 5,000마리 잡기"},
-	&"ninja": {"ev": "clean", "of": 200, "text": "스테이지 5부터, 한 대도 맞지 않고 200번 깨기"},
+	&"archer": {"ev": "clean", "of": 30, "text": "스테이지 5부터, 한 대도 맞지 않고 30번 깨기"},
+	&"pirate": {"ev": "boss", "of": 20, "text": "보스 스테이지 20번 깨기"},
+	&"medic": {"ev": "low", "of": 12, "text": "체력 30% 아래로 스테이지 12번 깨기"},
+	&"fireman": {"ev": "fast", "of": 20, "text": "스테이지 5부터, 20초 안에 20번 깨기"},
+	&"fisher": {"ev": "kill", "of": 3500, "text": "적 3,500마리 잡기"},
+	&"ninja": {"ev": "clean", "of": 150, "text": "스테이지 5부터, 한 대도 맞지 않고 150번 깨기"},
 	&"mage": {"ev": "prism", "of": 30, "text": "프리즘 증강 30장 고르기"},
-	&"axe": {"ev": "boss", "of": 120, "text": "보스 스테이지 120번 깨기"},
-	&"driver": {"ev": "stage", "of": 800, "text": "스테이지 800번 깨기"},
+	&"axe": {"ev": "boss", "of": 90, "text": "보스 스테이지 90번 깨기"},
+	&"driver": {"ev": "stage", "of": 600, "text": "스테이지 600번 깨기"},
 	&"carp": {"ev": "reach1", "of": 30, "best": true, "text": "랜드 1에서 스테이지 30까지 가기"},
 	&"tamer": {"ev": "reach2", "of": 10, "best": true, "text": "랜드 2에서 스테이지 10까지 가기"},
 }
