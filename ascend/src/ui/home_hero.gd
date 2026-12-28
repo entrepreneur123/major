@@ -7,13 +7,14 @@ extends Control
 ## a figure that jerks would show every one of them.
 ##
 ## The gestures are the game's own, without what they do to a fight: no player is there, so their "events" (sounds, dust, a card
-## thrown) and "on_start" are left out. A job that cannot be shown so stays with what is in LIKES_NOT.
+## thrown) and "on_start" are left out. An opening that is nothing without them is not made here (NO_OPEN).
 
-const FIRST := 0.55                  # seconds until he takes his place
+const FIRST := 1.2                   # seconds until he takes his place: by then the page reads what it still has to (Ui: 0.9), ...
+const READY := 0.3                   # ... and he does so when that is done, not in the middle of it
 const EVERY := Vector2(6.5, 10.5)    # ... and between two gestures
 const INTO := 0.12                   # from what he was doing into the gesture and out of it
 const HALO := 5.0                    # the white edge that keeps him off the place he stands in, px at scale 1
-const LIKES_NOT: Array[StringName] = [&"chain"]     # (his weight flies by where it was in the fight before; he has a swing of his own while he stands)
+const NO_OPEN: Array[StringName] = [&"chain"]     # (his weight goes round his head by itself then, and only a real player has one that does)
 
 const DAB := 17                      # points of his shadow
 const SHADE := Color(0.07, 0.07, 0.09, 0.13)
@@ -70,7 +71,7 @@ func has(p: Vector2) -> bool:
 
 
 func gesture(a: Dictionary) -> void:
-	if a.is_empty() or job.id in LIKES_NOT:
+	if a.is_empty():
 		return
 	act = a
 	_act_t = 0.0
@@ -79,7 +80,11 @@ func gesture(a: Dictionary) -> void:
 
 
 func _process(delta: float) -> void:
-	if job == null or G.world.paused:
+	if job == null:
+		return
+	if G.world.paused:
+		if act.is_empty():
+			_next = maxf(_next, _t + READY)
 		return
 	step(delta)
 	queue_redraw()
@@ -88,7 +93,7 @@ func _process(delta: float) -> void:
 func step(dt: float) -> void:
 	_t += dt
 	if act.is_empty() and _t >= _next:
-		gesture(job.win_clip() if _opened and _rng.randf() < 0.7 else job.open_clip())
+		gesture(job.win_clip() if job.id in NO_OPEN or (_opened and _rng.randf() < 0.7) else job.open_clip())
 		_opened = true
 		_next = _t + _rng.randf_range(EVERY.x, EVERY.y)
 	if act.is_empty():
