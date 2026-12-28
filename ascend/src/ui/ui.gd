@@ -222,8 +222,8 @@ func open_title() -> void:
 		start_game()
 		return
 	G.world.paused = false               # the codex and the wardrobe rest the world while they are up
-	# the title sits on the empty court with the bare figure idling: make sure the world is that
-	if G.dir != null and (G.dir.phase != Director.Phase.IDLE or G.player == null or G.player.job == null):
+	# the title sits on the empty court with the chosen character idling: make sure the world is that
+	if G.dir != null and (G.dir.phase != Director.Phase.IDLE or G.player == null or G.player.job == null or G.player.job.id != Chars.chosen()):
 		G.dir.to_title()
 	if not Save.has_run() and not Save.saved().is_empty():
 		Save.use_slot(Save.saved()[0])   # (the run that was played is over: the page speaks of the next one that waits)

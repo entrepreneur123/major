@@ -14,6 +14,7 @@ extends Node
 ##   --rc=old     runs saved before the lands (no word of all this in them) and broken ones load
 ##   --rc=foes    every kind of enemy (--rc-from, --rc-n: a part of them): left in the middle of its attack, while it recovers from
 ##                it, and when all is quiet: a wait, an open moment, a full belly, a stolen skill go on as they were
+##   --rc=slot    three runs side by side, each left in the middle of a fight, then taken up in another order: each is exactly its own
 ##   --rc=twice   the same in a second process, as the phone does it; a killed app loses AUTOSAVE seconds at most
 ## Prints CHECK ok|FAIL <case> | <what> (only the FAILs without --rc-all) and at the end CHECK_SUM resume ok=.. fail=..
 
@@ -63,7 +64,7 @@ const ALLOW: Array[Array] = [
 	["round\\.(round_show|_met|_phase_t|_save_t)([.#].*)?", "the show of the round's start; the next store", "012"],
 	["extra\\..*", "nodes that draw something: what they stand for is in the keeps, and is compared there", "012"],
 	["round\\.champ_ref", "(it is dead)", "012"],
-	["hero\\.vars\\.growth\\.(mods_n|fx_frame|fx_n)", "what its levels were worked out for, its last spark", "012"],
+	["hero\\.vars\\.growth\\.(mods_n|fx_frame|fx_n|cue_at)(\\..*)?", "what its levels were worked out for, its last sparks", "012"],
 	["hero\\.vars\\.aloft([.#].*)?", "(Player.aloft) what was in the air was given back", "012"],
 	["hero\\.vars\\.ls_stage|hero\\._ls_round", "life steal counts for this round alone: 0 healed is 0 healed", "012"],
 	["hero\\._ls_t", "the second his life steal is counted by begins anew a step sooner or later", "12"],
@@ -233,8 +234,9 @@ func _go(n: int = 1) -> void:
 		_w._step(STEP)
 
 
-func _run(job: StringName, stage: int, grant: String = "", form: String = "") -> void:
+func _run(job: StringName, stage: int, grant: String = "", form: String = "", slot: int = 0) -> void:
 	G.ui.go_title()
+	Save.use_slot(slot)                          # (0: it stays where the home page has turned to)
 	G.args["grant"] = grant
 	if form != "":
 		G.args["form"] = form
@@ -870,6 +872,42 @@ func _rc_twice() -> void:
 	_second("killed", {"id": "killed", "t": _d.stage_time})
 
 
+## What a run leaves behind in a game that stays open, and nobody reads: it is another one's here, or nobody's.
+func _drop_rests(a: Dictionary, b: Dictionary) -> void:
+	for k: String in a.keys() + b.keys():
+		if k.begins_with("round._hand") or k.begins_with("round.start_") or k.begins_with("hero._go.") or k in ["hero._foot_rt", "hero._mo.ready"]:
+			a.erase(k)
+			b.erase(k)
+
+
+func _rc_slot() -> void:
+	for n in range(1, Save.SLOTS + 1):
+		Save.drop_slot(n)
+	var rows: Array = [["mage", 15, "fire", "prism:orbit,prism:stones"], ["hacker", 14, "", "legacy:pirate:keg,prism:bomb"], ["tamer", 16, "", "stat:shell:2,prism:piano"]]
+	var was: Array[Dictionary] = []
+	for i in rows.size():
+		var at: Array = rows[i]
+		_run(StringName(at[0]), at[1], at[3], at[2], i + 1)
+		_yes("slot %d" % (i + 1), "%s is in the middle of a fight" % at[0], await _until(_moment.bind("between")))
+		_seen_again()
+		was.append(_snap())
+		_leave()
+	for n: int in [2, 3, 1]:
+		_d.to_title()
+		Save.use_slot(n)
+		Save._load_run()
+		var id := "slot %d %s" % [n, rows[n - 1][0]]
+		_yes(id, "it is taken up again", _d.resume_run())
+		G.ui._resume_t = -1.0
+		_w.time_scale = 1.0
+		var now := _snap()
+		_drop_rests(was[n - 1], now)
+		_same(id, was[n - 1], now, 0)
+		G.bot_node.set("_idle", false)
+		_go(120)
+		_yes(id, "and goes on", _p.dead or _d.stage_time > 0.0)
+
+
 func _second(id: String, d: Dictionary) -> void:
 	var f := FileAccess.open("user://rc_second.txt", FileAccess.WRITE)
 	f.store_string(var_to_str(d))
@@ -893,10 +931,7 @@ func _rc_second() -> void:
 	_yes(d.id, "it stands in the fight", _d.phase == Director.Phase.FIGHT)
 	if d.has("was"):
 		var now := _snap()
-		for k: String in (d.was as Dictionary).keys() + now.keys():     # what a run leaves behind in a game that stays open, and nobody reads
-			if k.begins_with("round._hand") or k.begins_with("round.start_") or k.begins_with("hero._go.") or k in ["hero._foot_rt", "hero._mo.ready"]:
-				d.was.erase(k)
-				now.erase(k)
+		_drop_rests(d.was, now)
 		# (the world eases in on the real clock: on a busy machine a step or two of it are over before this looks)
 		_same(d.id, d.was, now, 0 if is_equal_approx(_d.stage_time, float(d.was.get("round.stage_time", -1.0))) else 1)
 	else:

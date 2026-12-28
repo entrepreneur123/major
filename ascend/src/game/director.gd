@@ -188,6 +188,8 @@ var _picked: bool = false             # this round's pick is made (what a checkp
 ## `from`: 1, or Land.SKIP in a land that was finished before — then the card screens of the stages before it
 ## come one after the other and the first fight is that stage's.
 func start_run(from: int = 1) -> void:
+	if Save.has_run():
+		Acct.end_run(String(Save.run.get("rid", "")))
 	Save.clear_run()                  # a new run takes the place (Save.slot) of what was there
 	G.new_seed()                      # every run deals its own cards, also the second one of a session
 	_reset()
@@ -247,11 +249,12 @@ func resume_run() -> bool:
 	from_stage = clampi(int(d.get("from", 1)), 1, Land.STAGES)
 	var then: Variant = d.get("began")
 	began = then if then is Dictionary else _land_now()
-	coins = maxi(0, int(d.get("coins", 0)))
 	revived = bool(d.get("revived", false))
 	rid = String(d.get("rid", ""))
 	if rid == "":
-		rid = Acct.new_id()           # (a run from before 0.14)
+		rid = Acct.new_id()           # (a run from before 0.14: it keeps this name from here on, or a stage could pay it twice)
+		Save.patch_run({"rid": rid})
+	coins = maxi(maxi(0, int(d.get("coins", 0))), int(Acct.run_paid(rid)[1]))      # (cut off right after a win: paid, but not yet written here)
 	run_time = maxf(0.0, float(d.get("time", 0.0)))
 	Tally.unpack(d.get("tally", {}))
 	p.kills = maxi(0, int(d.get("kills", 0)))
@@ -376,7 +379,7 @@ func save_on_leave(aside: bool = false) -> void:
 	var now := {
 		"hp": minf(float(Save.run.get("hp", 1.0)), hp_now) if fight.is_empty() else hp_now, "fight": fight, "spent": _spent(),
 		"time": run_time, "kills": p.kills, "combo": p.best_combo,
-		"tally": Tally.pack(), "coins": coins, "revived": revived,
+		"tally": Tally.pack(), "coins": coins, "revived": revived, "hurt": hurt_n, "kills_then": _kills_then,
 	}
 	if not fight.is_empty():             # (at the face-off the round's start has given its things already: it gives them again)
 		now.merge({"keep": p.pack_keeps(), "now": G.t, "rng": _dice()})
@@ -385,9 +388,10 @@ func save_on_leave(aside: bool = false) -> void:
 		print("SAVETEST leave stage=%d foes=%d %s" % [stage, (fight.get("foes", []) as Array).size(), _digest()])
 
 
-## Back to the title: an empty arena with the bare figure idling.
+## Back to the title: an empty arena with the character he has chosen idling.
 func to_title() -> void:
 	_reset()
+	world.player.set_job(JobDB.create(Chars.chosen()))
 	phase = Phase.IDLE
 	world.set_stage(0)
 	world.player.input_locked = true
@@ -535,8 +539,8 @@ func _begin_stage(n: int) -> void:
 	_real_boss = false
 	_round = deck.round_kind(n)
 	_picked = false
-	hurt_n = 0
-	_kills_then = world.player.kills
+	hurt_n = int(_resume.get("hurt", 0))      # (a stage taken up again goes on with the blows he had taken in it and the enemies he had beaten)
+	_kills_then = int(_resume.get("kills_then", world.player.kills))
 	if _round == Cfg.Round.JOB and not _resume.get("picked", false):
 		_take_job()
 		return
@@ -1421,7 +1425,8 @@ func _note_progress() -> void:
 	var had := Save.gate_jobs(Land.cur).size()
 	coins += Quests.stage_won({
 		"land": Land.cur, "stage": stage, "job": id, "boss": Cfg.is_boss_stage(stage), "time": stage_time, "hurt": hurt_n,
-		"hp": p.hp / maxf(p.max_hp, 1.0), "kills": p.kills - _kills_then, "combo": _round_combo, "best": int(began.get("best", 0)),
+		"hp": p.hp / maxf(p.max_hp, 1.0), "kills": p.kills - _kills_then, "combo": _round_combo, "rid": rid,
+		"best": Save.reached(Land.cur) + (1 if Save.land_done(Land.cur) else 0),      # (now, not when the run began: there may be another run beside it)
 	})
 	Save.note_stage(Land.cur, id, stage)
 	var now := Save.gate_jobs(Land.cur).size()
@@ -1675,7 +1680,7 @@ func _show_result() -> void:
 		"stage": stage, "time": run_time, "kills": p.kills, "best_combo": p.best_combo, "picks": picks,
 		"job": p.job.name if p.job != null else "", "job_id": p.job.id if p.job != null else &"",
 		"land": Land.cur, "from": from_stage, "began": began, "won": won, "late": timed_out,
-		"coins": coins, "revived": revived, "rid": rid,
+		"coins": coins, "revived": revived, "rid": rid, "rest": 0 if won else p.kills - _kills_then,
 	}
 	Quests.run_over(res)
 	Save.flush()

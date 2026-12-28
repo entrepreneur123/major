@@ -46,6 +46,7 @@ extends Node
 ##   keep         {card id: number} what a card has used up or still owes (Player.keep)
 ##   at           unix time of the save
 ##   coins        what the run has earned so far (paid already: for its result page)
+##   hurt, kills_then   the blows he has taken in this stage, and the enemies beaten before it (left in a fight: the quests count on)
 ##   revived      he was stood up again once (Director)
 ##   rid          the run's own name: Acct.d.ended says which are over, so no copy of it is taken up anywhere
 
@@ -540,6 +541,9 @@ func store_run(data: Dictionary, aside: bool = false) -> void:
 	if aside:
 		_writing = WorkerThreadPool.add_task(func() -> void: _written = _save(cf, path))
 		return
+	# (the account first: what the run has earned is on the disk before the run says that it is past it. Cut off between the two, he
+	# fights the stage again and it does not pay twice: Acct "paid". And once more, if there was no room and the run has made some.)
+	flush()
 	run_stored = _save(cf, path)
 	flush()
 

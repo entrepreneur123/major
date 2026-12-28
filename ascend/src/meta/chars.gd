@@ -14,16 +14,19 @@ const PRICE := {Rarity.RARE: [Acct.COIN, 3000], Rarity.EPIC: [Acct.COIN, 6000], 
 const FIRST := &"knight"
 
 ## job -> its quest: what is counted, how many, and the words. "best": it is the highest value, not the sum.
+## How long they take follows from what was measured (the table in Quests): a 희귀 one 1 to 3 hours of play, an 영웅 one 5 to 12; all of
+## them count from the first run on, side by side. Each can be done with the four free jobs. Two ask how good he is and not how long
+## he plays: carp wants land 1 to its end once, tamer land 2, which three jobs at stage 30 open (Land.GATE).
 const QUEST := {
-	&"archer": {"ev": "clean", "of": 10, "text": "한 대도 맞지 않고 스테이지 10번 깨기"},
-	&"pirate": {"ev": "boss", "of": 8, "text": "두목 스테이지 8번 깨기"},
-	&"medic": {"ev": "low", "of": 3, "text": "체력이 30% 아래로 남은 채 스테이지 3번 깨기"},
-	&"fireman": {"ev": "fast", "of": 15, "text": "스테이지를 20초 안에 15번 깨기"},
-	&"fisher": {"ev": "kill", "of": 1000, "text": "적 1,000마리 잡기"},
-	&"ninja": {"ev": "clean", "of": 60, "text": "한 대도 맞지 않고 스테이지 60번 깨기"},
-	&"mage": {"ev": "prism", "of": 12, "text": "프리즘 증강 12장 고르기"},
-	&"axe": {"ev": "boss", "of": 40, "text": "두목 스테이지 40번 깨기"},
-	&"driver": {"ev": "stage", "of": 250, "text": "스테이지 250번 깨기"},
+	&"archer": {"ev": "clean", "of": 40, "text": "한 대도 맞지 않고 스테이지 40번 깨기"},
+	&"pirate": {"ev": "boss", "of": 25, "text": "보스 스테이지 25번 깨기"},
+	&"medic": {"ev": "low", "of": 20, "text": "체력 30% 아래로 스테이지 20번 깨기"},
+	&"fireman": {"ev": "fast", "of": 60, "text": "스테이지를 20초 안에 60번 깨기"},
+	&"fisher": {"ev": "kill", "of": 5000, "text": "적 5,000마리 잡기"},
+	&"ninja": {"ev": "clean", "of": 200, "text": "한 대도 맞지 않고 스테이지 200번 깨기"},
+	&"mage": {"ev": "prism", "of": 30, "text": "프리즘 증강 30장 고르기"},
+	&"axe": {"ev": "boss", "of": 120, "text": "보스 스테이지 120번 깨기"},
+	&"driver": {"ev": "stage", "of": 800, "text": "스테이지 800번 깨기"},
 	&"carp": {"ev": "reach1", "of": 30, "best": true, "text": "랜드 1에서 스테이지 30까지 가기"},
 	&"tamer": {"ev": "reach2", "of": 10, "best": true, "text": "랜드 2에서 스테이지 10까지 가기"},
 }
@@ -43,14 +46,14 @@ static func owned() -> int:
 ## The one he plays with.
 static func chosen() -> StringName:
 	var id := StringName(Acct.d.job)
-	return id if JobDB.exists(id) and open(id) else FIRST
+	return id if id in JobDB.playable() and open(id) else FIRST
 
 
 static func choose(id: StringName) -> void:
-	if not open(id) or id == chosen():
+	if not open(id) or id == chosen() or not id in JobDB.playable():
 		return
 	Acct.d.job = String(id)
-	Acct.d.job_at = Cal.now()
+	Acct.d.job_at = maxi(Cal.now(), int(Acct.d.job_at) + 1)      # (a clock that was set back: it is still the later choice)
 	Save.write()
 	Acct.changed.emit()
 
@@ -116,7 +119,7 @@ static func claim(id: StringName) -> bool:
 	return true
 
 
-## How one gets it, in a line: "퀘스트 · 두목 스테이지 8번 깨기 (3 / 8)", "상점에서만 삽니다 · 보석 900".
+## How one gets it, in a line: "퀘스트 · 보스 스테이지 25번 깨기 (3 / 25)", "상점에서만 삽니다 · 보석 900".
 static func quest_line(id: StringName) -> String:
 	if open(id):
 		return ""

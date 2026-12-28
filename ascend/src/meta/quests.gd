@@ -23,24 +23,34 @@ const COIN_BASE := 8                  # a stage pays this and its own number ...
 const COIN_LAND := 0.5                # ... half as much again for every land further on
 const COIN_NEW := 2                   # and so many times that when it is further than he had ever been there
 
+# --- how much is asked --------------------------------------------------------------------------------------
+# Measured (tools/meta_rate.py: eight whole bot runs each in land 1, a weak and a good player; an hour = the fights, the faces before
+# them, the cards and the way back to the home page):
+#                  stage   kill  boss  clean  fast  low  prism  run     a run
+#     skill 0.35     124   2970    18     31    55   16      1    12     5 min, to stage 10
+#     skill 0.7       97   3250    19     24    19    8      8     3    19 min, to stage 20 .. 50
+# All three of a day count at once while he plays, so each of them is about the same stretch of play: 20 to 30 minutes. The week's are
+# five such days, some 2 hours. What a weak and a good player do at very different rates (fast, prism, run) lies between the two: who
+# always falls at stage 10 hardly ever sees a prism, and waits long for that one.
 const DAILY: Array[Dictionary] = [
-	{"id": "stage", "ev": "stage", "of": 15, "text": "스테이지 15번 깨기"},
-	{"id": "kill", "ev": "kill", "of": 300, "text": "적 300마리 잡기"},
-	{"id": "boss", "ev": "boss", "of": 3, "text": "두목 스테이지 3번 깨기"},
-	{"id": "clean", "ev": "clean", "of": 2, "text": "한 대도 맞지 않고 스테이지 2번 깨기"},
-	{"id": "fast", "ev": "fast", "of": 3, "text": "스테이지를 20초 안에 3번 깨기"},
+	{"id": "stage", "ev": "stage", "of": 40, "text": "스테이지 40번 깨기"},
+	{"id": "kill", "ev": "kill", "of": 1000, "text": "적 1,000마리 잡기"},
+	{"id": "boss", "ev": "boss", "of": 6, "text": "보스 스테이지 6번 깨기"},
+	{"id": "clean", "ev": "clean", "of": 8, "text": "한 대도 맞지 않고 스테이지 8번 깨기"},
+	{"id": "fast", "ev": "fast", "of": 10, "text": "스테이지를 20초 안에 10번 깨기"},
 	{"id": "prism", "ev": "prism", "of": 2, "text": "프리즘 증강 2장 고르기"},
 	{"id": "run", "ev": "run", "of": 2, "text": "판 2번 끝까지 하기"},
 ]
 const WEEKLY: Array[Dictionary] = [
-	{"id": "stage", "ev": "stage", "of": 80, "text": "스테이지 80번 깨기"},
-	{"id": "kill", "ev": "kill", "of": 1500, "text": "적 1,500마리 잡기"},
-	{"id": "boss", "ev": "boss", "of": 15, "text": "두목 스테이지 15번 깨기"},
-	{"id": "clean", "ev": "clean", "of": 12, "text": "한 대도 맞지 않고 스테이지 12번 깨기"},
-	{"id": "jobs", "ev": "jobs", "of": 3, "text": "서로 다른 직업 3개로 판 끝내기"},
+	{"id": "stage", "ev": "stage", "of": 200, "text": "스테이지 200번 깨기"},
+	{"id": "kill", "ev": "kill", "of": 6000, "text": "적 6,000마리 잡기"},
+	{"id": "boss", "ev": "boss", "of": 30, "text": "보스 스테이지 30번 깨기"},
+	{"id": "clean", "ev": "clean", "of": 45, "text": "한 대도 맞지 않고 스테이지 45번 깨기"},
+	{"id": "jobs", "ev": "jobs", "of": 4, "text": "서로 다른 직업 4개로 판 끝내기"},      # (four are free: nobody has to own more)
 	{"id": "prism", "ev": "prism", "of": 10, "text": "프리즘 증강 10장 고르기"},
 ]
 const ASKED := 3
+const JOB_MARK := "j_"                # among what the week has "got": a job a run was ended with
 const DAILY_PAY := {"coin": 150, "gem": 5, "xp": 40}
 const WEEKLY_PAY := {"coin": 600, "gem": 20, "xp": 150}
 const STAGE_XP := 3                   # what a won stage is worth to the season
@@ -50,9 +60,9 @@ const FEATS: Array[Dictionary] = [
 	{"id": "reach2", "ev": "reach2", "best": true, "steps": [10, 20, 30, 40, 50], "gem": [30, 40, 60, 100, 200], "text": "랜드 2 스테이지 %s까지 가기"},
 	{"id": "stage", "ev": "stage", "steps": [50, 200, 600, 1500, 4000], "gem": [20, 30, 50, 80, 150], "text": "스테이지 %s번 깨기"},
 	{"id": "kill", "ev": "kill", "steps": [1000, 5000, 20000, 60000, 150000], "gem": [20, 30, 50, 80, 150], "text": "적 %s마리 잡기"},
-	{"id": "boss", "ev": "boss", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "text": "두목 스테이지 %s번 깨기"},
+	{"id": "boss", "ev": "boss", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "text": "보스 스테이지 %s번 깨기"},
 	{"id": "clean", "ev": "clean", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "text": "한 대도 맞지 않고 스테이지 %s번 깨기"},
-	{"id": "prism", "ev": "prism", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "text": "프리즘 증강 %s장 고르기"},
+	{"id": "prism", "ev": "prism", "steps": [5, 20, 60, 150, 400], "gem": [20, 30, 50, 80, 150], "text": "프리즘 증강 %s장 고르기"},
 	{"id": "chars", "ev": "", "steps": [6, 9, 12, 15, 18], "gem": [20, 40, 60, 100, 200], "text": "직업 %s개 모으기"},
 ]
 
@@ -60,8 +70,12 @@ const FEATS: Array[Dictionary] = [
 # --- what happens ------------------------------------------------------------------------------------------
 
 ## The Director: a stage is won. Returns the coins it paid. info: land, stage, job, boss, time, hurt (blows taken), hp (0..1), kills,
-## combo, best (how far the land was before this run).
+## combo, best (how far the land has been got to; past its last stage when that is won), rid (the run's name).
+## A stage of a run pays and counts once: a phone that was cut off right after the win fights it again (Acct "paid").
 static func stage_won(info: Dictionary) -> int:
+	var rid := String(info.get("rid", ""))
+	if rid != "" and int(info.stage) <= int(Acct.run_paid(rid)[0]):
+		return 0
 	note(&"stage", 1)
 	note(&"kill", int(info.kills))
 	if bool(info.boss):
@@ -76,6 +90,7 @@ static func stage_won(info: Dictionary) -> int:
 	Acct.raise_best("reach%d" % int(info.land), mini(int(info.stage) + 1, Land.STAGES))
 	Season.gain(STAGE_XP)
 	var n := coins_for(int(info.land), int(info.stage), int(info.stage) >= maxi(int(info.best), 1))
+	Acct.mark_paid(rid, int(info.stage), n)
 	Acct.give(Acct.COIN, n)
 	return n
 
@@ -84,14 +99,13 @@ static func coins_for(land: int, stage: int, fresh: bool) -> int:
 	return roundi(float(COIN_BASE + stage) * (1.0 + COIN_LAND * float(land - 1))) * (COIN_NEW if fresh else 1)
 
 
+## ... a run is over. res: the Director's result ("rest": the enemies beaten in the stage he fell in).
 static func run_over(res: Dictionary) -> void:
 	note(&"run", 1)
-	# (different jobs of this week: each counts once)
-	var w := week()
-	var mark := "j_%s" % res.get("job_id", "")
-	if res.get("job_id", &"") != &"" and not w.got.has(mark):
-		w.got[mark] = 1
-		w.c["jobs"] = int(w.c.get("jobs", 0)) + 1
+	note(&"kill", int(res.get("rest", 0)))
+	var id := String(res.get("job_id", ""))
+	if id != "":
+		week().got[JOB_MARK + id] = 1          # (each job once: they are counted by their marks, see _count)
 	Acct.end_run(String(res.get("rid", "")))
 	Acct.touch()
 
@@ -125,6 +139,16 @@ static func _span(key: String, n: int) -> Dictionary:
 
 # --- the day's and the week's quests -------------------------------------------------------------------------
 
+## How often `ev` has happened in this span.
+static func _count(span: Dictionary, ev: String) -> int:
+	if ev != "jobs":
+		return int(span.c.get(ev, 0))
+	var n := 0
+	for k: String in span.got:
+		n += 1 if k.begins_with(JOB_MARK) else 0
+	return n
+
+
 ## The three that are asked now: [{"id", "text", "at", "of", "done", "got", "pay"}]
 static func daily() -> Array[Dictionary]:
 	return _asked(DAILY, day(), DAILY_PAY)
@@ -138,24 +162,51 @@ static func _asked(pool: Array[Dictionary], span: Dictionary, pay: Dictionary) -
 	var out: Array[Dictionary] = []
 	for i in _pick(pool.size(), int(span.n)):
 		var q := pool[i]
-		var at := mini(int(span.c.get(q.ev, 0)), int(q.of))
+		var at := mini(_count(span, q.ev), int(q.of))
 		out.append({"id": q.id, "text": q.text, "at": at, "of": int(q.of), "done": at >= int(q.of), "got": span.got.has("q_" + String(q.id)), "pay": pay})
 	return out
 
 
-## ASKED different numbers below `n`, the same for everybody on the same date; never all the same as the time before.
-static func _pick(n: int, seed_of: int) -> Array[int]:
+## Which ASKED of `n` quests day (week) number `at` asks for: the same for everybody. The pool is shuffled and dealt out until it is
+## used up, then shuffled anew, so what was asked yesterday is not asked today.
+static func _pick(n: int, at: int) -> Array[int]:
+	var turns := n / ASKED
+	var deal := floori(float(at) / float(turns))
+	var i := (at - deal * turns) * ASKED
+	return _deal(n, deal).slice(i, i + ASKED)
+
+
+## The shuffled pool of deal number `no`. Where two deals meet the same three could follow on themselves: every second deal is
+## shuffled again until they do not (the ones between stay as they fell, so nobody has to know more than his neighbours).
+static func _deal(n: int, no: int) -> Array[int]:
+	var all := _shuffled(n, no, 0)
+	if posmod(no, 2) == 1:
+		var last := n / ASKED * ASKED - ASKED
+		var before := _shuffled(n, no - 1, 0).slice(last, last + ASKED)
+		var after := _shuffled(n, no + 1, 0).slice(0, ASKED)
+		for turn in range(1, 50):
+			if not _same(all.slice(0, ASKED), before) and not _same(all.slice(last, last + ASKED), after):
+				break
+			all = _shuffled(n, no, turn)
+	return all
+
+
+static func _shuffled(n: int, no: int, turn: int) -> Array[int]:
 	var r := RandomNumberGenerator.new()
-	r.seed = hash("ascend %d" % seed_of)
+	r.seed = hash("ascend %d %d %d" % [n, no, turn])
 	var all: Array[int] = []
 	for i in n:
 		all.append(i)
-	for i in ASKED:
+	for i in n - 1:
 		var k := r.randi_range(i, n - 1)
 		var t := all[i]
 		all[i] = all[k]
 		all[k] = t
-	return all.slice(0, ASKED)
+	return all
+
+
+static func _same(a: Array[int], b: Array[int]) -> bool:
+	return a.all(func(x: int) -> bool: return x in b)
 
 
 ## Take a reward: `list` is &"day" or &"week". Returns what it paid ({} = nothing to take).

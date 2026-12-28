@@ -1,0 +1,1188 @@
+extends Node
+## Dev tool: THE ACCOUNT KEEPS WHAT IS HIS AND NOTHING MORE (src/meta: Acct, Cal, Chars, Quests, Season; the slots of Save).
+##   XDG_DATA_HOME=<a folder of its own> run.sh 100 --headless -- --play --savetest --fixed --seed=1 --tool=meta_check --mc=doc
+##   HOME=<a folder of its own> run.sh 100 --headless -- --bot --savetest --fixed --seed=1 --tool=meta_check --mc=fight        (these fight)
+## IT WRITES THE ACCOUNT AND THE RUNS (--savetest): never without a home of its own (tools/check_all.sh gives it one).
+##   --mc=doc     junk in every field of the document and in the file: what is damaged is lost, the rest stays, and everything that
+##                reads the account goes on; two states of it merge the same in any order and however often
+##   --mc=money   thousands of calls in any order beside a ledger of their own: every sum is what was said, nothing is paid twice, nothing
+##                goes below zero; with no room on the disk a purchase is there whole or not at all
+##   --mc=days    midnight, Monday and the season in every time zone; a clock that is set back, ahead and to and fro; which quests are
+##                asked: the same all day and for everybody, others tomorrow
+##   --mc=pages   the three pages under a finger: every way through them, what they give, choose and throw away
+##   --mc=fight   (a bot) what the quests count is what happened in the fight, and the coins of a run are the sum of its stages
+##   --mc=paid    (a bot) a run that was cut off at any moment around a win pays that stage once; a run that is over stays over
+##   --mc=slots   (a bot) three runs side by side; all places taken; replaced, dropped; the one run of 0.13; the autosave of one run
+##                while the next is chosen
+## Prints CHECK FAIL <what> (all of them with --mc-all) and at the end CHECK_SUM meta ok=.. fail=..
+
+const STEP := 1.0 / 60.0
+
+var _ok := 0
+var _fail := 0
+var _w: World
+var _p: Player
+var _d: Director
+var _r := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	G.args["autopick"] = "0.05"
+	_main.call_deferred()
+
+
+func _main() -> void:
+	if not G.args.has("savetest"):
+		print("CHECK FAIL needs --savetest and a home of its own")
+		print("CHECK_SUM meta ok=0 fail=1")
+		get_tree().quit()
+		return
+	_w = G.world
+	_p = _w.player
+	_d = _w.director
+	_r.seed = int(G.args.get("seed", "1"))
+	for part in String(G.args.get("mc", "doc,money,days,pages")).split(",", false):
+		_fresh()
+		await call("_mc_" + part)
+	Cal.fake = []
+	print("CHECK_SUM meta ok=%d fail=%d" % [_ok, _fail])
+	get_tree().quit()
+
+
+func _yes(what: String, good: bool) -> void:
+	_ok += 1 if good else 0
+	_fail += 0 if good else 1
+	if not good or G.args.has("mc-all"):
+		print("CHECK %s %s" % ["ok" if good else "FAIL", what])
+
+
+func _fresh() -> void:
+	Acct.d = Acct._clean({})
+	Cal.fake = []
+	Cal.offset = 0.0
+	Cal.sure = false
+	Shop._day = -1
+
+
+## A file cannot be written while a folder that is not empty stands where it is put together (what a full disk does, as Save sees it).
+func _block(path: String, on: bool) -> void:
+	var at := path + Save.TMP
+	if on:
+		DirAccess.make_dir_recursive_absolute(at)
+		FileAccess.open(at + "/x", FileAccess.WRITE).store_string("x")
+	else:
+		DirAccess.remove_absolute(at + "/x")
+		DirAccess.remove_absolute(at)
+
+
+## The account as it lies on the disk.
+func _disk() -> Dictionary:
+	var cf := ConfigFile.new()
+	cf.load(Save.PATH)
+	var a: Variant = cf.get_value("acct", "a", {})
+	return Acct._clean((a as Dictionary).get("doc", {}) if a is Dictionary else {})
+
+
+func _coins_in(doc: Dictionary, cur: StringName = Acct.COIN) -> int:
+	var n := 0
+	for k: String in doc.w[String(cur)]:
+		n += int(doc.w[String(cur)][k][0]) - int(doc.w[String(cur)][k][1])
+	return n
+
+
+# --- the document ---------------------------------------------------------------------------------------------------
+
+func _junk() -> Variant:
+	match _r.randi_range(0, 15):
+		0: return null
+		1: return -5
+		2: return 9223372036854775807
+		3: return -9223372036854775807
+		4: return NAN
+		5: return INF
+		6: return -INF
+		7: return 1.0e300
+		8: return "abc"
+		9: return ""
+		10: return []
+		11: return [1, 2, 3]
+		12: return {}
+		13: return {"x": [NAN, "y"], 3: 4, "z": {"q": null}}
+		14: return true
+	return Vector2(3.0, 4.0)
+
+
+## A document as it is after weeks of play, on two phones.
+func _full_doc() -> Dictionary:
+	var day := Cal.today()
+	return Acct._clean({
+		"w": {"coin": {"phoneone": [9000, 3000], "phonetwo": [500, 100]}, "gem": {"phoneone": [400, 100]}},
+		"chars": {"pirate": 1, "ninja": 1}, "orders": {"GPA.1": "gems_s"}, "done": {"stage_0": 1}, "ended": {"aa": day}, "paid": {"bb": [4, 90]},
+		"stats": {"stage": {"phoneone": 70, "phonetwo": 9}, "kill": {"phoneone": 1500}}, "best": {"reach1": 22, "combo": 90},
+		"day": {"n": day, "c": {"stage": 50}, "got": {}}, "week": {"n": Cal.week_of(day), "c": {"stage": 60}, "got": {"j_boxer": 1}},
+		"season": {"n": Cal.season_of(day), "xp": 420, "paid": true, "got": {"f1": 1}}, "moon": {"until": day + 9, "last": day - 1}, "noads": true, "job": "ninja", "job_at": 77,
+	})
+
+
+## Everything that reads the account, once. Returns "" or what was wrong with what it said.
+func _look() -> String:
+	var bad := ""
+	for cur: StringName in [Acct.COIN, Acct.GEM]:
+		if Acct.have(cur) < 0:
+			bad += "%s %d  " % [cur, Acct.have(cur)]
+	for q in Quests.daily() + Quests.weekly() + Quests.feats():
+		if int(q.at) < 0 or int(q.at) > int(q.of) or String(q.text) == "":
+			bad += "quest %s %d/%d  " % [q.id, q.at, q.of]
+	if Quests.daily().size() != Quests.ASKED or Quests.weekly().size() != Quests.ASKED:
+		bad += "not %d quests  " % Quests.ASKED
+	if Quests.waiting() < 0 or Season.level() < 0 or Season.waiting() < 0:
+		bad += "waiting  "
+	for id in JobDB.playable():
+		var at := Chars.quest_at(id)
+		if int(at[0]) < 0 or int(at[0]) > int(at[1]):
+			bad += "%s %s  " % [id, at]
+	if not Chars.open(Chars.chosen()) or not Chars.chosen() in JobDB.playable():
+		bad += "stands there as %s  " % Chars.chosen()
+	Shop.offers()
+	return bad
+
+
+func _mc_doc() -> void:
+	var full := _full_doc()
+	_yes("a whole document is not changed by being looked through", full.hash() == Acct._clean(full).hash() and str(full) == str(Acct._clean(full)))
+	_yes("nothing at all is a document", _same_kind(Acct._clean({}), full))
+	# one field at a time: all the others stay
+	var lost := 0
+	var odd := ""
+	for key: String in full:
+		for i in 24:
+			var hurt := full.duplicate(true)
+			hurt[key] = _junk()
+			var c := Acct._clean(hurt)
+			for other: String in full:
+				if other != key and str(c[other]) != str(full[other]) and not (key == "ended" and other == "paid"):
+					lost += 1
+			Acct.d = c
+			odd = _look() if odd == "" else odd
+	_yes("junk in one field costs no other (%d lost)" % lost, lost == 0)
+	_yes("... and everything goes on (%s)" % odd, odd == "")
+	# a level deeper, and everywhere at once
+	odd = ""
+	for i in 600:
+		var hurt := full.duplicate(true)
+		_spoil(hurt, 0.05 + 0.5 * _r.randf())
+		var c := Acct._clean(hurt)
+		if not _same_kind(c, full) or str(Acct._clean(c)) != str(c):
+			odd = "not whole: %s" % str(c).left(200)
+		Acct.d = c
+		var said := _look()
+		if said != "":
+			odd = said
+		Quests.note(&"kill", 5)
+		Season.gain(3)
+		Acct.give(Acct.COIN, 7)
+		if odd != "":
+			break
+	_yes("600 documents damaged all over (%s)" % odd, odd == "")
+	for v: Variant in [null, 5, "x", [], [1], NAN]:
+		_yes("%s for a document" % str(v), _same_kind(Acct._clean(v), full))
+	# ... from the file: the settings and the records beside it stay, and the other way round
+	var n := 0
+	for i in 40:
+		var hurt := full.duplicate(true)
+		_spoil(hurt, 0.4)
+		var cf := ConfigFile.new()
+		cf.set_value("file", "v", 2)
+		cf.set_value("land1", "jobs", {"boxer": 17})
+		cf.set_value("acct", "a", {"dev": "phoneone", "doc": hurt} if i % 4 > 0 else _junk())
+		cf.set_value("end", "whole", true)
+		cf.save(Save.PATH)
+		var back := ConfigFile.new()
+		back.load(Save.PATH)
+		Save.acct_raw = Save._dict(back.get_value("acct", "a", {}))
+		Acct._ready()
+		n += 1 if _look() == "" and Acct.dev.length() == 8 else 0
+	_yes("read from a damaged file and played on: %d of 40" % n, n == 40)
+	# two phones
+	var a := _full_doc()
+	var bad := 0
+	for i in 200:
+		var x := _drift(a)
+		var y := _drift(a)
+		var z := _drift(y)
+		var xy := Acct.merged(x, y)
+		bad += 0 if _eq(xy, Acct.merged(y, x)) and _eq(Acct.merged(xy, y), xy) and _eq(Acct.merged(xy, z), Acct.merged(x, Acct.merged(y, z))) else 1
+		for cur: StringName in [Acct.COIN, Acct.GEM]:       # (what each phone got and spent since they parted, on top of what both had)
+			bad += 0 if _coins_in(xy, cur) == _coins_in(x, cur) + _coins_in(y, cur) - _coins_in(a, cur) else 1
+	_yes("200 pairs of phones: in any order and however often, the same account (%d not)" % bad, bad == 0)
+	bad = 0
+	for i in 200:
+		var hurt := _drift(a)
+		_spoil(hurt, 0.3)
+		var m := Acct.merged(a, hurt)
+		bad += 0 if _same_kind(m, a) and (a.chars as Dictionary).keys().all(func(k: String) -> bool: return m.chars.has(k)) and _eq(m, Acct.merged(hurt, a)) else 1
+	_yes("a damaged one from the cloud takes nothing away (%d did)" % bad, bad == 0)
+	_yes("a run that is over is not paid any more after a merge", not (Acct.merged(a, Acct._clean({"ended": {"bb": 1}})).paid as Dictionary).has("bb"))
+
+
+## The same account played on, on another phone.
+func _drift(a: Dictionary) -> Dictionary:
+	var x := a.duplicate(true)
+	var was_d := Acct.d
+	var was_dev := Acct.dev
+	Acct.d = x
+	Acct.dev = "ph%06d" % _r.randi_range(0, 999999)
+	for i in _r.randi_range(0, 6):
+		match _r.randi_range(0, 6):
+			0: Acct.give(Acct.COIN, _r.randi_range(1, 500))
+			1: Acct._count(Acct.COIN, 1, _r.randi_range(1, 50))
+			2: Quests.note(&"stage", _r.randi_range(1, 9))
+			3: x.chars[["mage", "axe", "medic"][_r.randi_range(0, 2)]] = 1
+			4: Acct.raise_best("reach1", _r.randi_range(1, 50))
+			5: Acct.mark_paid("run%d" % _r.randi_range(0, 3), _r.randi_range(1, 20), 30)
+			6: Acct.d.ended["run%d" % _r.randi_range(0, 3)] = 20000
+	for k: String in x.ended:
+		x.paid.erase(k)
+	x.job = ["ninja", "pirate", "knight"][_r.randi_range(0, 2)]
+	x.job_at = 77 + _r.randi_range(0, 3)
+	Acct.d = was_d
+	Acct.dev = was_dev
+	return x
+
+
+func _spoil(v: Variant, chance: float) -> void:
+	for k: Variant in (v as Dictionary).keys() if v is Dictionary else range((v as Array).size()):
+		if _r.randf() < chance * 0.5:
+			v[k] = _junk()
+		elif v[k] is Dictionary or v[k] is Array:
+			_spoil(v[k], chance)
+	if v is Dictionary and _r.randf() < chance * 0.3:
+		v[_junk()] = _junk()
+
+
+## (the order in which a dictionary was filled is no difference)
+func _eq(a: Variant, b: Variant) -> bool:
+	if a is Dictionary and b is Dictionary:
+		return a.size() == b.size() and (a as Dictionary).keys().all(func(k: Variant) -> bool: return b.has(k) and _eq(a[k], b[k]))
+	return typeof(a) == typeof(b) and a == b
+
+
+## The first thing in which a run read from its file is not the one that was written ("" = none). A number goes through the text and may
+## lose its last digit there.
+func _unlike(a: Variant, b: Variant, path: String = "run") -> String:
+	if a is Dictionary and b is Dictionary:
+		for k: Variant in (a as Dictionary).keys() + (b as Dictionary).keys():
+			if not a.has(k) or not b.has(k):
+				return "%s.%s is only in one" % [path, k]
+			var said := _unlike(a[k], b[k], "%s.%s" % [path, k])
+			if said != "":
+				return said
+		return ""
+	if a is Array and b is Array and a.size() == b.size():
+		for i in (a as Array).size():
+			var said := _unlike(a[i], b[i], "%s[%d]" % [path, i])
+			if said != "":
+				return said
+		return ""
+	if a is float and b is float:
+		return "" if is_equal_approx(a, b) else "%s: %s, %s" % [path, a, b]
+	return "" if typeof(a) == typeof(b) and a == b else "%s: %s, %s" % [path, a, b]
+
+
+func _same_kind(a: Dictionary, b: Dictionary) -> bool:
+	return a.size() == b.size() and b.keys().all(func(k: String) -> bool: return a.has(k) and typeof(a[k]) == typeof(b[k]))
+
+
+# --- money ------------------------------------------------------------------------------------------------------------
+
+func _mc_money() -> void:
+	var skins: Array[StringName] = []
+	for row in Skins.LIST:
+		skins.append(row.id)
+	var jobs := JobDB.playable()
+	var bad := ""
+	var paid := {}
+	var done := {}
+	Cal.fake = [1_798_500_000, 540]
+	for turn in 6000:
+		var was := {Acct.COIN: Acct.have(Acct.COIN), Acct.GEM: Acct.have(Acct.GEM)}
+		var want := was.duplicate()
+		var id: StringName = jobs[_r.randi_range(0, jobs.size() - 1)]
+		var what := _r.randi_range(0, 12)
+		match what:
+			0:
+				var n := _r.randi_range(-50, 200)
+				Acct.give(Acct.COIN if turn % 3 else Acct.GEM, n)
+				want[Acct.COIN if turn % 3 else Acct.GEM] += maxi(0, n)
+			1:
+				var n := _r.randi_range(-50, 4000)
+				var got := [false]
+				var took := Acct.buy(Acct.COIN, n, func() -> void: got[0] = true)
+				if took != got[0] or took != (n >= 0 and n <= was[Acct.COIN]):
+					bad = "buy %d of %d: %s" % [n, was[Acct.COIN], took]
+				want[Acct.COIN] -= n if took else 0
+			2:
+				var had := Chars.open(id)
+				var p := Chars.price(id)
+				var can := Chars.can_buy(id)
+				var took := Chars.buy(id)
+				if took != can or (had and took) or Chars.open(id) != (had or took):
+					bad = "the character %s" % id
+				if took:
+					want[p[0]] -= int(p[1])
+			3:
+				var had := Chars.open(id)
+				var may := Chars.waiting(id)
+				if Chars.claim(id) != may or (may and had) or (may and not Chars.open(id)) or Chars.claim(id):
+					bad = "the quest of %s" % id
+			4:
+				var sk := skins[_r.randi_range(0, skins.size() - 1)]
+				var had := Skins.owns(sk)
+				var p := Shop.skin_price(sk)
+				var took := Shop.buy_skin(sk)
+				if took and (had or p.is_empty() or not Skins.owns(sk)):
+					bad = "the skin %s" % sk
+				if took:
+					want[p.cur] -= int(p.n)
+			5, 6:
+				var day := what == 5
+				for q in Quests.daily() if day else Quests.weekly():
+					var pay := Quests.claim(&"day" if day else &"week", q.id)
+					var key := "%s %d %s" % ["day" if day else "week", int((Quests.day() if day else Quests.week()).n), q.id]
+					if pay.is_empty() == (q.done and not q.got) or (not pay.is_empty() and paid.has(key)):
+						bad = "%s: %s" % [key, pay]
+					if not pay.is_empty():
+						paid[key] = true
+						want[Acct.COIN] += int(pay.coin)
+						want[Acct.GEM] += int(pay.gem)
+			7:
+				for f in Quests.feats():
+					var pay := Quests.claim_feat(f.id)
+					var key := "%s %d" % [f.id, f.step]
+					if pay.is_empty() == f.done or (not pay.is_empty() and done.has(key)):
+						bad = "the feat %s: %s" % [key, pay]
+					if not pay.is_empty():
+						done[key] = true
+						want[Acct.GEM] += int(pay.gem)
+			8:
+				var lv := _r.randi_range(-1, Season.LEVELS + 2)
+				var on_paid := turn % 2 == 0
+				var may := Season.ready(lv, on_paid)
+				var r := Season.reward(lv, on_paid, Season.number()) if may else {}
+				var skin := r.has("skin") and not Skins.owns(r.skin)
+				if Season.claim(lv, on_paid) != may or Season.claim(lv, on_paid):
+					bad = "the season's %d" % lv
+				if may and not skin:
+					want[r.cur] += int(r.n)
+			9:
+				Quests.note([&"stage", &"kill", &"boss", &"clean", &"fast", &"low", &"prism", &"run"][_r.randi_range(0, 7)], _r.randi_range(-3, 40))
+			10:
+				var info := {"land": 1, "stage": _r.randi_range(1, 50), "job": id, "boss": false, "time": 30.0, "hurt": 1, "hp": 0.9, "kills": 4, "combo": 3, "best": 20, "rid": "r%d" % _r.randi_range(0, 30)}
+				var again := int(info.stage) <= int(Acct.run_paid(info.rid)[0])
+				var n := Quests.stage_won(info)
+				if (n == 0) != again or (not again and n != Quests.coins_for(1, info.stage, int(info.stage) >= 20)):
+					bad = "stage %d paid %d" % [info.stage, n]
+				want[Acct.COIN] += n
+			11:
+				Season.gain(_r.randi_range(-20, 60))
+			12:
+				Cal.fake[0] = int(Cal.fake[0]) + _r.randi_range(-90000, 100000)       # (days go by, forwards and backwards)
+				Quests.day()
+				Quests.week()
+				want = {Acct.COIN: Acct.have(Acct.COIN), Acct.GEM: Acct.have(Acct.GEM)}          # (a season that ends gives out what it still owed)
+		for cur: StringName in [Acct.COIN, Acct.GEM]:
+			if Acct.have(cur) != int(want[cur]) or Acct.have(cur) < 0 or Acct.have(cur) != _coins_in(Acct.d, cur):
+				bad = "call %d: %s was %d, is %d, should be %d" % [what, cur, was[cur], Acct.have(cur), want[cur]]
+		if bad != "":
+			break
+	_yes("6,000 calls in any order: every sum is right, nothing twice, nothing below zero (%s)" % bad, bad == "")
+	_yes("... and there was something to take: %d of the day and week, %d feats, %d characters" % [paid.size(), done.size(), Chars.owned() - 4], paid.size() > 5 and done.size() > 5 and Chars.owned() > 6)
+	# two phones that spent the same coins: nothing below zero is shown, and it is paid back
+	_fresh()
+	Acct.d.w.coin = {"phoneone": [100, 90], "phonetwo": [0, 90]}
+	_yes("spent on two phones: %d" % Acct.have(Acct.COIN), Acct.have(Acct.COIN) == 0 and not Acct.buy(Acct.COIN, 1, func() -> void: pass))
+	Acct.give(Acct.COIN, 100)
+	_yes("... and earned back: %d" % Acct.have(Acct.COIN), Acct.have(Acct.COIN) == 20)
+	_full_disk()
+
+
+func _full_disk() -> void:
+	_fresh()
+	Acct.give(Acct.COIN, 5000)
+	Acct.give(Acct.GEM, 1000)
+	_yes("there is room: it is written", Save.write() and _coins_in(_disk()) == 5000)
+	_block(Save.PATH, true)
+	_yes("no room: he gets the character", Chars.buy(&"archer") and Chars.open(&"archer") and Acct.coins() == 2000)
+	_yes("... Save knows that it is not on the disk", not Save.stored)
+	var on := _disk()
+	_yes("... where he still has all his coins and not the character", _coins_in(on) == 5000 and not on.chars.has("archer"))
+	Chars.choose(&"archer")
+	_yes("... he can play him", Chars.chosen() == &"archer")
+	_yes("... and cannot spend the coins twice", not Chars.buy(&"pirate") and Acct.coins() == 2000)
+	_yes("... a prism character for gems", Chars.buy(&"chain") and Acct.gems() == 100 and _coins_in(_disk(), Acct.GEM) == 1000)
+	_block(Save.PATH, false)
+	Save.flush()
+	on = _disk()
+	_yes("room again: both are there, with what they cost", Save.stored and _coins_in(on) == 2000 and _coins_in(on, Acct.GEM) == 100 and on.chars.has("archer") and on.chars.has("chain"))
+	_yes("... and he stands there", on.job == "archer")
+
+
+# --- days -------------------------------------------------------------------------------------------------------------
+
+func _at(y: int, m: int, day: int, h: int, mi: int, s: int, east: int) -> void:
+	Cal.fake = [int(Time.get_unix_time_from_datetime_dict({"year": y, "month": m, "day": day, "hour": h, "minute": mi, "second": s})) - east * 60, east]
+
+
+func _mc_days() -> void:
+	var bad := ""
+	_at(2026, 12, 28, 0, 0, 0, 0)
+	_yes("the first season begins on Monday 2026-12-28 (day %d)" % Cal.today(), Cal.today() == Cal.SEASON_ONE and posmod(Cal.SEASON_ONE + 3, 7) == 0)
+	for east: int in [-720, -480, -210, 0, 60, 330, 345, 540, 840]:
+		var z := "%+d min" % east
+		_at(2027, 3, 9, 23, 59, 59, east)
+		var d := Cal.today()
+		_yes("%s: a second before midnight there is 1 s left" % z, Cal.left_day() == 1)
+		Cal.fake[0] += 1
+		_yes("%s: midnight is a new day, with 24 hours" % z, Cal.today() == d + 1 and Cal.left_day() == Cal.DAY)
+		_at(2027, 3, 14, 23, 59, 59, east)                       # (a Sunday)
+		var w := Cal.week_of(Cal.today())
+		_yes("%s: Sunday night" % z, Cal.left_week(Cal.today()) == 1)
+		Cal.fake[0] += 1
+		_yes("%s: Monday is a new week, with 7 days" % z, Cal.week_of(Cal.today()) == w + 1 and Cal.left_week(Cal.today()) == 7 * Cal.DAY)
+		_at(2027, 1, 24, 23, 59, 59, east)
+		var one := Cal.season_of(Cal.today())
+		_yes("%s: the last second of season 1" % z, one == 1 and Cal.left_season(Cal.today()) == 1)
+		Cal.fake[0] += 1
+		_yes("%s: season 2, with 28 days" % z, Cal.season_of(Cal.today()) == 2 and Cal.left_season(Cal.today()) == 28 * Cal.DAY)
+	_at(2001, 1, 1, 12, 0, 0, 0)
+	_yes("a phone that stands in 2001 is in season 1", Cal.season_of(Cal.today()) == 1)
+	# which quests are asked
+	var asked := {}
+	var before := ""
+	for i in 420:
+		_at(2027, 1, 1, 0, 0, 0, 540)
+		Cal.fake[0] += i * Cal.DAY
+		_fresh_day()
+		var now := _names(Quests.daily())
+		for h in [0, 5, 13, 23]:
+			_at(2027, 1, 1, h, 59, 59, [-600, 0, 540, 780][i % 4])
+			Cal.fake[0] += i * Cal.DAY
+			_fresh_day()
+			if _names(Quests.daily()) != now:
+				bad = "day %d at %d:59 it is %s, was %s" % [i, h, _names(Quests.daily()), now]
+		if now == before or Quests.daily().size() != 3:
+			bad = "day %d asks %s again" % [i, now]
+		before = now
+		for q in Quests.daily():
+			asked[q.id] = int(asked.get(q.id, 0)) + 1
+	_yes("420 days: the same all day and in every time zone, others the next day (%s)" % bad, bad == "")
+	_yes("... each comes about as often: %s" % str(asked), asked.size() == Quests.DAILY.size() and asked.values().min() * 2 > asked.values().max())
+	bad = ""
+	before = ""
+	asked = {}
+	for i in 120:
+		_at(2027, 1, 4, 0, 0, 0, 540)
+		Cal.fake[0] += i * 7 * Cal.DAY
+		_fresh_day()
+		var now := _names(Quests.weekly())
+		Cal.fake[0] += 7 * Cal.DAY - 1
+		_fresh_day()
+		if _names(Quests.weekly()) != now or now == before:
+			bad = "week %d: %s, before %s, on Sunday %s" % [i, now, before, _names(Quests.weekly())]
+		before = now
+		for q in Quests.weekly():
+			asked[q.id] = int(asked.get(q.id, 0)) + 1
+	_yes("120 weeks: the same all week, others the next (%s); %s" % [bad, str(asked)], bad == "" and asked.size() == Quests.WEEKLY.size())
+	_clocks()
+
+
+func _fresh_day() -> void:
+	Acct.d.day = {"n": 0, "c": {}, "got": {}}
+	Acct.d.week = {"n": 0, "c": {}, "got": {}}
+
+
+func _names(list: Array[Dictionary]) -> String:
+	var out := list.map(func(q: Dictionary) -> String: return q.id)
+	out.sort()
+	return " ".join(out)
+
+
+func _do_all() -> int:
+	for ev: StringName in [&"stage", &"kill", &"boss", &"clean", &"fast", &"prism", &"run"]:
+		Quests.note(ev, 2000)
+	var n := 0
+	for q in Quests.daily():
+		n += 0 if Quests.claim(&"day", q.id).is_empty() else 1
+	return n
+
+
+func _clocks() -> void:
+	_fresh()
+	_at(2027, 3, 9, 12, 0, 0, 540)
+	var d := Cal.today()
+	_yes("the day's three are taken", _do_all() == 3 and _do_all() == 0)
+	for back: int in [1, 5, 400]:
+		Cal.fake[0] -= back * Cal.DAY
+		_yes("the clock %d days back: it is still that day (%d) and there is nothing to take" % [back, Quests.day().n], int(Quests.day().n) == d and _do_all() == 0)
+		_yes("... and the page counts down to the end of it", Cal.left_day(int(Quests.day().n)) > 0)
+		Cal.fake[0] += back * Cal.DAY
+	Cal.fake[0] += Cal.DAY
+	_yes("the next day there are three again", _do_all() == 3)
+	Cal.fake[0] -= Cal.DAY
+	_yes("... and set back to the day before: nothing", _do_all() == 0)
+	# to and fro, a thousand times: no day pays twice
+	var paid := {}
+	var bad := ""
+	for i in 1000:
+		Cal.fake = [int(Cal.fake[0]) + _r.randi_range(-3 * Cal.DAY, 3 * Cal.DAY), _r.randi_range(-48, 56) * 15]
+		var n := _do_all()
+		var day := int(Quests.day().n)
+		if n > 0 and (n != 3 or paid.has(day)):
+			bad = "day %d paid %d" % [day, n]
+		if n > 0:
+			paid[day] = true
+	_yes("the clock to and fro a thousand times: no day pays twice (%s)" % bad, bad == "" and paid.size() > 3)
+	# the server's word
+	_fresh()
+	_at(2031, 1, 1, 12, 0, 0, 540)
+	_do_all()
+	var far := int(Quests.day().n)
+	Cal.heard(float(Cal.now() - 1000 * Cal.DAY))
+	_yes("the phone stood four years ahead, the server says so: the true day (%d, was %d)" % [Quests.day().n, far], int(Quests.day().n) == far - 1000 and _do_all() == 3)
+	Cal.fake[0] += 300 * Cal.DAY
+	Cal.heard(float(Cal.now() - 300 * Cal.DAY))
+	_yes("the phone's clock is set, the server's word holds", int(Quests.day().n) == far - 1000 and _do_all() == 0)
+	# from Seoul to Honolulu: the calendar goes back a day
+	_fresh()
+	_at(2027, 5, 5, 9, 0, 0, 540)
+	Cal.heard(float(Cal.now()))
+	_do_all()
+	Cal.fake[1] = -600
+	_yes("a journey that goes back a day does not open it twice, with the server's word", _do_all() == 0)
+	# the season ends while he was away
+	_fresh()
+	_at(2027, 1, 20, 12, 0, 0, 540)
+	Season.gain(Season.LEVEL_XP * 7)
+	var lv := Season.level()
+	var owed := {Acct.COIN: 0, Acct.GEM: 0}
+	for n in range(1, lv + 1):
+		var r := Season.reward(n, false, 1)
+		if r.has("cur"):
+			owed[r.cur] += int(r.n)
+	Season.claim(1, false)
+	Cal.fake[0] += 30 * Cal.DAY
+	_yes("season 2 begins at nothing", Season.number() == 2 and Season.level() < lv and Season.waiting() == 0)
+	_yes("... and what season 1 still owed is there: %d coins, %d gems" % [Acct.coins(), Acct.gems()], Acct.coins() == owed[Acct.COIN] and Acct.gems() == owed[Acct.GEM])
+	# (nothing but the season is asked here, as on its page: it has to remember the day by itself, or a clock that was wrong for a
+	# while would throw him back into season 1 with an empty record, and the pass he has bought would be gone)
+	Season.now()
+	Acct.d.season.paid = true
+	Cal.fake[0] -= 30 * Cal.DAY
+	Season.now()
+	_yes("... once, also when the clock goes back (season %d)" % Season.number(), Season.number() == 2 and Acct.coins() == owed[Acct.COIN])
+	_yes("... and the pass he has bought is still his", bool(Acct.d.season.paid))
+	# "오늘", "어제"
+	_at(2027, 5, 5, 0, 10, 0, 540)
+	var t := Cal.now()
+	_yes("a run left before midnight: %s; earlier today: %s; long ago: %s; to come: %s" % [Cal.ago(t - 1200), Cal.ago(t - 300), Cal.ago(t - 3 * Cal.DAY), Cal.ago(t + 999)],
+		Cal.ago(t - 1200) == "어제 23:50" and Cal.ago(t - 300) == "오늘 00:05" and Cal.ago(t - 3 * Cal.DAY) == "3일 전" and Cal.ago(t + 999) == "방금")
+
+
+# --- the pages -----------------------------------------------------------------------------------------------------------
+
+func _wait(sec: float = 0.3) -> void:
+	var to := G.rt + sec
+	while G.rt < to:
+		await get_tree().process_frame
+
+
+func _tap(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.position = at
+		e.pressed = down
+		G.ui._input(e)
+		for i in 3:
+			await get_tree().process_frame
+	await _wait(0.3)
+
+
+func _press(id: StringName) -> void:
+	for b: UiKit.Btn in G.ui._top().buttons:
+		if b.id == id:
+			await _tap(b.rect.get_center())
+			return
+	_yes("there is a button %s" % id, false)
+
+
+func _btn(id: StringName) -> UiKit.Btn:
+	for b: UiKit.Btn in G.ui._top().buttons:
+		if b.id == id and b.shown:
+			return b
+	return null
+
+
+func _is(path: String) -> bool:
+	return G.ui.screen != null and String((G.ui.screen.get_script() as Script).resource_path).ends_with(path)
+
+
+## Every button of the page on top is on the canvas, clear of the others, and no smaller to the finger than TOUCH.
+func _sound_page(what: String) -> void:
+	var s: UiScreen = G.ui._top()
+	var bad := ""
+	var on := s.buttons.filter(func(b: UiKit.Btn) -> bool: return b.shown)
+	for b: UiKit.Btn in on:
+		if not Rect2(Vector2.ZERO, s.canvas()).encloses(b.rect):
+			bad += "%s is off the canvas  " % b.id
+		for v: Vector2 in [Vector2(UiKit.TOUCH * 0.5 - 1.0, 0.0), Vector2(0.0, UiKit.TOUCH * 0.5 - 1.0)]:
+			if not b.hit(b.rect.get_center() + v) or not b.hit(b.rect.get_center() - v):
+				bad += "%s is small  " % b.id
+		for o: UiKit.Btn in on:
+			if o != b and o.rect.intersects(b.rect):
+				bad += "%s lies on %s  " % [b.id, o.id]
+	_yes("%s: its buttons (%s)" % [what, bad], bad == "")
+
+
+func _a_run(job: String, stage: int, ago: int) -> Dictionary:
+	return {"v": Save.RUN_VERSION, "job": job, "land": 1, "from": 1, "stage": stage, "hp": 0.5, "time": 100.0, "at": Cal.now() - ago, "picks": ["job:" + job], "pick_stage": [1], "hand": [], "picked": true, "rid": "r_" + job}
+
+
+func _mc_pages() -> void:
+	G.ui.go_title()
+	_fresh()
+	# 직업
+	G.ui.open_page(&"jobs")
+	await _wait(1.2)
+	_sound_page("jobs")
+	var pg: UiScreen = G.ui.screen
+	await _tap(Vector2(pg._col.x, pg._list.position.y) + pg._tile(1).get_center())
+	_yes("jobs: a touch on a tile opens that job", pg._page == 1)
+	_sound_page("a job that is his")
+	G.ui.on_back()
+	await _wait()
+	_yes("jobs: back goes to the list", _is("jobs_page.gd") and pg._page < 0)
+	await _tap(Vector2(pg._col.x, pg._list.position.y) + pg._tile(1).get_center())
+	var id: StringName = pg._ids[1]
+	await _press(&"act")
+	_yes("jobs: 이 직업으로 takes %s and is back home, where he stands" % id, Chars.chosen() == id and _is("title_screen.gd") and _p.job.id == id)
+	G.ui.open_page(&"jobs", {"id": "archer"})
+	await _wait()
+	_sound_page("a job for coins")
+	await _press(&"act")
+	_yes("archer without coins: nothing", not Chars.open(&"archer") and G.ui.screen.over == null)
+	Acct.give(Acct.COIN, 3100)
+	G.ui.open_page(&"jobs", {"id": "archer"})
+	await _wait()
+	await _press(&"act")
+	_yes("archer for coins: it asks", G.ui.screen.over != null and not Chars.open(&"archer"))
+	_sound_page("the question")
+	await _press(&"no")
+	_yes("... no: nothing is spent", not Chars.open(&"archer") and Acct.coins() == 3100 and G.ui.screen.over == null)
+	await _press(&"act")
+	G.ui.on_back()
+	await _wait()
+	_yes("... back is a no", not Chars.open(&"archer") and G.ui.screen.over == null and _is("jobs_page.gd"))
+	await _press(&"act")
+	await _press(&"yes")
+	_yes("... yes: he is his, for the price", Chars.open(&"archer") and Acct.coins() == 100 and Chars.chosen() == id)
+	await _press(&"act")
+	_yes("... and can be taken at once", Chars.chosen() == &"archer" and _p.job.id == &"archer")
+	Acct.add_stat("boss", int(Chars.QUEST[&"pirate"].of))
+	G.ui.open_page(&"jobs", {"id": "pirate"})
+	await _wait()
+	await _press(&"act")
+	_yes("pirate, his quest done: 받기 gives him, for nothing", Chars.open(&"pirate") and Acct.coins() == 100)
+	# 퀘스트
+	_fresh()
+	G.ui.open_page(&"quests", {"tab": 0})
+	await _wait()
+	_sound_page("quests")
+	await _press(&"all")
+	_yes("quests: nothing is done, nothing to take", Acct.coins() == 0)
+	for ev: StringName in [&"stage", &"kill", &"boss", &"clean", &"fast", &"prism", &"run"]:
+		Quests.note(ev, 50)
+	G.ui.open_page(&"quests", {"tab": 0})
+	await _wait()
+	pg = G.ui.screen
+	var ready := Quests.daily().filter(func(q: Dictionary) -> bool: return q.done)
+	await _tap(Vector2(pg._col.x + 200.0, pg._list.position.y + pg._row(0).get_center().y))
+	_yes("quests: a touch on a row that is done takes it (%d coins)" % Acct.coins(), ready.size() > 1 and Acct.coins() == int(Quests.DAILY_PAY.coin))
+	await _press(&"all")
+	_yes("quests: 모두 받기 takes the rest", Acct.coins() == int(Quests.DAILY_PAY.coin) * ready.size() and Quests.daily().all(func(q: Dictionary) -> bool: return q.got or not q.done))
+	_yes("... what was taken goes to the end", pg._rows[-1].got)
+	for tab in 4:
+		await _press(StringName("tab%d" % tab))
+		_sound_page("quests, tab %d" % tab)
+		_yes("quests, tab %d: every text has its room" % tab, pg._rows.size() > 0 and pg._rows.all(func(q: Dictionary) -> bool: return UiKit.tw(q.text, q.fs, false) <= pg._text_w(q) + 1.0))
+	Acct.add_stat("boss", int(Chars.QUEST[&"pirate"].of))
+	G.ui.open_page(&"quests", {"tab": 2})
+	await _wait()
+	pg = G.ui.screen
+	await _tap(Vector2(pg._col.x + 200.0, pg._list.position.y + pg._row(0).get_center().y))
+	_yes("quests: a character's row takes him and shows him", Chars.open(&"pirate") and _is("jobs_page.gd"))
+	Cal.fake = [Cal.now() + Cal.DAY, 540]
+	G.ui.open_page(&"quests", {"tab": 0})
+	await _wait()
+	_yes("quests: the next day it is a new list", G.ui.screen._rows.all(func(q: Dictionary) -> bool: return not q.got and int(q.at) == 0))
+	Cal.fake[0] = int(Cal.fake[0]) + Cal.DAY
+	await _wait(1.3)
+	_yes("quests: midnight passes while he looks: the list is the new day's", _names(G.ui.screen._rows) == _names(Quests.daily()) and G.ui.screen._day == int(Quests.day().n))
+	G.ui.on_back()
+	await _wait()
+	_yes("quests: back goes home", _is("title_screen.gd"))
+	# 이어하기
+	_fresh()
+	for n in range(1, Save.SLOTS + 1):
+		Save.drop_slot(n)
+	Save.use_slot(1)
+	Save.store_run(_a_run("knight", 7, 0))
+	Save.use_slot(3)
+	Save.store_run(_a_run("cook", 9, 0))
+	G.ui.open_page(&"slots")
+	await _wait()
+	pg = G.ui.screen
+	_sound_page("slots")
+	_yes("slots: 지우기 stands on the two that are taken", _btn(&"del1") != null and _btn(&"del2") == null and _btn(&"del3") != null)
+	await _press(&"del1")
+	await _press(&"no")
+	_yes("slots: 지우기, no: it is still there", not Save.slot_run(1).is_empty())
+	await _press(&"del1")
+	await _press(&"yes")
+	_yes("slots: 지우기, yes: that one is gone, the other is not", Save.slot_run(1).is_empty() and Save.slot_run(3).get("job") == "cook" and not FileAccess.file_exists(Save.run_path(1)) and _is("slots_page.gd"))
+	_yes("... and cannot come back from anywhere", Acct.run_ended("r_knight") and not Acct.run_ended("r_cook"))
+	await _tap(pg._row(3).get_center())
+	_yes("slots: a touch goes on with that run", _d.phase != Director.Phase.IDLE and _d.stage == 9 and _p.job.id == &"cook" and Save.slot == 3)
+	_d.save_on_leave()
+	G.ui.go_title()
+	G.ui.open_page(&"slots")
+	await _wait()
+	await _tap(G.ui.screen._row(2).get_center())
+	_yes("slots: an empty place starts a new run there", _d.phase != Director.Phase.IDLE and _d.stage == 1 and Save.slot == 2 and Save.slot_run(3).get("job") == "cook")
+	_d.save_on_leave()
+	Save.use_slot(1)
+	Save.store_run(_a_run("knight", 7, 0))
+	G.ui.go_title()
+	var rid := String(Save.slot_run(2).get("rid", ""))
+	G.ui.start_game()
+	await _wait()
+	pg = G.ui.screen
+	_yes("all places taken: a new run asks for one", _is("slots_page.gd") and pg._full and Save.saved().size() == 3 and _d.phase == Director.Phase.IDLE)
+	_sound_page("slots, full")
+	await _tap(pg._row(2).get_center())
+	_yes("... it says what is lost and asks", pg.over != null and Save.saved().size() == 3)
+	G.ui.on_back()
+	await _wait()
+	_yes("... no: all three are there", Save.saved().size() == 3 and _is("slots_page.gd"))
+	await _tap(pg._row(2).get_center())
+	await _press(&"yes")
+	_yes("... yes: a new run in that place, the others as they were", _d.phase != Director.Phase.IDLE and _d.stage == 1 and Save.slot == 2 and Acct.run_ended(rid) and _d.rid != rid
+		and Save.slot_run(1).get("job") == "knight" and Save.slot_run(3).get("job") == "cook")
+	_d.save_on_leave()
+	G.ui.go_title()
+	G.ui.start_game()
+	await _wait()
+	G.ui.on_back()
+	await _wait()
+	_yes("... and back from there is home, nothing lost", _is("title_screen.gd") and Save.saved().size() == 3)
+
+
+# --- fights ---------------------------------------------------------------------------------------------------------------
+
+## The world by hand, step by step (as in resume_check).
+func _go(n: int = 1) -> void:
+	for i in n:
+		G.bot_node._process(STEP)
+		_w._step(STEP)
+
+
+func _run(job: StringName, stage: int, slot: int = 1) -> void:
+	G.ui.go_title()
+	Save.use_slot(slot)                  # (the home page has turned to the run that was left last)
+	G.args["grant"] = ""
+	_d.start_job = job
+	_d.start_stage = stage
+	_d.start_run()
+	_by_hand()
+	for i in 1200:
+		if _d.phase == Director.Phase.FIGHT:
+			break
+		await _step()
+
+
+func _by_hand() -> void:
+	_w.set_process(false)
+	_w.time_scale = 1.0
+	G.ui._resume_t = -1.0
+	G.bot_node.set("_idle", false)
+
+
+## A step; cards are taken as they come (the first of them is a prism where `prism` says so).
+func _step(prism: String = "") -> void:
+	if _d.phase == Director.Phase.AUGMENT:
+		await get_tree().process_frame
+		if prism != "" and not _d._hand.is_empty() and _d._round != Cfg.Round.AWAKEN:
+			var c := _d.deck.debug_card(prism, _p)
+			if not c.is_empty():
+				_d._hand.clear()
+				_d._hand.append(c)
+		_d._auto_resolve()
+	_go()
+
+
+func _reached(ph: int, sec: float = 60.0) -> bool:
+	for i in int(sec / STEP):
+		if _d.phase == ph:
+			return true
+		await _step()
+		_p.hp = maxf(_p.hp, _p.max_hp * 0.5) if not _p.dead else 0.0
+	return false
+
+
+## Wins the stage he stands in: everybody has one last bit of health, and nobody can hurt him.
+func _win() -> bool:
+	for i in 3600:
+		if _d.phase == Director.Phase.CLEAR:
+			return true
+		if _d.phase == Director.Phase.FIGHT:
+			_p.set_invuln(0.1)
+			for e in _w.enemies:
+				e.hp = minf(e.hp, 1.0)
+		await _step()
+	return false
+
+
+func _count_of(ev: String) -> int:
+	return Acct.stat(ev)
+
+
+func _mc_fight() -> void:
+	const EVS: Array[String] = ["stage", "kill", "boss", "clean", "low", "fast", "prism", "run"]
+	var want := {}
+	for ev in EVS:
+		want[ev] = 0
+	var paid := 0
+	var been := 1
+	var seen := {}
+	_yes("nothing yet", EVS.all(func(ev: String) -> bool: return _count_of(ev) == 0))
+	await _run(&"boxer", 4)
+	_yes("cards dealt to a run that begins later are no choices of his", _count_of("prism") == 0)
+	var dealt := _d.picks.size()
+	for stage in range(4, 12):
+		if not await _reached(Director.Phase.FIGHT):
+			_yes("stage %d is fought" % stage, false)
+			return
+		# what this stage is to be: untouched and quick · a boss · hit · slow · nearly dead ...
+		var how: String = ["safe", "boss", "hit", "slow", "low", "plain", "boss", "safe"][stage - 4]
+		var kills := _p.kills
+		var hits := 0
+		var secs := 0.0
+		var body := _p.hp + _p.shield
+		var t := G.t
+		for i in 7200:
+			if _d.phase != Director.Phase.FIGHT:
+				break
+			var one := _w.alive_count() <= 1
+			if how == "safe":
+				_p.set_invuln(0.1)
+			if how == "slow":
+				_p.set_invuln(0.1)
+				for e in _w.enemies:
+					e.hp = maxf(e.hp, e.max_hp * 0.5) if secs < Quests.FAST + 2.0 else minf(e.hp, 1.0)
+			elif how != "plain" and how != "hit":
+				for e in _w.enemies:
+					e.hp = minf(e.hp, maxf(e.max_hp * 0.08, 1.0))
+			body = _p.hp + _p.shield
+			t = G.t
+			if how == "hit" and hits == 0 and i > 60:
+				_p.take_hit(_a_hit())
+			await _step()
+			secs += G.t - t
+			hits += 1 if _p.hp + _p.shield < body - 0.001 else 0
+			if not _p.dead:
+				if how == "low" and one:
+					_p.hp = _p.max_hp * 0.2
+				elif how != "low" and _p.hp < _p.max_hp * 0.45:
+					_p.hp = _p.max_hp * 0.8
+		if _d.phase != Director.Phase.CLEAR:
+			_yes("stage %d is won (%s)" % [stage, Director.Phase.keys()[_d.phase]], false)
+			return
+		want.stage += 1
+		want.kill += _p.kills - kills
+		want.boss += 1 if stage % 5 == 0 else 0
+		want.clean += 1 if hits == 0 else 0
+		want.low += 1 if _p.hp / _p.max_hp < Quests.LOW else 0
+		want.fast += 1 if secs <= Quests.FAST else 0
+		var fresh := stage >= been
+		been = maxi(been, stage + 1)
+		paid += roundi(float(Quests.COIN_BASE + stage)) * (Quests.COIN_NEW if fresh else 1)
+		for ev in EVS:
+			if ev != "prism" and ev != "run":
+				seen[ev] = bool(seen.get(ev, false)) or _count_of(ev) > 0
+				_yes("stage %d (%s, %.1f s, %d hits): %s %d, happened %d" % [stage, how, secs, hits, ev, _count_of(ev), want[ev]], _count_of(ev) == want[ev])
+		_yes("stage %d: the run has %d coins, he has %d, the stages are worth %d" % [stage, _d.coins, Acct.coins(), paid], _d.coins == paid and Acct.coins() == paid)
+		while _d.phase == Director.Phase.CLEAR or _d.phase == Director.Phase.AUGMENT or _d.phase == Director.Phase.INTRO:
+			await _step("prism:orbit" if dealt >= 0 and want.prism == 0 else "prism:bomb")
+			var n := _d.picks.slice(dealt).filter(func(rec: Dictionary) -> bool: return String(rec.id).begins_with("prism:")).size()
+			want.prism = n
+	_yes("prisms: %d counted, %d chosen" % [_count_of("prism"), want.prism], _count_of("prism") == want.prism and want.prism > 0)
+	_yes("every kind of thing happened: %s" % str(seen), seen.values().all(func(b: bool) -> bool: return b))
+	_yes("the furthest he got: %d" % Acct.best("reach1"), Acct.best("reach1") == _d.stage and _d.stage == Save.reached(1))
+	_yes("the day and the week count the same", EVS.all(func(ev: String) -> bool: return int(Quests.day().c.get(ev, 0)) == _count_of(ev) and int(Quests.week().c.get(ev, 0)) == _count_of(ev)))
+	# he falls: what he beat in that stage counts too
+	var kills := _p.kills
+	for i in 300:
+		await _step()
+	kills = _p.kills - kills
+	var now := _count_of("kill")
+	_p.hp = 1.0
+	_p.invuln_until = 0.0
+	_p.shield = 0.0
+	for i in 600:
+		if _p.dead:
+			break
+		_p.invuln_until = 0.0
+		_p.take_hit(_a_hit(9999.0))
+		await _step()
+	_yes("he falls", _p.dead)
+	var rest := _p.kills - _d._kills_then
+	_w.set_process(true)
+	for i in 900:
+		if _count_of("run") > 0:
+			break
+		if _d._offer and G.ui.screen != null:
+			G.ui.on_back()
+		await get_tree().process_frame
+	_yes("the run counts once (%d)" % _count_of("run"), _count_of("run") == 1)
+	_yes("... with the %d he beat before he fell" % rest, _count_of("kill") == now + rest)
+	_yes("... and its page says what was paid: %d" % int(G.last_result.get("coins", -1)), int(G.last_result.get("coins", -1)) == paid and Acct.coins() == paid)
+	_yes("... the week knows the job", Quests._count(Quests.week(), "jobs") == 1)
+
+
+func _a_hit(n: float = 1.0) -> Hit:
+	var h := Hit.new()
+	h.amount = n
+	h.origin = _p.position + Vector2(20.0, 0.0)
+	h.dir = Vector2.LEFT
+	return h
+
+
+func _copy(n: int) -> PackedByteArray:
+	return FileAccess.get_file_as_bytes(Save.run_path(n))
+
+
+func _put_back(n: int, data: PackedByteArray) -> void:
+	var f := FileAccess.open(Save.run_path(n), FileAccess.WRITE)
+	f.store_buffer(data)
+	f.close()
+
+
+## The app was killed and is started again: all it knows is what lies on the disk.
+func _restart() -> void:
+	_d.to_title()
+	var cf := ConfigFile.new()
+	cf.load(Save.PATH)
+	Save.acct_raw = Save._dict(cf.get_value("acct", "a", {}))
+	Save._dirty = false
+	Save._load_runs()
+	Acct._ready()
+
+
+func _again() -> bool:
+	var ok := _d.resume_run()
+	_by_hand()
+	return ok
+
+
+func _mc_paid() -> void:
+	for n in range(1, Save.SLOTS + 1):
+		Save.drop_slot(n)
+	Save.use_slot(1)
+	await _run(&"boxer", 6)
+	for i in 90:
+		await _step()
+	_d.save_on_leave()
+	var old := _copy(1)
+	var zero := _count_of("stage")
+	_yes("stage 6 is won", await _win())
+	var coins := Acct.coins()
+	var kills := _count_of("kill")
+	_yes("... and paid (%d)" % coins, coins == Quests.coins_for(1, 6, true))
+	# the account is on the disk, the run's file is still the one before the win
+	Save.flush()
+	_put_back(1, old)
+	_restart()
+	_yes("cut off after the win: the coins are there", Acct.coins() == coins)
+	_yes("... the run stands before it", int(Save.run.stage) == 6 and _again())
+	_yes("... and its page knows what it has earned (%d)" % _d.coins, _d.coins == coins)
+	_yes("... it is won again", await _win())
+	_yes("... and pays nothing (%d), counts nothing" % (Acct.coins() - coins), Acct.coins() == coins and _d.coins == coins and _count_of("stage") == zero + 1 and _count_of("kill") == kills)
+	_yes("the next stage pays", await _reached(Director.Phase.FIGHT) and await _win() and Acct.coins() == coins + Quests.coins_for(1, 7, true))
+	# neither is on the disk: he fights it again and is paid for the first time
+	await _reached(Director.Phase.FIGHT)
+	for i in 60:
+		await _step()
+	_d.save_on_leave()
+	var before := _coins_in(_disk())
+	await _win()
+	coins = Acct.coins()
+	_restart()
+	var at := Acct.coins()               # (a new record writes the account at once, an old one does not: he is paid by now, or he is not)
+	_yes("killed in the very moment of the win: %d on the disk, %d before, %d after" % [at, before, coins], at == before or at == coins)
+	_yes("... won again, it has been paid once in all (%d)" % Acct.coins(), _again() and await _win() and Acct.coins() == coins)
+	# the order: the run's file cannot be written, the account can
+	await _reached(Director.Phase.FIGHT)
+	await _win()
+	coins = Acct.coins()
+	_block(Save.run_path(1), true)
+	_d.save_on_leave()
+	_yes("no room for the run: Save says so (%s), the coins are on the disk (%d of %d)" % [Save.run_unsaved(), _coins_in(_disk()), coins], Save.run_unsaved() and _coins_in(_disk()) == coins)
+	_block(Save.run_path(1), false)
+	_restart()
+	_yes("... and the stage does not pay again", _again() and await _win() and Acct.coins() == coins)
+	# ... and the other way round
+	await _reached(Director.Phase.FIGHT)
+	var had := _coins_in(_disk())
+	_block(Save.PATH, true)
+	await _win()
+	coins = Acct.coins()
+	_d.save_on_leave()
+	_block(Save.PATH, false)
+	_restart()
+	_yes("no room for the account: at worst that stage is not paid (%d, was %d), never twice" % [Acct.coins(), coins], Acct.coins() == had and _again())
+	_yes("... the next is", await _reached(Director.Phase.FIGHT) and await _win() and Acct.coins() == had + Quests.coins_for(1, _d.stage, true))
+	# a blow he took before he left is not forgotten
+	await _reached(Director.Phase.FIGHT)
+	var clean := _count_of("clean")
+	kills = _count_of("kill")
+	for i in 20:
+		await _step()
+	_p.invuln_until = 0.0
+	_yes("he is hit", _p.take_hit(_a_hit()))
+	for i in 240:
+		_p.set_invuln(0.1)
+		await _step()
+	var beaten := _p.kills - _d._kills_then
+	_d.save_on_leave()
+	_restart()
+	_yes("hit, left and taken up: that stage is not a clean one", _again() and await _win() and _count_of("clean") == clean)
+	_yes("... the enemies he beat before he left count, once (%d of %d)" % [beaten, _count_of("kill") - kills], _count_of("kill") - kills >= beaten and _count_of("kill") - kills == _p.kills - _d._kills_then)
+	# a run that is over
+	await _reached(Director.Phase.FIGHT)
+	_d.save_on_leave()
+	old = _copy(1)
+	Quests.run_over({"rid": _d.rid, "job_id": &"boxer"})
+	Save.clear_run()
+	Save.flush()
+	_put_back(1, old)
+	_restart()
+	_yes("a copy of a run that is over is not taken up", Save.saved().is_empty() and not FileAccess.file_exists(Save.run_path(1)))
+
+
+func _mc_slots() -> void:
+	for n in range(1, Save.SLOTS + 1):
+		Save.drop_slot(n)
+	_yes("three empty places", Save.saved().is_empty() and Save.free_slot() == 1)
+	# side by side
+	var was: Array[Dictionary] = [{}]
+	for row: Array in [[&"knight", 6], [&"cook", 8], [&"batter", 12]]:
+		var n := Save.free_slot()
+		await _run(row[0], row[1], n)
+		for i in 80 + 40 * n:
+			await _step()
+		_d.save_on_leave()
+		was.append(Save.run.duplicate(true))
+	_yes("three runs in three files", [1, 2, 3].all(func(n: int) -> bool: return FileAccess.file_exists(Save.run_path(n))) and Save.free_slot() == 0)
+	var rids := {}
+	for n in [1, 2, 3]:
+		rids[was[n].rid] = true
+	_yes("... each with a name of its own", rids.size() == 3)
+	_restart()
+	for n: int in [2, 3, 1]:
+		var not_so := _unlike(Save.slot_run(n), was[n])
+		_yes("place %d is what was left there (%s)" % [n, not_so], not_so == "")
+		Save.use_slot(n)
+		_yes("... and goes on: %s, stage %d" % [_p.job.id, _d.stage], _again() and String(_p.job.id) == was[n].job and _d.stage == int(was[n].stage) and _d.rid == was[n].rid and absf(_p.hp / _p.max_hp - float(was[n].hp)) < 0.01)
+		for i in 30:
+			await _step()
+		_d.save_on_leave()
+		was[n] = Save.run.duplicate(true)
+	_yes("the one left last comes first", Save.saved()[0] == 1 or int(was[1].at) == int(was[3].at))
+	# all taken
+	G.ui.go_title()
+	G.ui.start_game()
+	_yes("all taken: nothing begins, nothing is lost", _d.phase == Director.Phase.IDLE and Save.saved().size() == 3 and [1, 2, 3].all(func(n: int) -> bool: return Save.slot_run(n).rid == was[n].rid))
+	_d.start_stage = 5
+	G.ui.start_game(1, 0, 2)
+	_by_hand()
+	_yes("place 2 for a new run: that one is over, the others are not", Acct.run_ended(was[2].rid) and not Acct.run_ended(was[1].rid) and Save.slot == 2)
+	await _reached(Director.Phase.FIGHT)
+	_d.save_on_leave()
+	var two := String(Save.slot_run(2).get("rid", ""))
+	_restart()
+	_yes("... on the disk too", two != "" and two != was[2].rid and Save.slot_run(2).rid == two and _unlike(Save.slot_run(1), was[1]) == "" and _unlike(Save.slot_run(3), was[3]) == "")
+	# the autosave of one run, on its way to the disk, while another place is chosen
+	Save.use_slot(1)
+	_yes("place 1 goes on", _again())
+	var bad := ""
+	var three := _copy(3)
+	for i in 25:
+		for k in 4:
+			await _step()
+		if _d.phase != Director.Phase.FIGHT:
+			break
+		_d.save_on_leave(true)
+		var t := float(Save.run.get("time"))
+		Save.use_slot(2 if i % 2 else 3)
+		if i % 5 == 0:
+			Save.store_run(Save.run.duplicate(true), true)
+		var cf := ConfigFile.new()
+		cf.load(Save.run_path(1))
+		var d: Dictionary = cf.get_value("run", "data", {})
+		if absf(float(d.get("time", 0.0)) - t) > 0.0001 or d.get("rid") != was[1].rid:
+			bad = "place 1 has %s, should have %s" % [d.get("time"), t]
+		Save.use_slot(1)
+	Save._wait_run()
+	var c3 := ConfigFile.new()
+	c3.parse(three.get_string_from_utf8())
+	var c3b := ConfigFile.new()
+	c3b.load(Save.run_path(3))
+	var a3: Dictionary = c3.get_value("run", "data")
+	var b3: Dictionary = c3b.get_value("run", "data")
+	a3.erase("at")
+	b3.erase("at")
+	_yes("25 autosaves on their way while another place is chosen: each in its own file (%s)" % bad, bad == "" and Save.slot_run(2).rid == two and _unlike(a3, b3) == "")
+	_d.save_on_leave(true)
+	Save.drop_slot(1)
+	Save._wait_run()
+	_yes("dropped while it is being written: it stays away", not FileAccess.file_exists(Save.run_path(1)) and Save.slot_run(1).is_empty() and Save.free_slot() == 1)
+	_restart()
+	_yes("... also after a restart, and the other two are there", Save.saved().size() == 2 and Save.slot_run(1).is_empty())
+	# one of them is damaged: it is laid aside and said, the others are not touched
+	_put_back(3, "[run]\ndata={ \"v\": 3, \"sta".to_utf8_buffer())
+	_restart()
+	_yes("place 3 cut off: it is said, place 2 is still there", Save.run_lost and Save.slot_run(3).is_empty() and Save.slot_run(2).rid == two)
+	Save.run_lost = false
+	# the one run of 0.13: it knows no name, no coins, no blows
+	for n in range(1, Save.SLOTS + 1):
+		Save.drop_slot(n)
+	Save.use_slot(1)
+	var old := was[1].duplicate(true)
+	for k: String in ["rid", "coins", "revived", "hurt", "kills_then"]:
+		old.erase(k)
+	var cf := ConfigFile.new()
+	cf.set_value("run", "data", old)
+	cf.save("user://run.cfg")
+	_restart()
+	_yes("the run of 0.13 lies in place 1", Save.saved() == [1] and Save.slot == 1 and Save.free_slot() == 2)
+	_yes("... goes on, and has a name from now on", _again() and _d.stage == int(old.stage) and _d.rid != "")
+	var name_ := _d.rid
+	_yes("... and is paid like any other", await _win() and _d.coins > 0)
+	var coins := Acct.coins()
+	Save.flush()
+	_restart()                           # (killed right after the win: the file is still the one he took up)
+	_yes("... which it keeps when the app is killed", String(Save.slot_run(1).get("rid", "")) == name_ and _again() and _d.rid == name_)
+	_yes("... so that this stage does not pay twice", await _win() and Acct.coins() == coins)
+	for n in range(1, Save.SLOTS + 1):
+		Save.drop_slot(n)
+	_yes("all dropped", Save.saved().is_empty() and [1, 2, 3].all(func(n: int) -> bool: return not FileAccess.file_exists(Save.run_path(n))))

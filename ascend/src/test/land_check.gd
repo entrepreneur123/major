@@ -5,7 +5,7 @@ extends Node
 ## Prints CHECK ok|FAIL <row> | <what>   and at the end   CHECK_SUM land ok=.. fail=..    (--dc-all: the good ones too)
 ##   table   the eight rows, the curves only go up, the casts of the lands share nobody, every one of them is in the codex
 ##   save    what opens a land and what does not; the file written and read back; a broken file; a run and an account from before the lands
-##   from13  every job: seven card screens and no fight before stage 13, the hero as strong as one who played there; left and picked up in between
+##   from13  every job: a card from every round before stage 13 (six screens: the job is chosen before) and no fight, the hero as strong as one who played there; left and picked up in between
 ##   gate    the third job gets to stage 30: the next land is open, also when he falls right after
 ##   end     stage 50 won: the result says so, no run is left to go on with, the land may be started at 13; again = the same land from the same stage
 
@@ -63,6 +63,12 @@ func _title() -> void:
 	_d.start_job = &""
 	_d.start_stage = 1
 	G.cheat_invincible = true
+
+
+## Every run that is kept is thrown away. (Leaving one keeps it, and with all places taken a new one does not begin: it asks for a place.)
+func _no_runs() -> void:
+	for n in range(1, Save.SLOTS + 1):
+		Save.drop_slot(n)
 
 
 func _fight(sec: float = 30.0) -> bool:
@@ -245,6 +251,7 @@ func _save() -> void:
 func _from13() -> void:
 	var dealt := range(1, Land.SKIP + 1).filter(func(st: int) -> bool: return Cfg.round_for(st) != Cfg.Round.NONE)
 	var cards := dealt.size()
+	var screens := dealt.filter(func(st: int) -> bool: return Cfg.round_for(st) != Cfg.Round.JOB).size()      # (the job was chosen before the run: its round is a card without a screen)
 	_title()
 	G.ui.start_game(Land.SKIP, 1)
 	_yes("from13", "not in a land that is not finished: it starts at 1", _d.from_stage == 1)
@@ -252,6 +259,7 @@ func _from13() -> void:
 	for job in JobDB.playable():
 		var id := "from13/%s" % job
 		_title()
+		_no_runs()
 		_d.start_job = job
 		G.ui.start_game(Land.SKIP, 1)
 		var fought := false
@@ -269,10 +277,12 @@ func _from13() -> void:
 		_yes(id, "nothing counted for the stages he skipped", Save.job_reached(1, job) == 0)
 	# left and picked up between two cards, and at the first fight
 	_title()
+	_no_runs()
 	G.args["autopick"] = "9999"
 	G.ui.start_game(Land.SKIP, 1)
-	for k in cards:
+	for k in screens:
 		await _phase(Director.Phase.AUGMENT)
+		_yes("from13", "screen %d: he has his job already (%s), and its card is the first of %d" % [k + 1, _p.job.id, _d.picks.size()], _p.job.id != &"novice" and _d.picks.size() == k + 1 and String(_d.picks[0].id) == "job:%s" % _p.job.id)
 		if _p.job != null and _p.job.id != &"novice":
 			var before := [_d.stage, _d.picks.size(), _d.rerolls_left, _ids(_d._hand)]
 			_yes("from13", "the bar says 13 between the cards too", G.ui.hud == null or String(G.ui.hud.get(&"_stage_text")).ends_with(str(Land.SKIP)))
@@ -282,7 +292,7 @@ func _from13() -> void:
 					G.ui.on_back()
 			_yes("from13", "the back key leaves card screen %d for the home screen" % (k + 1), _d.phase == Director.Phase.IDLE and G.ui.screen != null and Save.has_run())
 			var s := _again()
-			_yes("from13", "left at screen %d of %d: the run is on the disk" % [k + 1, cards], s.has_run() and int(s.run.from) == Land.SKIP and int(s.run.stage) == before[0])
+			_yes("from13", "left at screen %d of %d: the run is on the disk" % [k + 1, screens], s.has_run() and int(s.run.from) == Land.SKIP and int(s.run.stage) == before[0])
 			Save.run = s.run
 			s.free()
 			G.ui.resume_game()
