@@ -4,7 +4,7 @@ extends Enemy
 ## Loop: paces round the hero wringing its hands
 ##   FLICKER  0.42 s: its light stutters (it can still be hit, and a hit stops it),
 ##   GONE     0.34 s: nothing of it is there, it cannot be hit,
-##   GLOW     it stands somewhere else beside the hero, 88-165 px from him, and its glass fills with light: a circle r 115
+##   GLOW     it stands somewhere else beside the hero, 88-165 px from him, or beside the place he is running to (Enemy.mark), and its glass fills with light: a circle r 115
 ##            round itself for 0.7 s — walk out of it,
 ##   FLASH    a drawn star, two frames (never the whole screen),
 ##   BURNT    1.5 s: the glass is dark and it feels its way with its hands. This is when you hit it.
@@ -115,15 +115,17 @@ func _leave() -> void:
 ## A place beside the hero from which he can still get away, or Vector2.INF.
 func _spot() -> Vector2:
 	var pp := world.player.position
-	var ahead := pp + (world.player.vel * (0.35 * smart())).limit_length(60.0)     # a little to where he is walking
+	var to := mark(wind_of(GLOW))
+	var gone := to.distance_to(pp)                               # so far he will have run by then
 	var a0 := G.rng.randf() * TAU
 	var low := maxf(Cfg.FIELD.end.y - 14.0, pp.y + 20.0)         # not under the buttons, unless he stands there himself
 	for i in TRIES:
-		var at := ahead + Mx.dir(a0 + float(i) * 2.4) * lerpf(NEAR + 12.0, FAR, G.rng.randf())
+		var r := lerpf(NEAR + 12.0, FAR, G.rng.randf()) if gone < NEAR else lerpf(24.0, R * 0.75, G.rng.randf())
+		var at := to + Mx.dir(a0 + float(i) * 2.4) * r
 		at = Mx.clamp_to_rect(at, Cfg.ARENA, Cfg.ARENA_PAD + WALL)
 		at.y = maxf(at.y, minf(head_line(), pp.y))
 		var d := at.distance_to(pp)
-		if d < NEAR or d > FAR + 30.0 or at.y > low or _taken(at):
+		if d < NEAR or d > FAR + 30.0 + gone or at.y > low or _taken(at):
 			continue
 		if world.fair_circle(at, R, GLOW * windup_mul(), self):
 			return at
@@ -499,16 +501,17 @@ func _fx_come() -> void:
 	G.fx.ring(position + Vector2(0.0, -42.0), 5.0, 34.0, 0.16, Pal.ENEMY, 3.0, 1.0)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_born", &"_way"]
-const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_gone", &"_born", &"_way"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_to"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

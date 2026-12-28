@@ -6,6 +6,7 @@ extends Enemy
 ## banana is still going to fly. All that time he stands with an empty hand and looks after it: that is the moment to hit him.
 ## How to beat it: out of the lane and stay out; walk up to him beside it while it is under way.
 ## Killed while it is out: it falls down and is only a banana skin. Stunned: nobody catches it, he has to pull out another.
+## From heat 4 on more and more of his lanes lie across the way of a hero who is running (Enemy.mark).
 ## Takes one "ranged" slot from the wind-up until the banana is home. plan() / plan_rest() tell the law of both ways.
 
 const HOLD_MIN := 215.0
@@ -17,13 +18,12 @@ const LANE_MIN := 120.0
 const WINDUP := 0.95
 const OUT_TIME := 0.62          # for a lane of full length; a shorter one takes less
 const BACK_TIME := 0.7
+const FROM_HAND := 760.0           # px/s it goes at first, for as far as he usually is
 const FALL_IN := 0.16           # from the lane's end into his hand, if a blow has moved him
 const BAN_R := 15.0             # it touches him where the lane says: LANE_W / 2 + half his radius
 const CATCH_TIME := 0.34
 const PULL_TIME := 0.75         # ... another one, from behind his back
 const COOLDOWN := 2.5           # x Tune.tempo
-const LEAD := 0.35              # share of the wind-up the lane is thrown ahead of a walking hero (x smart())
-const LEAD_MAX := 55.0
 const PACE := 0.75
 const BOUND := 6.4              # his bounding: half steps a second
 
@@ -87,8 +87,7 @@ func _out() -> bool:
 func _think_idle(dt: float) -> void:
 	var d := dist_to_player()
 	if G.t >= _ready_at and not world.player.dead and d <= THROW_MAX and _seen():
-		var pl := world.player
-		var v := pl.position + (pl.vel * (WINDUP * LEAD * smart())).limit_length(LEAD_MAX) - position
+		var v := mark(wind_of(WINDUP), FROM_HAND) - position
 		_aim = v.normalized() if v.length() > 1.0 else Vector2(facing, 0.0)
 		_len = minf(LANE_LEN, _wall(_aim))
 		if _len >= minf(LANE_MIN, d) and want_token(true):
@@ -261,26 +260,42 @@ class Banana extends Projectile:
 	var _home: bool = false            # ... into his hand
 	var _end_from: Vector2
 
-	func launch(e: Enemy, p0: Vector2, dir: Vector2, l: float, t_out: float) -> void:
+	const KEPT: Array[StringName] = [&"way", &"len", &"out_t", &"back_t", &"at", &"back", &"_hit_way", &"age", &"spin", &"vel", &"max_range"]
+	const KEPT_P: Array[StringName] = [&"from", &"position"]
+
+	func keep() -> Dictionary:
+		var d := FightSave.take(self, KEPT)
+		FightSave.take_more(self, d, KEPT_P)
+		return d
+
+	func take_back(e: Enemy, d: Dictionary) -> void:
+		_fly_up(e)
+		FightSave.give(d, self, KEPT)
+		FightSave.give_more(d, self, KEPT_P)
+
+	func _fly_up(e: Enemy) -> void:
 		who = e
 		world = e.world
-		from = p0
-		way = dir
-		len = maxf(l - LANE_W * 0.5, 1.0)      # (its round end is the lane's end)
-		out_t = t_out
-		back_t = t_out * BACK_TIME / OUT_TIME
 		team = 1
 		amount = e.dmg
 		radius = BAN_R
 		height = 34.0
 		knock = 46.0
-		max_range = len
-		position = p0
-		vel = dir * (len / t_out * 1.5)
 		material = Ink.mat()
 		z_index = Player.HERO_Z + 1            # seen until it hits, like every shot (World.shoot)
 		world.ents.add_child(self)
 		world.projectiles.append(self)
+
+	func launch(e: Enemy, p0: Vector2, dir: Vector2, l: float, t_out: float) -> void:
+		_fly_up(e)
+		from = p0
+		way = dir
+		len = maxf(l - LANE_W * 0.5, 1.0)      # (its round end is the lane's end)
+		out_t = t_out
+		back_t = t_out * BACK_TIME / OUT_TIME
+		max_range = len
+		position = p0
+		vel = dir * (len / t_out * 1.5)
 		# what is still to come is told to whoever asks whether the hero can walk out (Escape): the way back
 		e.lane_on = true
 		e.lane_from = p0 + dir * len
@@ -416,7 +431,7 @@ class Banana extends Projectile:
 
 static var A_BODY := Brush.art(&"foes", &"monkey")
 static var A_ACT := Brush.art(&"foes", &"monkey_act")
-enum { STAND, WIND, THROWN, LEAP, REACH, SQUAT }         # A_BODY, then the drawings of A_ACT
+enum { STAND, WIND, PITCHED, LEAP, REACH, SQUAT }         # A_BODY, then the drawings of A_ACT
 
 const SHOULDER: Array[Vector2] = [Vector2(1.0, -37.0), Vector2(-8.0, -39.0), Vector2(7.0, -36.0), Vector2(5.0, -37.0), Vector2(-4.0, -37.0), Vector2(2.0, -27.0)]
 const EYES: Array[Vector2] = [Vector2(6.5, -57.0), Vector2(-3.0, -60.0), Vector2(19.0, -49.5), Vector2(21.2, -51.9), Vector2(1.8, -57.8), Vector2(8.8, -46.7)]
@@ -520,7 +535,7 @@ func draw_body() -> void:
 					tail = 0.25 * u - 0.5 * tip
 				else:
 					# over: the arm is the last to come, and the fastest
-					pose = THROWN
+					pose = PITCHED
 					var u := (w - 0.93) / 0.07
 					near = Vector2(-26.0, -78.0).lerp(Vector2(46.0, -62.0), u) + Vector2(0.0, -26.0) * _bump(u, 0.0, 1.0)
 					bend = Vector2(4.0, -8.0)
@@ -534,7 +549,7 @@ func draw_body() -> void:
 					Kit.look = Vector2(v.x * Kit.side, v.y)
 				if _threw and st < 0.3:
 					# the arm swings through, past his knee
-					pose = THROWN
+					pose = PITCHED
 					var u := st / 0.3
 					near = Vector2(46.0, -18.0) if st < 0.05 else Vector2(38.0, -4.0).lerp(Vector2(4.0, -10.0), smoothstep(0.1, 0.8, u))
 					bend = Vector2(8.0, 2.0)
@@ -816,23 +831,27 @@ func _fx_lane(ci: CanvasItem, _u: float) -> void:
 	Telegraph.paint_run(ci, _ban.position, a if _ban.back else b, LANE_W)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_side", &"_has"]
-const KEPT_T: Array[StringName] = [&"_ready_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_side", &"_has", &"_aim", &"_len"]
+const KEPT_T: Array[StringName] = [&"_ready_at"]          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"catch", &"pull"])
+	var d := go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 	if _out():
-		d["_has"] = true                     # it was in the air: it is in his hand again, and he throws it again
+		d["banana"] = _ban.keep()
 	return d
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
+	if d.has("banana") and state == &"wait":
+		_ban = Banana.new()
+		_ban.take_back(self, d.banana)
+		G.fx.lane(_fx_lane, _ban.out_t + _ban.back_t + 0.3)
 
 
 func mid_attack() -> bool:

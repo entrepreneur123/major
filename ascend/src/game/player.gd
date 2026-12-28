@@ -562,20 +562,21 @@ func _tick_move(dt: float) -> void:
 		if along > full * 0.25:
 			want *= lerpf(along, full, WALL_SLIDE) / along
 	var w2 := want.length_squared()
-	if w2 > 0.0 and vel.dot(want) < 0.0:
+	var grip := 1.0 if world.snags.is_empty() else Snag.grip(world, position)       # (a wet floor: he starts, turns and stops late)
+	if w2 > 0.0 and vel.dot(want) < 0.0 and grip >= 1.0:
 		# REVERSAL: nothing of the old direction is kept. The part of the speed that runs against the
 		# thumb is dropped on this very frame (what is left is sideways, and the kick below takes over
 		# from a standstill) — the hero never slides on the way he was told to leave.
 		var wn := want / sqrt(w2)
 		vel -= wn * vel.dot(wn)
 	var v2 := vel.length_squared()
-	if w2 > 0.0 and v2 < top * top * 0.04 and w2 * _kick * _kick > v2:
+	if w2 > 0.0 and v2 < top * top * 0.04 and w2 * _kick * _kick > v2 and grip >= 1.0:
 		vel = want * _kick                  # from rest: the very first frame already moves
 		v2 = vel.length_squared()
 	var rate := _accel if w2 > v2 else _decel
 	if w2 > 0.0 and v2 > 0.0 and want.dot(vel) < 0.3 * sqrt(w2 * v2):
 		rate *= TURN_BOOST                  # a sharp turn (the sideways rest of a reversal too) is shed faster
-	vel = vel.move_toward(want, rate * dt)
+	vel = vel.move_toward(want, rate * grip * dt)
 	# Enemy bodies: wading into one slows the hero, overlapping ones push him out gently.
 	var wade := 1.0
 	var shove := Vector2.ZERO
@@ -596,6 +597,8 @@ func _tick_move(dt: float) -> void:
 	position += vel * (dt * wade)
 	if shove != Vector2.ZERO:
 		position += shove.limit_length(1.0) * (BODY_PUSH * dt)
+	if not world.snags.is_empty():
+		Snag.meet(self, want, dt)
 	# Stopped by the border: drop the speed into it, or the next push away from it would lag.
 	if position.x < lo.x or position.x > hi.x:
 		position.x = clampf(position.x, lo.x, hi.x)

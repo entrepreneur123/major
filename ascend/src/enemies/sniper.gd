@@ -9,9 +9,9 @@ extends Enemy
 ## The aim cannot be flinched away (poise); killing or stunning the sniper cancels the shot.
 ## With the hero inside 160 px it never aims: it backs away at 120 px/s, so reaching it shuts it down.
 ## Loaded and not its turn, it keeps sliding round the hero for an angle of its own (never on a friend's
-## line of fire: Enemy.spread_lane). The line stops where he IS, and there is time to see it stop (about
-## 0.3 s) and step off it: walking on across it is always enough. Late in a land he throws it a little ahead
-## of a walking hero (LEAD, by World.heat), still short of where walking on takes him. `--tool=dodge_probe` measures it.
+## line of fire: Enemy.spread_lane). The line stops where he IS or, more and more often from heat 4 on, that far
+## ahead of him on his way as he gets in LOCK seconds (Enemy.ahead, Telegraph.lead): then who runs on runs into it. There is time
+## to see it stop (about 0.3 s) and to do something else. `--tool=dodge_probe` measures it.
 
 const R_MIN := 420.0
 const R_MAX := 620.0
@@ -25,9 +25,6 @@ const LOCK := 0.65
 const STRIP_W := 20.0
 const SHOT_KNOCK := 90.0
 const RELOAD := 2.8              # x Tune.tempo
-const LEAD := 0.10             # seconds the line is thrown ahead of a walking hero, late in a land ...
-const LEAD_FROM := 16.0        # ... from this World.heat on (all of it LEAD_FULL later)
-const LEAD_FULL := 8.0
 const RELOAD_WALK := 0.55        # speed multiplier while reloading ("repositions slowly")
 const RECOIL := 0.3              # rooted after the shot
 const BEEPS := 3
@@ -96,6 +93,7 @@ func _start_aim() -> void:
 	_aim_len = _edge_len(position, _aim)
 	_tele = warn_strip(position, _aim, _aim_len, STRIP_W, TRACK + LOCK, dmg, {
 		"track_mode": 2, "track": TRACK, "heavy": true, "knock": SHOT_KNOCK, "then": _fired,
+		"lead": LOCK if ahead() else 0.0,
 	})
 	# whatever shortened the wind-up (신속 affix), the LOCK stays whole
 	_tele.track_until = maxf(_tele.dur - LOCK, 0.0)
@@ -126,14 +124,6 @@ func _think_aim() -> void:
 	if left <= LOCK:
 		if not _locked:
 			_locked = true
-			var lead := aim_lead()
-			if lead > 0.0:
-				var av := world.player.position + world.player.vel * lead - t.pos
-				if av.length() > 1.0:
-					t.dir = av.normalized()
-					_aim = t.dir
-					_aim_len = _edge_len(t.pos, t.dir)
-					t.length = _aim_len
 			_fx_lock()
 		# rising tone: three beeps climbing in pitch across the lock
 		if _beeps < BEEPS and LOCK - left >= float(_beeps) * LOCK / float(BEEPS):
@@ -204,10 +194,6 @@ func _reposition(dt: float, mult: float) -> void:
 			tang = -tang
 		go(tang * move_speed() * mult, dt)
 		position = Mx.clamp_to_rect(position, Cfg.ARENA, Cfg.ARENA_PAD)
-
-
-func aim_lead() -> float:
-	return LEAD * clampf((world.heat - LEAD_FROM) / LEAD_FULL, 0.0, 1.0)
 
 
 func plan(c: Telegraph) -> bool:
@@ -493,18 +479,17 @@ static func _beam_look(from: Vector2, to: Vector2) -> Callable:
 		Brush.line(ci, art, f, 0, from, to, 46.0 if f == 0 else 38.0, Pal.DANGER, Brush.FOE)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_drift", &"_cross"]
-const KEPT_T: Array[StringName] = [&"_ready_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_aim", &"_aim_len", &"_locked", &"_beeps", &"_drift", &"_cross", &"_fleeing"]
+const KEPT_T: Array[StringName] = [&"_ready_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_aim_from"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"recoil"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

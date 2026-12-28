@@ -104,6 +104,19 @@ const TRAIN := &"train"
 const EYE := &"eye"
 const MONKEY := &"monkey"
 const BAND := &"band"
+const DRUM := &"drum"
+const MOP := &"mop"
+const COPYCAT := &"copycat"
+const TAPE := &"tape"
+const PORCUPINE := &"porcupine"
+const BEAVER := &"beaver"
+const SPIDER := &"spider"
+const FOX := &"fox"
+## kinds whose body hurts by touch, and kinds that shut the way with something that stands. Of the first no more than
+## World.THORNS_MOST run at a time, two dams or rings are all a street has room for: a third one in the same wave would only
+## stand and wait (problems()).
+const TOUCHES: Array[StringName] = [DRUM, COPYCAT, PORCUPINE]
+const SHUTS: Array[StringName] = [TAPE, BEAVER]
 
 # --- timing of a wave (seconds) --------------------------------------------------------------------------
 const POP_TIME := 0.34           # a STAND unit's pop-in (Enemy.POP_TIME)
@@ -563,6 +576,10 @@ static func problems(land: int = Land.cur) -> Array[String]:
 			else:
 				for u1: Dictionary in units:
 					standing.append(Vector2(float(u1.x), float(u1.y)))
+			for few: Array[StringName] in [TOUCHES, SHUTS]:
+				var many := units.filter(func(u3: Dictionary) -> bool: return u3.kind in few).size()
+				if many > World.THORNS_MOST:
+					out.append("%s wave %d: %d of %s, more than %d of them cannot act at once" % [tag, wi + 1, many, few, World.THORNS_MOST])
 			for ui in units.size():
 				var u: Dictionary = units[ui]
 				var kind: StringName = u.kind

@@ -6,8 +6,8 @@ extends Node
 ## IT WRITES THE SAVED RUN (--savetest): never without a HOME of its own (tools/check_all.sh gives it one).
 ##   --rc=jobs    each job of --rc-jobs before and after its awakening (the mage in his three forms), with the prisms, rule cards and
 ##                legacies dealt out among them: left in the middle of a swing, before a skill strikes, between its blows, with
-##                something in the air, with warnings on the floor (these at once and a step later: after half a second the blow
-##                has landed in one and begins anew in the other) and when all of that is over (then also half a second later);
+##                something in the air, with warnings on the floor (these at once and a step later: what he was doing himself begins
+##                anew in one of them) and when all of that is over (then also half a second later);
 ##                five leaves in a row give nothing
 ##   --rc=between left in the clear beat, on the card screen, in the awakening, at the face-off: the next fight begins the same
 ##   --rc=pause   the button, a call that comes in and the back key at every kind of moment: nothing moves, everything goes on
@@ -15,6 +15,9 @@ extends Node
 ##   --rc=foes    every kind of enemy (--rc-from, --rc-n: a part of them): left in the middle of its attack, while it recovers from
 ##                it, and when all is quiet: a wait, an open moment, a full belly, a stolen skill go on as they were
 ##   --rc=slot    three runs side by side, each left in the middle of a fight, then taken up in another order: each is exactly its own
+##   --rc=winds   EVERY ATTACK of every kind (--rc-from, --rc-n, --rc-kinds as above), left halfway through its wind-up, on its way down a
+##                lane, with a stone in the air: it goes on from there. The hero stands still and takes it, once in the fight that was
+##                never left, once in the one taken up again: the same blows, the same hits, at the same moments (BLOW_TOL)
 ##   --rc=twice   the same in a second process, as the phone does it; a killed app loses AUTOSAVE seconds at most
 ## Prints CHECK ok|FAIL <case> | <what> (only the FAILs without --rc-all) and at the end CHECK_SUM resume ok=.. fail=..
 
@@ -22,6 +25,7 @@ const STEP := 1.0 / 60.0
 const LATER := 30                    # steps until the second look
 const TOL := 0.02                    # seconds, points, px: a step of the world more or less
 const HP_TOL := 0.02
+const BLOW_TOL := 0.04               # seconds a blow may come sooner or later: two steps and a bit
 
 ## path of a value (a pattern), why it may differ, and at which looks (0 = at once, 1 = a step later, 2 = half a second later)
 const ALLOW: Array[Array] = [
@@ -31,8 +35,8 @@ const ALLOW: Array[Array] = [
 	["hero\\.facing", "a skill that is cast again aims at who is there now", "0"],
 	["hero\\.combo_step", "a swing that had not come down is still the next one", "01"],
 	["hero\\.(vel|_speed_peak|_was_moving)(\\..*)?", "he stands until the thumb is on the stick again", "012"],
-	["hero\\.invuln_until", "nothing hurts him while the world eases in (READY)", "012"],
-	["timer\\..*|n\\.(shots|rings)", "what was in the air or about to land is gone (a skill's share comes back: Player.owed)", "01"],
+	["hero\\.invuln_until", "nothing hurts him for the first moment (FightSave.SAFE)", "012"],
+	["timer\\..*|n\\.shots", "what HE had in the air or was about to land is gone (a skill's share comes back: Player.owed); the enemy's: _air, and --rc=winds", "01"],
 	["hero\\.cd_(skill|sub)\\.(ready_at|min_ready_at)", "the share of what had not landed comes back (_twins looks at the number)", "012"],
 	["(hero|keep)\\.(vars\\.)?(barrier_state\\.(last_hurt|up_at))", "(보호막) how long ago he was hurt, once that is long enough", "012"],
 	["chip\\.prism_piano\\.stacks", "(피아노) the one that was falling is not lost: it is next again", "012"],
@@ -40,20 +44,22 @@ const ALLOW: Array[Array] = [
 	["hero\\.job\\.engage_range", "(cook) worked out with the next step", "0"],
 	["hero\\.(big|body_h)", "(거인화) he grows, or is small again, with the next step", "01"],
 	# -- what an enemy was in the middle of --
-	["foe#\\.(state|intent|st|token|token_ranged|token_charge|token_at|_feint_t|_feint_next|lane_\\w+|telegraphs|_tele|_locked|lane_on|armor|armor_until|_aim|last_atk_at|token_spent|_hop_why|_hop_from|_hop_to|_leap_to|_pause|_reach|z|vz|_shot|_spread|_step|_kick_at)([.#].*)?|n\\.warnings",
-		"an attack or a hop begins anew: it stands there and asks for its turn first", "012"],
-	["foe#\\.(_ready_at|_next_salvo)", "(slinger, mortar) what it had thrown is gone with the fight: it throws again", "012"],
+	["foe#\\.(intent|_feint_t|_feint_next)", "what it is about, for those who look at it: said anew with every step", "012"],
+	["foe#\\.(_cut_tick|_cut_at)([.].*)?", "where to head him off is looked up anew every few steps", "012"],
+	["foe#\\..*\\._seed", "which of its three drawings a warning begins with", "012"],
+	["foe#\\.(z|vz)", "the end of a hop, a step sooner or later", "12"],
+	["foe#\\.telegraphs#\\.pos\\.(x|y)", "a mark that goes with him: how he runs is read anew (World._read_hero)", "12"],
+	["foe#\\.(state|st)", "what it begins next goes by what HE does, and his own swing began anew", "2"],
 	["foe#\\.no_token_until|world\\._last_token_at", "nobody attacks while the world eases in (READY)", "012"],
 	["foe#\\.(spawn_delay|release_at|wake_r|wake_on|row|off_screen_t|_post_hp|_march_from|_march_phase|_drop_h|_drop_t)([.].*)?", "only for one that is still on its way or waits at its post", "012"],
 	["foe#\\.banner_until", "the last .3 s of a banner that is gone; one that stands is held up again with the next step", "012"],
 	["foe#\\.push\\.(x|y)", "a step more or less of a slide (slow motion is not kept)", "12"],
-	["foe#\\.targetable", "(stalker) one that was out of sight stands there again", "01"],
 	["foe\\d+\\((sniper|slinger)\\)\\._(cross|side)", "the way it walks is chosen anew as it begins to walk", "12"],
-	["foe\\d+\\(stalker\\)\\._next_at", "one that had vanished and not struck stands there again and may go at once", "012"],
 	["foe#\\.no_flinch", "(crab, roller, roly) it gets up a step sooner or later", "1"],
 	["foe#\\.(far_t|refused|_no_t)", "a step more or less out of its reach; it asks again as soon as the world has eased in", "12"],
-	["foe#\\.long_wind", "the attack it belonged to is gone", "012"],
 	["foe#\\._arrived", "one that split off another never arrived: it stands there now as then", "012"],
+	["foe#\\.thorn_r", "what of its body burns is worked out with every step of it", "0"],
+	["foe#\\.thorn_(at|v)\\.(x|y)", "... and where to: it follows him", "012"],
 	# -- looks --
 	["foe#\\.(squash|_sq_vel|_sq_seen|draw_sq|draw_at|jitter|flash|_blink_t|_blink_b|_blink_frame|_reel|_reel_vel|hurt_dir|hurt_until|last_hit|_slide_frame|_slide|_moving|shake_kind|facing|_tone_on|_tone_key|_blink_on|_force_on|_solid_until|_kb_\\w+|_run_phase|_step_len|_ring_frame|_fx_ring_at|_fx_mark_at|_lj|_lstate|_lsince|_lrun_seen|_lmoved_at|_faced_at|_own_v|_own_n)([.].*)?",
 		"the look of a blow or a step", "012"],
@@ -97,7 +103,7 @@ const ALLOW: Array[Array] = [
 	# -- a pause (_rc_pause): only what is seen, on the clock that never stops --
 	["(hero|foe#)\\.(draw_sq|draw_at|_reach_busy|_foot_rt|_blink_frame|_blend_t|_hurt_len|_hurt_fwd|_stun_prev|_solid_until|_slide_frame|_tele|_lj|_lstate|_lsince|_lrun_seen|_lmoved_at)([.].*)?|hero\\.vars\\.(prism_pulse|prism_sfx_at)(\\..*)?|round\\.round_show\\.events.*",
 		"set when it is drawn or on the real clock", "3"],
-	["round\\.(_kill_at\\.(x|y)|round_show\\._c_\\w+)", "where the last enemy of the course before fell, and what the page of its end said: set anew when a round is won", "3"],
+	["round\\.(_kill_at\\.(x|y)|round_show\\._c_\\w+|_ghost_t)", "where the last enemy of the course before fell, what the page of its end said, and his leap home: set anew when a round is won", "3"],
 	["hero\\.job\\.(_lead_id|_sk_ents.*)|keep\\.growth\\.boss\\.\\d+", "the number of an enemy or a node, not the thing", "3"],
 	# -- it goes on from the same place, not in the same stride --
 	["(hero|foe#)\\.at\\.(x|y)|foe#\\._guard\\.(x|y)|hero\\.facing|hero\\.aim\\.(x|y)", "one who was running stands, a swing carries him no further", "12"],
@@ -126,44 +132,52 @@ const OWN: Dictionary = {
 	&"ninja": "_band_a _band_b _eye_n _leg_seen _shade _sk_blink_t _sk_ents _sk_gap _sk_i _sk_last _sk_origin _sk_over _sk_pin _sk_pool _sk_sheathed _sk_side _star_t _step_i _sub_face _tail_a _tail_b",
 	&"pirate": "_big_last _big_seq _chain_stop_rt _keg _keg_done _keg_to _lap _last_step _plume _rest_from _rest_last _rush_fx _s4_sid _sizzle_t _tmp_j",
 	&"tamer": "_catch _disc _dogs _mark _mark_sid _steps _way",
-	&"bomber": "_beep_t _by _hb _hf _seen _turn _vb _vf",
-	&"brute": "_drift _fist_b _fist_f _flip _hit_seen _hover_t _plan_turn _side_now _stride _trod _walked _way _way_head _wide",
-	&"charger": "_at _close_t _cs _dir _down_at _from _fw _fx_t _glow _hd _hd_v _hf _hit_done _hurt _len _ln _mid _pawed _plan_dir _plan_len _rot _run _seen _sn _sz _ta _ta_v _tilt _wall",
-	&"mite": "_from _seen _to _wob",
-	&"mortar": "_air _dep _down _flip _hit_seen _packing _settle _still _trod _way _way_head",
-	&"slinger": "_flee_left _load _m",
-	&"sniper": "_aim_from _aim_len _beeps _blown_at _cock _drop _fleeing _hip _leg _m _mouth _saw _up",
-	&"splitter": "_hurt _seen _wob",
-	&"stalker": "_foot _from _gone _hark _is _m _prowl_t _side _tail",
-	&"band": "_dir _goal _hold _hopping _l_hx _l_hy _l_lean _l_mx _l_my _l_sq _lead _look_at _low _mate _slap_at _snap_at _tight rest_until",
-	&"bannerman": "_at_x _at_y _cloth _crowd _eyes _lead _lean _m _press_t _tie _top",
-	&"bulb": "_dark_at _gone _l_ax _l_ay _l_bx _l_by _l_give _l_head _l_lean _l_nod",
-	&"cactus": "_ask_at _blows _fat _grown_t _lean _next_at _tall _tip _was",
-	&"chick": "_crown _drawn_t _from _lid _lid_tip _tilt _to",
-	&"cloud": "_bit _bolts _fired _lift _next_bolt _own _rise _side _sway _sway_v _tries",
-	&"crab": "_act _big _big_v _eye _eye_v _high _lean _left _loose_at _pose _right _run_t _seen _seen_at _shell _shell_v _side _small _small_v _stop _struck",
-	&"drummer": "_arm_b _arm_f _even _free _ft_n _hold_t _jolt _lift_from _look_w _nod _rock _side_on _sink _stride _tramp _u0",
-	&"eye": "_gone _late_at",
-	&"frog": "_back_at _flew _held_until _hit_seen _hop_t _hung _late_at _len _loll _next_at _shot_at _tip",
-	&"gnat": "_dir _drawn_t _from _to _turn_at _v _way",
+	&"bomber": "_by _hb _hf _seen _turn _vb _vf",
+	&"brute": "_drift _fist_b _fist_f _flip _hit_seen _side_now _stride _trod _walked _way _way_head _wide",
+	&"charger": "_at _cs _down_at _fw _fx_t _glow _hd _hd_v _hf _hurt _ln _mid _pawed _plan_dir _plan_len _rot _seen _sn _sz _ta _ta_v _tilt",
+	&"mite": "_seen _wob",
+	&"mortar": "_down _flip _hit_seen _trod _way _way_head _kick_at",
+	&"slinger": "_load _m",
+	&"sniper": "_blown_at _cock _drop _hip _leg _m _mouth _saw _up _step",
+	&"splitter": "_hurt _ln _lv _seen _wob",
+	&"stalker": "_foot _hark _is _m _tail _step",
+	&"band": "_hold _hopping _l_hx _l_hy _l_lean _l_mx _l_my _l_sq _low _step",
+	&"bannerman": "_at_x _at_y _cloth _crowd _eyes _lead _lean _m _tie _top",
+	&"bulb": "_dark_at _l_ax _l_ay _l_bx _l_by _l_give _l_head _l_lean _l_nod _step",
+	&"cactus": "_fat _grown_t _lean _tall _tip _was",
+	&"chick": "_crown _drawn_t _lid _lid_tip _tilt _lid_low",
+	&"cloud": "_bit _own _rise _side _sway _sway_v",
+	&"crab": "_act _big _big_v _eye _eye_v _high _lean _pose _seen _seen_at _shell _shell_v _small _small_v",
+	&"drummer": "_arm_b _arm_f _even _free _ft_n _jolt _lift_from _look_w _nod _rock _side_on _sink _stride _tramp _u0 _knee _knee_f",
+	&"eye": "_late_at",
+	&"frog": "_flew _hit_seen _hung _hung_side _late_at _loll",
+	&"gnat": "_belly _drawn_t _straw",
 	&"grunt": "_dare _m _pot_a _pot_y _slip",
-	&"healer": "_air _dt _l_back _l_down _l_tilt _l_up _l_x _l_y _next_heal _next_throw _rest_from _sway _tired_at _turn_at rest_until",
-	&"hen": "_dir _drawn_t _perm _wag rest_until",
+	&"healer": "_dt _l_back _l_down _l_tilt _l_up _l_x _l_y _sway _step",
+	&"hen": "_drawn_t _perm _wag",
 	&"knight": "_took",
-	&"mole": "_arm _arm_to _arm_v _brow _brow_was _burst_at _crumb _gone _hat _hat_v _heave _hit_seen _plunged",
-	&"monkey": "_side _ban _bound _feet _fist _has _late_at _len _p _touch _was",
-	&"pigeon": "_way _dir _drawn_t _drops _fell _from _last _mid _neck _next _pecks _rings _to",
-	&"pinwheel": "_air _ang _hit_seen _l_face _l_turn _l_x _l_y _spin _teles _wait_t _was",
-	&"roller": "_fx_t _goal _head _head_v _hit_done _leg _mo _mx _my _n _run _seen _seen_at _spun _stop_until _walk_until _was _way_round",
-	&"roly": "_foot _hop _last_foot _rock _seen _seen_at _side _sway _twirl _was _went _yaw _yv",
-	&"shaman": "_bend _cd_until _duck _grip_x _hand _look_at _swing _tall _target _wob",
+	&"mole": "_arm _arm_to _arm_v _brow _brow_was _crumb _hat _hat_v _heave _hit_seen _plunged _out_at",
+	&"monkey": "_ban _bound _feet _fist _late_at _p _touch _was",
+	&"pigeon": "_drawn_t _neck",
+	&"pinwheel": "_air _hit_seen _l_face _l_turn _l_x _l_y _was _puffed",
+	&"roller": "_fx_t _head _head_v _mo _mx _my _seen _seen_at _was _hop",
+	&"roly": "_hop _last_foot _seen _seen_at _twirl _was _went _yaw _yv",
+	&"shaman": "_bend _duck _grip_x _hand _look_at _swing _tall _wob",
 	&"shield": "_d_at _d_side _d_tip _knob _thud",
 	&"slime": "_alt _arc _at _e _ev _hf _hurt _j _jv _rise _seen _vel _w _wv",
-	&"sneezer": "_dir _from _hit_seen _hx _hy _late_at _next_at _nx _ny _swing _swing_v _swing_x",
-	&"squid": "_air _cd_until _empty_from _empty_until _fill_at _pools _px0 _round _spit_at _tries _way",
-	&"sumo": "_arm_f _arm_n _even _from _ft_n _near_t _next _nod _rock _slap_n _stride _to _tramp _was _whole",
-	&"thief": "_breath _brow _cap_h _cap_v _dir _due _flop_until _flown _from _got _hang _hang_v _hang_x _head _heel_a _heel_b _hit_seen _late_at _late_dt _look_at _next_at _pace _toe_a _toe_b _want",
-	&"train": "_hit_done _back _cap_t _down_i _fx_t _i _lat _late_at _line _look_t _old _run _spot _spot_from _way",
+	&"sneezer": "_hit_seen _hx _hy _late_at _nx _ny _swing _swing_v _swing_x",
+	&"squid": "_fill_at _pools _px0 _way",
+	&"sumo": "_arm_f _arm_n _even _ft_n _nod _rock _stride _tramp _was _whole _leg_up",
+	&"thief": "_brow _cap_h _cap_v _due _flown _hang _hang_v _hang_x _heel_a _heel_b _hit_seen _late_at _late_dt _toe_a _toe_b",
+	&"train": "_back _cap_t _fx_t _late_at _line _look_t _old",
+	&"beaver": "_drag _hx _hy",
+	&"copycat": "_at _cape _m _next _slip _seen",
+	&"drum": "_flap _hold _l_back _m _tip",
+	&"fox": "_flap _sway",
+	&"mop": "_hand _wet",
+	&"porcupine": "_wag",
+	&"spider": "_bob _hat _web",
+	&"tape": "_arm _belly _wall",
 }
 
 const OVER := "(ready_at|until|_until|next|_block_at|sumo_free)$"
@@ -377,6 +391,11 @@ func _rc_jobs() -> void:
 			await _five("%s five" % id)
 
 
+## It comes down before the first moment of a return is over, in which nothing hurts him (FightSave.SAFE).
+func _due(t: Telegraph) -> bool:
+	return not t.fired and t.dur - t.t < FightSave.SAFE + 2.0 * STEP
+
+
 ## Every kind that fights in the rounds, a crowd of it alone. (What it must not lose stands in its KEPT; see OWN.)
 func _rc_foes() -> void:
 	var kinds: Array = EnemyDB.DATA.keys().filter(func(k: StringName) -> bool: return EnemyDB.exists(k) and not EnemyDB.DATA[k].get("boss", false))
@@ -390,7 +409,7 @@ func _rc_foes() -> void:
 		_yes(id, "it stands there", _w.enemies.any(func(e: Enemy) -> bool: return not e.dead and e.kind == kind))
 		var been := {}
 		for i in 6:                              # (in as many of its states as come)
-			if not await _until(func() -> bool: return _w.enemies.any(func(e: Enemy) -> bool:
+			if not await _until(func() -> bool: return not _w.telegraphs.any(_due) and _w.enemies.any(func(e: Enemy) -> bool:
 					return not e.dead and e.arrival == &"" and not e.posted and e.state != &"spawn" and not been.has(e.state)), 6.0):
 				break
 			for e in _w.enemies:
@@ -400,6 +419,163 @@ func _rc_foes() -> void:
 		if not _p.dead and await _until(_moment.bind("calm"), 6.0) and _settle():
 			await _twins("%s still" % id)
 	G.args.erase("only")
+
+
+# --- every attack, halfway ---------------------------------------------------------------------------------------
+
+const WINDS := 7                     # so many moments of a kind at most ...
+const WAIT := 11.0                   # ... and seconds to wait for a new one
+
+
+func _rc_winds() -> void:
+	var kinds: Array = EnemyDB.DATA.keys().filter(func(k: StringName) -> bool: return EnemyDB.exists(k) and not EnemyDB.DATA[k].get("boss", false))
+	var from := int(G.args.get("rc-from", "0"))
+	for kind: StringName in kinds.slice(from, from + int(G.args.get("rc-n", "99"))):
+		if G.args.has("rc-kinds") and not String(kind) in String(G.args["rc-kinds"]).split(","):
+			continue
+		G.args["only"] = String(kind)
+		_run(&"knight", 14)
+		G.bot_node.set("_idle", true)
+		Pad.reset()
+		_p.job.combo_len = 0                      # (he does not strike)
+		var been := {}
+		for i in WINDS:
+			var what := await _halfway(kind, been)
+			if what == "":
+				break
+			been[what] = true
+			await _taken("wind %s %s" % [kind, what], kind)
+		_yes("wind %s" % kind, "it attacked", not been.is_empty())
+		if G.args.has("rc-all"):
+			print("   ", kind, ": ", ", ".join(been.keys()))
+	G.args.erase("only")
+
+
+## The world goes on until one of this kind is in the middle of something it has not been left in yet ("" = nothing new comes).
+func _halfway(kind: StringName, been: Dictionary) -> String:
+	for i in int(WAIT / STEP):
+		_go()
+		if i % 400 == 399:
+			await get_tree().process_frame
+		_p.hp = _p.max_hp
+		if _d.phase != Director.Phase.FIGHT or not _d.can_save():
+			continue
+		if i % 300 == 299 and kind == &"bannerman":                        # (it only strikes who stands in its face)
+			_p.position = Mx.clamp_to_rect(_w.nearest_enemy(_p.position, 2000.0).position + Vector2(0.0, 30.0), Cfg.ARENA, 40.0)
+		if i % 60 == 59 and (kind == &"cactus" or kind == &"healer"):      # (one answers blows; the other heals who has been struck)
+			var e := _w.nearest_enemy(_p.position, 2000.0)
+			if e != null:
+				var h := Hit.make(&"proc", 1.0)
+				h.origin = _p.position
+				e.apply_hit(h)
+		for e in _w.enemies:
+			if e.dead or e.posted or e.state == &"spawn" or e.kind != kind:
+				continue
+			for t in e.telegraphs:
+				if not t.fired and absf(t.frac() - 0.5) < 0.06:
+					var what := "%s: %s of %d" % [e.state, Telegraph.Shape.keys()[t.shape].to_lower(), int(maxf(t.r if t.shape != Telegraph.Shape.STRIP else t.width, 1.0))]
+					if not been.has(what):
+						return what
+			if e.lane_on and e.st > 0.1 and not been.has("%s: its lane" % e.state):
+				return "%s: its lane" % e.state
+			if e.token and e.state != &"idle" and e.telegraphs.is_empty() and e.st > 0.1 and not been.has("%s: between" % e.state):
+				return "%s: between" % e.state
+		for t in _w.telegraphs:
+			if not t.fired and not t.cancelled and (t.owner == null or not t in t.owner.telegraphs) and absf(t.frac() - 0.5) < 0.06 and not been.has("what falls"):
+				return "what falls"
+		if not been.has("a shot") and _w.projectiles.any(func(x: Projectile) -> bool: return x.team == 1 and not x.dead and not x.lob and x.age > 0.15):
+			return "a shot"
+		if not been.has("a ring") and _w.rings.any(func(r: Dictionary) -> bool: return not r.done and float(r.r) > 40.0):
+			return "a ring"
+	return ""
+
+
+## The same second and a half twice from here, the hero standing still: once it just goes on, once it is left and taken up again.
+func _taken(id: String, kind: StringName) -> void:
+	var air := _warned()
+	var ticks := G.ticks
+	var run := _leave()
+	_alone()
+	var a := _blows()
+	await get_tree().process_frame
+	_yes(id, "the run is taken up again", _back(run))
+	var there := _warned()
+	_yes(id, "every warning is there again, as full as it was (%s, was %s)" % [there, air], str(there) == str(air))
+	for e in _w.enemies:
+		e._own_n += ticks - G.ticks
+	G.ticks = ticks                              # (bodies take turns by it, which looks round when: Enemy.RING_EVERY)
+	_alone()
+	var b := _blows()
+	var n := mini(a.size(), b.size())
+	var off := 0.0
+	var same := a.size() == b.size()
+	for i in n:
+		same = same and a[i][1] == b[i][1]
+		off = maxf(off, absf(float(a[i][0]) - float(b[i][0])))
+	_yes(id, "the same blows (%s, never left: %s)" % [b, a], same)
+	_yes(id, "... at the same moments (%.3f s off at most)" % off, off <= BLOW_TOL)
+	for e in _w.enemies:
+		e.no_token_until = 0.0
+	G.bot_node.set("_idle", true)
+	await get_tree().process_frame
+
+
+## Only what is under way goes on: who has a turn and has not begun with it gives it back.
+func _alone() -> void:
+	_quiet()
+	_seen_again()
+	_even()
+	_p.job.combo_len = 0
+	for e in _w.enemies:
+		e._cut_tick = -99                         # (what is looked up every few steps is looked up now)
+		e._slide_frame = -99
+		if e.state == &"idle":
+			e.release_token()
+
+
+## The warnings on the ground: whose, where, how far.
+func _warned() -> Array:
+	var out: Array = []
+	for t in _w.telegraphs:
+		if not t.fired and not t.cancelled:
+			out.append("%s %d %.0f %.0f %.2f/%.2f" % [t.by, t.shape, t.pos.x, t.pos.y, t.t, t.dur])
+	return out
+
+
+## What comes of the attacks that are under way, in the next second and a half: [seconds from now, what], by what it is.
+func _blows() -> Array:
+	var out: Array = []
+	var t0 := G.t
+	var gone := {}
+	for t in _w.telegraphs:
+		if t.fired:
+			gone[t] = true
+	var at_it := {}
+	var no := {}
+	for e in _w.enemies:
+		if not e.dead:
+			no[e] = no.size()
+		if not e.dead and e.state != &"idle" and (e.mid_attack() or e.token):
+			at_it[e] = e.state
+	_p.on(&"hurt", func(h: Hit) -> void: out.append([snappedf(G.t - t0, 0.001), "he is hit for %.1f" % h.amount]), &"winds")
+	while G.t - t0 < 1.5:
+		_go()
+		_p.hp = _p.max_hp
+		for t in _w.telegraphs:
+			if t.fired and not gone.has(t):
+				gone[t] = true
+				out.append([snappedf(G.t - t0, 0.001), "%s goes off" % t.by])
+		for e: Enemy in at_it.keys():
+			if not is_instance_valid(e) or e.dead:
+				at_it.erase(e)
+			elif e.state != at_it[e]:
+				at_it[e] = e.state
+				out.append([snappedf(G.t - t0, 0.001), "%d is at %s" % [no[e], e.state]])
+				if e.state == &"idle":
+					at_it.erase(e)               # (what it does with its time after that is its own affair)
+	_p.off_owner(&"winds")
+	out.sort_custom(func(x: Array, y: Array) -> bool: return x[1] < y[1] if x[1] != y[1] else x[0] < y[0])
+	return out
 
 
 ## Nobody starts anything new until everything that was on its way is over.
@@ -795,6 +971,10 @@ func _rc_old() -> void:
 		_yes(id, "and it is played on", _d.phase == Director.Phase.FIGHT or _p.dead)
 		var again := _leave()
 		_yes(id, "left again, it is taken up again", _p.dead or _reload(again))
+	# fights left in 0.10, which did not keep the attacks: they go on, and whoever was at one asks for its turn first
+	for o: Array in str_to_var(FileAccess.get_file_as_string("res://src/test/old_fights.txt")):
+		_yes(o[0], "the fight goes on", _reload(o[1]) and _d.phase == Director.Phase.FIGHT)
+		await _at_it_again(o[0])
 	var late: Dictionary = (old[0][1] as Dictionary).duplicate(true)
 	late.fight.t = 130.0
 	_yes("a round of 130 s, from before the limit", "it is taken up", _reload(late))
@@ -830,6 +1010,41 @@ func _rc_old() -> void:
 			f.erase(k)
 		_yes("without an enemy's %s" % k, "it is taken up", _reload(less) and _d.phase == Director.Phase.FIGHT)
 		_go(3)
+	# the attacks: without one of their lists, and written down in a way this version does not know
+	G.args["only"] = "charger,mortar,squid,train"
+	_run(&"knight", 14)
+	await _until(func() -> bool: return _w.enemies.any(func(e: Enemy) -> bool: return e.lane_on) and _w.telegraphs.size() >= 2, 30.0)
+	G.args.erase("only")
+	good = _leave()
+	for k: String in ["air", "warn", "shots", "rings", "later"]:
+		var less := good.duplicate(true)
+		less.fight.erase(k)
+		_yes("without %s" % k, "it is taken up", _reload(less) and _d.phase == Director.Phase.FIGHT)
+		await _at_it_again("without %s" % k)
+	broken = good.duplicate(true)
+	broken.fight.air = 99
+	_yes("attacks of another version", "it is taken up", _reload(broken) and _d.phase == Director.Phase.FIGHT)
+	_yes("attacks of another version", "and they are left out of it", _w.telegraphs.is_empty() and not _w.enemies.any(func(e: Enemy) -> bool: return e.token))
+	await _at_it_again("attacks of another version")
+
+
+## Nobody is left hanging in the middle of something: within these seconds everybody has been about his own business again.
+func _at_it_again(id: String) -> void:
+	var stuck := {}
+	for e in _w.enemies:
+		if not e.dead and not e.posted:
+			stuck[e] = e.state
+	var struck := false
+	for i in 900:
+		_go()
+		_p.hp = _p.max_hp
+		if i % 300 == 299:
+			await get_tree().process_frame
+		struck = struck or not _w.telegraphs.is_empty()
+		for e: Variant in stuck.keys():
+			if not is_instance_valid(e) or e.dead or e.state != stuck[e] or e.state == &"idle":
+				stuck.erase(e)
+	_yes(id, "nobody is stuck (%s) and they attack" % [stuck.values()], stuck.is_empty() and (struck or _d.phase != Director.Phase.FIGHT))
 
 
 ## `d` written as the file and read from it, as the game does at its start.
@@ -945,7 +1160,7 @@ func _rc_second() -> void:
 
 func _snap() -> Dictionary:
 	_p.pack_keeps()                              # (first of all: a bomb that went off in this very step takes its chip along there)
-	var d := {"_t": G.t, "_asks": {}}
+	var d := {"_t": G.t}
 	_objs = {}
 	_vars(d, "hero", _p, 0)
 	for k in _p.stats.base:
@@ -967,8 +1182,6 @@ func _snap() -> Dictionary:
 			d["n.came"] = str(int(d.get("n.came", "0")) + 1)       # (one of the next wave: it is born with dice of its own)
 		elif not e.dead:
 			_vars(d, "foe%d(%s)" % [i, e.kind], e, 0)
-			if e.mid_attack() or not e.telegraphs.is_empty():
-				d._asks["foe%d(%s)" % [i, e.kind]] = true
 			for m in e.get_meta_list():
 				if m != &"rc_seen" and m != &"rc_old":
 					_put(d, "foe%d(%s).meta.%s" % [i, e.kind, m], e.get_meta(m), 0)
@@ -1089,6 +1302,10 @@ func _put(d: Dictionary, path: String, v: Variant, depth: int) -> void:
 				d[path] = str(null)
 			elif v is Enemy:
 				d[path] = _who(v)
+			elif v is Telegraph and (v.fired or v.cancelled):
+				d[path] = "one that is over"
+			elif v is Projectile and v.dead:
+				d[path] = str(null)
 			elif v is Player or v is World or v is Fx or v is Script or v is Resource and v.get_script() == null:
 				pass
 			elif depth > 4 or _objs.has(v.get_instance_id()):
@@ -1110,7 +1327,7 @@ func _same(id: String, a: Dictionary, b: Dictionary, when: int) -> void:
 	keys.merge(a)
 	keys.merge(b)
 	for k: String in keys:
-		if k == "_t" or k == "_asks":
+		if k == "_t":
 			continue
 		var x: Variant = a.get(k)
 		var y: Variant = b.get(k)
@@ -1137,13 +1354,13 @@ func _same(id: String, a: Dictionary, b: Dictionary, when: int) -> void:
 			var head := k.get_slice("~", 0)
 			var whose := k.get_slice("(", 1).get_slice(")", 0) if k.begins_with("foe") else String(_p.job.id) if head == "hero.job" else head.get_slice("vars.", 1).get_slice("_legacy", 0)
 			var what := _first.sub(k.get_slice("~", 1), "$1", true)
-			# what its keep() names has to be there again at once, whatever stands above (an attack it was in the middle of it asks for anew)
-			var kept: bool = when == 0 and k.begins_with("foe") and not (a._asks as Dictionary).has(head) and _kept(StringName(whose)).has(what) \
+			# what its keep() names has to be there again at once, whatever stands above
+			var kept: bool = when == 0 and k.begins_with("foe") and _kept(StringName(whose)).has(what) \
 				and not (x is float and y is float and x <= ta + TOL and y <= tb + TOL)
+			if not kept and when > 0 and _kept(StringName(whose)).has(what):
+				continue                             # (it was there at once; from then on it goes by what HE does, and his own swing began anew)
 			if not kept and what in String(OWN.get(StringName(whose), "")).split(" "):
 				continue
-			if kept and "%s %s" % [whose, what] in ["thief _flop_until", "band rest_until"]:
-				continue                             # (its leap / its snap is over with the leave: it lies or sits as after it, see keep())
 			if kept:
 				good = false
 				var kk := "KEPT %s %s" % [whose, what]
@@ -1174,7 +1391,7 @@ func _kept(kind: StringName) -> Dictionary:
 		for e in _w.enemies:
 			if e.kind == kind:
 				var c: Dictionary = (e.get_script() as Script).get_script_constant_map()
-				for n in (c.get("KEPT", []) as Array) + (c.get("KEPT_T", []) as Array):
+				for n in (c.get("KEPT", []) as Array) + (c.get("KEPT_T", []) as Array) + (c.get("KEPT_P", []) as Array) + (c.get("KEPT_W", []) as Array):
 					d[String(n)] = true
 		_kept_of[kind] = d
 	return _kept_of[kind]

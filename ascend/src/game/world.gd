@@ -32,6 +32,7 @@ var extras: Array[Node2D] = []
 var orbs: Array[Dictionary] = []      # {"pos": Vector2, "t": float, "fly": bool}
 var rings: Array[Dictionary] = []     # expanding shockwaves, see hazard_ring()
 var pools: Array[Dictionary] = []     # red puddles that stay for a while, see hazard_pool()
+var snags: Array[Snag] = []           # walls, webs and wet floors the enemies have put in his way (each is an extra too: _tick_extras)
 var fx: Fx
 var cam: Camera2D
 var ents: Node2D
@@ -180,6 +181,7 @@ func _step(rdt: float) -> void:
 		_tick_telegraphs(dt)
 		_tick_rings(dt)
 		_tick_pools()
+		_tick_thorns()
 		_tick_orbs(dt)
 		_tick_extras(dt)
 	elif not paused:
@@ -409,6 +411,21 @@ func posted_count(wake_on: StringName = &"") -> int:
 	return n
 
 
+## Something of an enemy's stands in his way from now on (Snag.put). Too many: the oldest goes.
+func add_snag(s: Snag) -> void:
+	var standing := 0
+	for o in snags:
+		standing += 1 if o.up() else 0
+	for o in snags:
+		if standing < Snag.MOST:
+			break
+		if o.up():
+			o.go(Vector2.ZERO)
+			standing -= 1
+	snags.append(s)
+	add_extra(s)
+
+
 func add_extra(n: Node2D) -> void:
 	if n is CanvasItem and (n as CanvasItem).material == null:
 		(n as CanvasItem).material = Ink.mat()
@@ -443,8 +460,152 @@ func think_of(e: Enemy, at: Vector2, dt: float) -> void:
 	player.vel = v
 
 
+## WHERE HE IS GOING. A blow that goes where he STANDS never touches somebody who just keeps running, however badly he runs: by the
+## time it comes down he is elsewhere. So his way is read here, once a step for all of them: his pace over the last READ_V seconds
+## (two turns back within TWITCH: he is only shaking on the spot, and that counts as standing) and how fast he is turning (one who runs round and round is waited for on
+## his circle, not on the straight line out of it; a corner is no curve). hero_at(sec) is where he will be if he goes on like this.
+## Who stops, turns or doubles back is somewhere else: that is the way out of everything that is aimed so.
+const READ_V := 0.12
+const READ_W := 0.1                # a curve is what he turns now ...
+const READ_LONG := 0.45            # ... and has been turning for a while: the smaller of the two (after a corner he runs straight on)
+const TWITCH := 0.7
+const CURVE_MAX := 3.4             # rad/s: a turn quicker than this is a corner
+const RUNNING := 120.0             # px/s: slower than that he is standing or stepping aside
+const WAY_STEP := 0.15             # his way is laid down in WAY_N such steps, and only when somebody asks
+const WAY_N := 16
+const CORNER := 44.0               # px off the walls: who runs along them turns there
+var hero_v: Vector2 = Vector2.ZERO # his pace ...
+var hero_w: float = 0.0            # ... and his turning (rad/s), both smoothed
+var _w_now: float = 0.0
+var _w_long: float = 0.0
+var _ran: Vector2 = Vector2.ZERO   # the way he was last seen running
+var _back_at: float = -9.0         # when he last turned back ...
+var _back_was: float = -9.0        # ... and the time before
+var _way := PackedVector2Array()
+var _way_tick: int = -1
+
+## WHERE HE HAS BEEN, one place every TRAIL_STEP seconds. Who is far slower than he never meets him on the way he is taking now. But he
+## runs in rounds, whatever they look like: a place he came through lately is one he will come through again, and there he is waited for.
+const TRAIL_STEP := 0.25
+const TRAIL_N := 48
+const TRAIL_OLD := 6               # so many of them are too fresh: that would be running after him
+var _trail := PackedVector2Array()
+var _trail_n: int = 0              # how many he has left behind him since the round began
+var _trail_at: float = 0.0
+
+
+func _read_hero(dt: float) -> void:
+	var was := hero_v
+	hero_v = hero_v.lerp(player.vel, 1.0 - exp(-dt / READ_V))
+	var turn := 0.0
+	if was.length_squared() > 6400.0 and hero_v.length_squared() > 6400.0:
+		turn = was.angle_to(hero_v) / dt
+		if absf(turn) > CURVE_MAX:
+			turn = 0.0
+	_w_now = lerpf(_w_now, turn, 1.0 - exp(-dt / READ_W))
+	_w_long = lerpf(_w_long, turn, 1.0 - exp(-dt / READ_LONG))
+	hero_w = 0.0 if _w_now * _w_long <= 0.0 else (_w_now if absf(_w_now) < absf(_w_long) else _w_long)
+	if player.vel.length_squared() > 6400.0:
+		if player.vel.dot(_ran) < 0.0:
+			_back_was = _back_at
+			_back_at = G.t
+		_ran = player.vel
+	if G.t - _back_was < TWITCH:
+		hero_v = Vector2.ZERO
+	if G.t >= _trail_at:
+		_trail_at = G.t + TRAIL_STEP
+		if _trail.is_empty():
+			_trail.resize(TRAIL_N)
+		_trail[_trail_n % TRAIL_N] = player.position
+		_trail_n += 1
+
+
+func hero_at(sec: float) -> Vector2:
+	if fooled or sec <= 0.0:
+		return player.position
+	if _way_tick != G.ticks:
+		_lay_way()
+	var k := minf(sec / WAY_STEP, float(WAY_N) - 0.001)
+	var i := int(k)
+	return _way[i].lerp(_way[i + 1], k - float(i))
+
+
+## Where he will be when something meets him that sets out from `from` in `sec` seconds and goes `pace` px/s: the nearer that place, the
+## sooner it is there (three rounds of the one and the other are close enough).
+func hero_met(from: Vector2, sec: float, pace: float) -> Vector2:
+	if pace <= 0.0:
+		return hero_at(sec)
+	var at := player.position
+	for i in 3:
+		at = hero_at(sec + at.distance_to(from) / pace)
+	return at
+
+
+func _lay_way() -> void:
+	_way_tick = G.ticks
+	if _way.is_empty():
+		_way.resize(WAY_N + 1)
+	var lo := Cfg.ARENA.position + Vector2(Cfg.ARENA_PAD, Cfg.ARENA_PAD)
+	var hi := Cfg.ARENA.end - Vector2(Cfg.ARENA_PAD, Cfg.ARENA_PAD)
+	var at := player.position
+	var v := hero_v.rotated(hero_w * (READ_V + WAY_STEP * 0.5)) * WAY_STEP      # (what is smoothed comes late)
+	var c := cos(hero_w * WAY_STEP)
+	var s := sin(hero_w * WAY_STEP)
+	_way[0] = at
+	for i in range(1, WAY_N + 1):
+		# in a corner there is one way on: along the other wall. (In the middle of a wall there are three: it only stops him.)
+		if (v.x > 0.0 and at.x + v.x > hi.x - CORNER or v.x < 0.0 and at.x + v.x < lo.x + CORNER) and minf(at.y - lo.y, hi.y - at.y) < CORNER * 1.5:
+			v = Vector2(0.0, v.length() if at.y < (lo.y + hi.y) * 0.5 else -v.length())
+			s = 0.0
+			c = 1.0
+		elif (v.y > 0.0 and at.y + v.y > hi.y - CORNER or v.y < 0.0 and at.y + v.y < lo.y + CORNER) and minf(at.x - lo.x, hi.x - at.x) < CORNER * 1.5:
+			v = Vector2(v.length() if at.x < (lo.x + hi.x) * 0.5 else -v.length(), 0.0)
+			s = 0.0
+			c = 1.0
+		at = Vector2(clampf(at.x + v.x, lo.x, hi.x), clampf(at.y + v.y, lo.y, hi.y))
+		v = Vector2(v.x * c - v.y * s, v.x * s + v.y * c)
+		_way[i] = at
+
+
+## The first place on his way that a body at `from`, walking `speed` px/s, reaches (to `reach` px) `early` seconds before he does (it has
+## to lift its arm); none: the nearest one he came through a while ago. This is how he is headed off instead of being run after.
+func meet(from: Vector2, speed: float, reach: float, early: float) -> Vector2:
+	if fooled:
+		return player.position
+	if _way_tick != G.ticks:
+		_lay_way()
+	var best := _way[0]
+	var short := INF
+	for i in WAY_N + 1:
+		var miss := from.distance_to(_way[i]) - reach - speed * maxf(WAY_STEP * float(i) - early, 0.0)
+		if miss <= 0.0:
+			return _way[i]
+		if miss < short:
+			short = miss
+			best = _way[i]
+	if hero_v.length_squared() < RUNNING * RUNNING:
+		return best
+	var bd := INF
+	for i in haunts():
+		var d := from.distance_squared_to(haunt(i))
+		if d < bd:
+			bd = d
+			best = haunt(i)
+	return best
+
+
+## How many places he came through a while ago, and each of them, the oldest first.
+func haunts() -> int:
+	return maxi(mini(_trail_n, TRAIL_N) - TRAIL_OLD, 0)
+
+
+func haunt(i: int) -> Vector2:
+	return _trail[(maxi(_trail_n - TRAIL_N, 0) + i) % TRAIL_N]
+
+
 func _tick_enemies(dt: float) -> void:
 	_tick_n += 1
+	_read_hero(dt)
 	for e in enemies:
 		e.tick(dt)
 	for i in range(enemies.size() - 1, -1, -1):
@@ -483,6 +644,8 @@ func _tick_extras(dt: float) -> void:
 			n.tick(dt)
 	for i in range(extras.size() - 1, -1, -1):
 		if extras[i].dead:
+			if extras[i] is Snag:
+				snags.erase(extras[i])
 			extras[i].queue_free()
 			extras.remove_at(i)
 
@@ -516,6 +679,7 @@ func clear_all(with_fx: bool = false) -> void:
 	for n in extras:
 		n.queue_free()
 	extras.clear()
+	snags.clear()
 	lure = null
 	telegraphs.clear()
 	rings.clear()
@@ -523,14 +687,27 @@ func clear_all(with_fx: bool = false) -> void:
 	_timers.clear()
 	_last_token_at = -99.0
 	_graze_at = -9.0                # (a new run starts the clock at 0 again)
+	_way_tick = -1
+	hero_v = Vector2.ZERO
+	hero_w = 0.0
+	_w_now = 0.0
+	_w_long = 0.0
+	_ran = Vector2.ZERO
+	_back_at = -9.0
+	_back_was = -9.0
+	_trail_n = 0
+	_trail_at = 0.0
 	_pool_next = 0.0
+	_thorn_next = 0.0
 	_bid_open = -1
 	_cand.owner = null
 
 
-## What the enemies have left on the floor goes: puddles, shockwaves on their way, warnings that have not gone off.
+## What the enemies have left on the floor goes: puddles, shockwaves on their way, warnings that have not gone off, what stands in his way.
 func clear_floor() -> void:
 	pools.clear()
+	for s in snags:
+		s.go(Vector2.ZERO)
 	rings.clear()
 	for t in telegraphs:
 		t.cancel()
@@ -651,18 +828,24 @@ func edge_point(rng: RandomNumberGenerator, min_dist: float = 320.0, inset_min: 
 func strike_circle(c: Vector2, r: float, tmpl: Hit) -> int:
 	if tmpl.origin == Vector2.ZERO:
 		tmpl.origin = c
+	if not snags.is_empty():
+		Snag.struck(self, c, func(q: Vector2) -> bool: return q.distance_to(c) <= r)
 	return strike_list(enemies_in_circle(c, r), tmpl)
 
 
 func strike_sector(c: Vector2, r: float, dir: Vector2, half: float, tmpl: Hit) -> int:
 	if tmpl.origin == Vector2.ZERO:
 		tmpl.origin = c
+	if not snags.is_empty():
+		Snag.struck(self, c, func(q: Vector2) -> bool: return Mx.in_sector(q, c, r, dir, half, Snag.BODY))
 	return strike_list(enemies_in_sector(c, r, dir, half), tmpl)
 
 
 func strike_capsule(a: Vector2, b: Vector2, r: float, tmpl: Hit) -> int:
 	if tmpl.origin == Vector2.ZERO:
 		tmpl.origin = a
+	if not snags.is_empty():
+		Snag.struck(self, a, func(q: Vector2) -> bool: return Mx.seg_dist(q, a, b) <= r)
 	return strike_list(enemies_in_capsule(a, b, r), tmpl)
 
 
@@ -792,14 +975,8 @@ func hazard_circle(center: Vector2, r: float, windup: float, amount: float, opts
 	t.on_fire = opts.get("on_fire", Callable())
 	t.silent = opts.get("silent", false)
 	t.by = opts.get("by", &"")
-	var user_then: Callable = opts.get("then", Callable())
-	var quiet: bool = opts.get("quiet", false)
-	t.then = func(landed: bool) -> void:
-		if not quiet:
-			fx.explosion(t.pos, r, false, Pal.DANGER)
-			Sfx.play(&"explosion_s", 0.8)
-		if user_then.is_valid():
-			user_then.call(landed)
+	t.then = opts.get("then", Callable())
+	t.boom = not opts.get("quiet", false)
 	add_telegraph(t)
 	return t
 
@@ -869,6 +1046,35 @@ func _tick_pools() -> void:
 					_pool_next = G.t + POOL_BITE
 
 
+## BODIES THAT HURT WHOEVER TOUCHES THEM (Enemy.thorn_r): once every THORN_GAP seconds, however many of them he stands in. It is a blow
+## like any other: it throws him off the body and leaves him his beat of mercy, so he is never held in it.
+const THORN_GAP := 0.7
+const THORN_KNOCK := 60.0
+
+var _thorn_next: float = 0.0
+
+
+func _tick_thorns() -> void:
+	if G.t < _thorn_next or player.dead:
+		return
+	for e in enemies:
+		if e.thorn_r > 0.0 and not e.dead and e.targetable and e.thorn_spot().distance_to(player.position) <= e.thorn_r + Cfg.PLAYER_RADIUS * 0.5:
+			if hurt_player(e.thorn_dmg if e.thorn_dmg > 0.0 else e.dmg, e.position, THORN_KNOCK):
+				_thorn_next = G.t + THORN_GAP
+				e.on_touched()
+			return
+
+
+## No more than this many bodies that hurt by touch are about at once (each asks before it begins to get hot): two cut his room, three fill it.
+const THORNS_MOST := 2
+
+func room_for_thorn() -> bool:
+	var n := 0
+	for e in enemies:
+		n += 1 if not e.dead and e.thorny() else 0
+	return n < THORNS_MOST
+
+
 ## A CLOSE SHAVE: he stood in a red area up to GRAZE_TIME before it went off and is out of it now, or a shot has
 ## passed him by less than GRAZE_PX. Not a skill and no bonus in itself: the walk that saved him gets its own beat
 ## (Feel.graze) and an event, &"graze", that augments may listen to. `along` = the way the thing went.
@@ -886,6 +1092,25 @@ func graze(along: Vector2) -> void:
 	player.emit1(&"graze", along)
 
 
+## A warning that still aims, on him or `lead` seconds ahead of him on his way.
+func _point(t: Telegraph, lead: float) -> void:
+	var fool := lure_for(t.owner)
+	var aim_at := (hero_met(t.pos, lead, t.lead_v) if lead > 0.0 else player.position) if fool == null else fool.position
+	if t.track_mode == 1:
+		t.pos = aim_at
+	else:
+		var v := aim_at - t.pos
+		if v.length() > 1.0:
+			t.dir = v.normalized()
+
+
+## Its aim has come to rest. AHEAD of him it may only stay if he can still walk out of it from here (the law); if not it falls back on him.
+func _lock(t: Telegraph) -> void:
+	t.lead = 0.0
+	if not _fair(false):
+		_point(t, 0.0)
+
+
 func _tick_telegraphs(dt: float) -> void:
 	for i in range(telegraphs.size() - 1, -1, -1):
 		var t := telegraphs[i]
@@ -900,15 +1125,11 @@ func _tick_telegraphs(dt: float) -> void:
 		t.t += dt
 		if t.follow != null and is_instance_valid(t.follow):
 			t.pos = t.follow.position + t.follow_offset
-		if t.track_mode != 0 and t.t < t.track_until:
-			var fool := lure_for(t.owner)
-			var aim_at := player.position if fool == null else fool.position
-			if t.track_mode == 1:
-				t.pos = aim_at
-			else:
-				var v := aim_at - t.pos
-				if v.length() > 1.0:
-					t.dir = v.normalized()
+		if t.track_mode != 0:
+			if t.t < t.track_until:
+				_point(t, t.lead)
+			elif t.lead > 0.0:
+				_lock(t)
 		if not t.ticked and t.dur - t.t <= 0.08:
 			t.ticked = true
 			if not t.silent:
@@ -934,6 +1155,9 @@ func _tick_telegraphs(dt: float) -> void:
 					if t.shape == Telegraph.Shape.CIRCLE and t.owner != null and is_instance_valid(t.owner):
 						origin = t.owner.position if t.owner.position.distance_to(player.position) > 6.0 else t.pos
 					landed = hurt_player(t.amount, origin, t.knock, t.heavy)
+				if t.boom:
+					fx.explosion(t.pos, t.r, false, Pal.DANGER)
+					Sfx.play(&"explosion_s", 0.8)
 				if t.then.is_valid():
 					t.then.call(landed)
 
@@ -1113,6 +1337,7 @@ func token_wasted(e: Enemy) -> void:
 
 
 func release_token(e: Enemy) -> void:
+	e.turns += 1 if e.token else 0
 	e.token = false
 	e.token_ranged = false
 	e.token_charge = false
@@ -1216,6 +1441,28 @@ func fair_strip(from: Vector2, dir: Vector2, length: float, width: float, windup
 	c.width = width
 	c.dur = windup
 	return _fair(true)
+
+
+## If somebody put him THERE this moment, could he walk out of everything that is on the ground?
+func fair_at(at: Vector2) -> bool:
+	var was := player.position
+	player.position = at
+	var ok := _fair(false)
+	player.position = was
+	return ok
+
+
+## Would something laid across his way NOW (`d` = the values Snag.put gets) still leave him a way out of what is on the ground already?
+## (What is asked for later knows that it is there.)
+func fair_snag(d: Dictionary) -> bool:
+	var s := Snag.new()
+	for k: String in d:
+		s.set(k, d[k])
+	snags.append(s)
+	var ok := _fair(false)
+	snags.erase(s)
+	s.free()
+	return ok
 
 
 # --- projectiles / orbs ------------------------------------------------------------------------------------
@@ -1479,6 +1726,9 @@ func draw_ground(ci: CanvasItem) -> void:
 		Telegraph.paint_pool(ci, pool.pos, pool.r, pool.seed, G.t - float(pool.from), float(pool.until) - G.t)
 	for t in telegraphs:
 		t.paint(ci)
+	for e in enemies:
+		if e.thorn_r > 0.0 and not e.dead:
+			Telegraph.paint_touch(ci, e.thorn_spot(), e.thorn_r, e.seed_id)
 	fx.draw_lanes(ci)
 	for ring in rings:
 		_draw_ring(ci, ring)

@@ -6,13 +6,14 @@ extends Enemy
 ## ITSELF, super armor, still oozing forward slowly so a hero who stands still IS inside) → slams
 ## flat inside the circle → lies flat for FLAT_TIME (the punish window).
 ## Close and not its turn, it does not stand: it oozes on round the hero to a place of its own (from round
-## 4 toward his back), a body in the way of his retreat.
+## 4 toward his back), a body in the way of his retreat. One who runs it does not follow, it oozes to where he has to come by
+## (Enemy.way_in) and swells up in time for him (Enemy.mark).
 ## Death: throws up to MITES mites THROW_MIN–THROW_MAX px outward; they are airborne and cannot be
 ## hit for THROW_TIME. Never more than MITE_CAP mites alive in total (a splitter dying over the cap
 ## spawns fewer). A splitter removed by the director (die(null): stage skipped, boss killed) does
 ## not split.
 
-const SWELL_RANGE := 90.0
+const SWELL_RANGE := 78.0
 const SWELL_TIME := 0.7
 const SWELL_CREEP := 0.6         # speed multiplier while swelling
 const SLAM_R := 70.0
@@ -42,12 +43,12 @@ func think(dt: float) -> void:
 	match state:
 		&"idle":
 			var d := dist_to_player()
-			if d <= SWELL_RANGE and want_token():
+			if position.distance_to(mark(wind_of(SWELL_TIME))) <= SWELL_RANGE and want_token():
 				_tele = warn_circle(position, SLAM_R, SWELL_TIME, dmg, {"follow": self, "then": _slammed, "knock": SLAM_KNOCK})
 				set_state(&"swell")
 				_fx_swell()
 			elif d > STOP_DIST + 30.0:
-				walk_to(world.player.position, dt)
+				walk_to(way_in(SLAM_R * 0.5), dt)
 				intent = &"close"
 			elif surround(dt, STOP_DIST + 12.0, 0.7, smart()) > 0.0:
 				intent = &"flank"
@@ -362,18 +363,17 @@ func draw_glow(ci: CanvasItem) -> void:
 		Ink.glow(ci, Vector2(0.0, -24.0), 60.0, Pal.a(Pal.DANGER, 0.45 * f))
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
 const KEPT: Array[StringName] = []
-const KEPT_T: Array[StringName] = []            # (moments)
+const KEPT_T: Array[StringName] = []          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"flat"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

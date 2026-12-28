@@ -4,6 +4,7 @@ extends Enemy
 ## walk exactly where he walked → he stops and pulls the whistle twice (0.95 s) while a track of up to 420 x 46 px lies before
 ## him and the row straightens behind him → the whole train rushes down it, one after the other, each of them hurts → at its
 ## end they run into each other and lie in a heap for 1.2 s, seeing stars, taking 30 % more damage.
+## A hero who runs has the track laid across his way (Enemy.mark), and the row goes round the place he is running to.
 ## How to beat it: leave the track sideways and stay off it until the LAST one is through, then strike into the heap. Kill the
 ## first and the next one puts the cap on; hit him while he whistles and the train does not leave.
 ## One left alone runs about howling and falls on his nose (0.65 s, a circle of 34 px): he lies there for 0.9 s. Or he finds
@@ -41,8 +42,6 @@ const FIND := 280.0             # one alone sees another row from this far
 class Line extends RefCounted:
 	const STEP := 4.25           # px between two marks of the trail
 	const N := 64
-	static var _ids: int = 0
-	var id: int = 0
 	var cars: Array[Enemy] = []
 	var pts: PackedVector2Array = PackedVector2Array()
 	var head: int = 0
@@ -57,8 +56,6 @@ class Line extends RefCounted:
 	var aboard: int = 0
 
 	func _init() -> void:
-		_ids += 1
-		id = _ids
 		pts.resize(N)
 
 	## The trail starts anew at `at` as if they had come from behind (`way` ZERO: they all stand on one spot).
@@ -106,6 +103,15 @@ class Line extends RefCounted:
 				count -= back
 				ready_at = maxf(ready_at, G.t + 1.0)
 
+	func keep() -> Dictionary:
+		var d := FightSave.take(self, [&"head", &"count", &"dir", &"length", &"heaped", &"aboard"], [&"ready_at", &"up_at"])
+		FightSave.take_more(self, d, [&"pts", &"from"], [&"cars", &"tele"])
+		return d
+
+	func take_back(d: Dictionary) -> void:
+		FightSave.give(d, self, [&"head", &"count", &"dir", &"length", &"heaped", &"aboard"], [&"ready_at", &"up_at"])
+		FightSave.give_more(d, self, [&"pts", &"from"], [&"cars", &"tele"])
+
 	func rushing() -> bool:
 		for c in cars:
 			if c.lane_on:
@@ -137,7 +143,6 @@ var _spot: Vector2
 var _spot_from: Vector2
 var _ready_at: float = 0.0
 var _look_t: float = 0.0
-var _old: Dictionary = {}               # what keep() wrote
 var _fx_t: float = 0.0
 
 
@@ -203,8 +208,6 @@ func _get_on(fresh: bool) -> void:
 			continue
 		if not fresh and (e.state != &"idle" or e.stun_t > 0.0):
 			continue
-		if fresh and not _old.is_empty() and int(e.get(&"_old").get("row", -1)) != int(_old.get("row", -2)):
-			continue
 		var d := e.position.distance_to(position)
 		if d < best_d:
 			best_d = d
@@ -217,23 +220,13 @@ func _get_on(fresh: bool) -> void:
 			_line.lay(position, _way)
 			_line.ready_at = _ready_at + float(seed_id % 7) * 0.15
 			_i = 0
-			if _old.is_empty():
-				_call_kin()
+			_call_kin()
 		return
 	if _line != null:
 		_line.leave(self)
 	_line = best
-	# (a row that is taken up again stands in its old order; else he goes to the end)
-	var at := best.cars.size()
-	if fresh and not _old.is_empty():
-		at = 0
-		while at < best.cars.size() and int(best.cars[at].get(&"_old").get("at", 0)) < int(_old.at):
-			at += 1
-	best.cars.insert(at, self)
-	if at == 0:
-		_way = to_player().normalized()
-		best.lay(position, _way)
-	_i = at
+	_i = best.cars.size()
+	best.cars.append(self)
 
 
 ## A new row: who still stands on his post in the same formation comes along, the nearest first, until it is full.
@@ -261,9 +254,10 @@ func _lead(dt: float) -> void:
 		l.heaped = 0
 		l.lay(position, Vector2.ZERO)
 	intent = &"prowl"
-	var d := dist_to_player()
+	var at := mark(wind_of(WHISTLE) - NOSE / RUSH, RUSH) - position
+	var d := at.length()
 	if G.t >= l.ready_at and G.t >= _ready_at and d >= START_MIN and d <= START_MAX and not world.player.dead and _seen() and not l.rushing():
-		l.dir = to_player() / d
+		l.dir = at / d
 		l.from = position
 		l.length = minf(TRACK, _wall(l.dir))
 		if l.length >= maxf(TRACK_MIN, d) and want_token(false, true):
@@ -280,7 +274,7 @@ func _lead(dt: float) -> void:
 
 ## Turns `_way` towards a walk round the hero at `ring` px, with a wave in it, and off the walls.
 func _steer(dt: float, ring: float, wave: float) -> void:
-	var v := to_player()
+	var v := world.hero_at(RING_LEAD * cut()) - position
 	var d := v.length()
 	v = v / d if d > 1.0 else _way
 	var want := v.orthogonal() * _side + v * clampf((d - ring) / 90.0, -1.3, 1.3)
@@ -506,9 +500,10 @@ func _alone(dt: float) -> void:
 		_get_on(false)
 		if _line != l:
 			return
-	var d := dist_to_player()
-	if G.t >= _ready_at and d <= TRIP_FROM and not world.player.dead and _seen():
-		var v := to_player() / maxf(d, 1.0)
+	var at := mark(wind_of(TRIP_TIME)) - position
+	var d := at.length()
+	if G.t >= _ready_at and d <= (TRIP_FROM if world.heat < SMART_FROM else TRIP_WAY + TRIP_R) and not world.player.dead and _seen():
+		var v := at / maxf(d, 1.0)
 		_spot = Mx.clamp_to_rect(position + v * minf(d, TRIP_WAY), Cfg.ARENA, Cfg.ARENA_PAD)
 		if want_token():
 			_spot_from = position
@@ -1019,27 +1014,26 @@ func _toot_again() -> void:
 		Sfx.play(&"bomber_beep", 0.35, 1.5)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_side"]
-const KEPT_T: Array[StringName] = [&"_ready_at", &"_down_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_i", &"_way", &"_side", &"_run", &"_lat", &"_hit_done", &"_down_i"]
+const KEPT_T: Array[StringName] = [&"_ready_at", &"_down_until"]          # moments
+const KEPT_P: Array[StringName] = [&"_spot", &"_spot_from"]          # places
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"flat"])
-	if _line != null:
-		d.merge({"row": _line.id, "at": _line.cars.find(self)})
-		if _i == 0 and _line.ready_at > _ready_at:
-			d["_ready_at"] = [_line.ready_at - FightSave.now]
-	if state == &"heap":
-		d["_ready_at"] = [maxf(_ready_at, _down_until) - FightSave.now]
+	var d := go_on(KEPT, KEPT_T, KEPT_P)
+	if _line != null and _line.cars[0] == self:        # (the first of a row writes down the row)
+		d["line"] = _line.keep()
 	return d
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
-	if d.has("row"):
-		_old = d
-		_look_t = 0.5                        # the others of his row stand here too: he waits for them before he looks for a new one
+	go_back(d, KEPT, KEPT_T, KEPT_P)
+	if d.has("line"):
+		_line = Line.new()
+		_line.take_back(d.line)
+		for c in _line.cars:
+			c.set(&"_line", _line)
+		if _line.rushing():
+			G.fx.lane(_line.paint, _line.length / RUSH + 0.6)

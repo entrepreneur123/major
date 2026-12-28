@@ -1,7 +1,8 @@
 extends Enemy
 ## 씨름꾼 (sumo, round 21; also the leader 천하장사) — a mountain with a belt. Skill tested: never stand right in front
 ## of him, and hit him when he has missed.
-## He comes on in low wide slides, one foot after the other, and nothing pushes him off his line. Two attacks:
+## He comes on in low wide slides, one foot after the other, and nothing pushes him off his line; a hero who runs he heads off
+## (Enemy.way_in), and he starts when the hero will be there as it comes down (Enemy.mark). Two attacks:
 ##   잡기   the hero close: a short fat fan in front of him (r 116). Missed: he stands bent over, hands on his knees, for
 ##          1.2 s, and only then blows shove him about → step out sideways or backward, come back, hit.
 ##          Got him: he lifts the hero over his head (HOLD) and throws him across the court, to a clear place at most
@@ -99,17 +100,15 @@ func think(dt: float) -> void:
 func _think_idle(dt: float) -> void:
 	var p := world.player
 	var d := dist_to_player()
-	if d <= STOMP_NEAR:
-		_near_t += dt
-	else:
-		_near_t = 0.0
+	_near_t = _near_t + dt if d <= STOMP_NEAR else maxf(_near_t - dt, 0.0)
 	if G.t >= _next_at and not p.dead:
-		if d <= GRAB_NEAR and _may_grab(p):
+		if position.distance_to(mark(wind_of(GRAB_WIND))) <= GRAB_NEAR and _may_grab(p):
 			_next = GRAB
 			if want_token():
 				_start_grab()
 				return
-		elif d <= STOMP_NEAR and (_near_t >= STALL or d <= GRAB_NEAR):
+		elif (d <= STOMP_NEAR and (_near_t >= STALL or d <= GRAB_NEAR)) \
+				or (on_the_run() and position.distance_to(mark(wind_of(STOMP_WIND))) <= STOMP_R * 0.8):
 			_next = STOMP
 			if want_token():
 				_start_stomp()
@@ -118,7 +117,7 @@ func _think_idle(dt: float) -> void:
 	var v := to_player()
 	if d > STOP_DIST + 8.0 and (d > GRAB_NEAR or G.t >= _next_at - 0.4):
 		intent = &"close"
-		_slide_along(dt, v / d, 1.55 if d > FAR else 1.0, d - STOP_DIST)
+		_slide_along(dt, (way_in(STOP_DIST) - position).normalized(), 1.55 if d > FAR else 1.0, d - STOP_DIST)
 	elif fposmod(st, SLAP_FOR + SLIDE_T) >= SLAP_FOR and d > 1.0:
 		# between two slaps he goes round him, one slide at a time, looking for a hold
 		intent = &"flank"
@@ -164,7 +163,7 @@ func _slap() -> void:
 func plan(c: Telegraph) -> bool:
 	c.pos = position
 	if _next == GRAB:
-		var v := to_player()
+		var v := mark(wind_of(GRAB_WIND)) - position
 		c.shape = Telegraph.Shape.SECTOR
 		c.r = GRAB_R
 		c.dir = v.normalized() if v.length() > 2.0 else Vector2(facing, 0.0)
@@ -183,9 +182,9 @@ func bid_bonus() -> float:
 # --- the grab ---------------------------------------------------------------------------------------------
 
 func _start_grab() -> void:
-	var v := to_player()
+	var v := mark(wind_of(GRAB_WIND)) - position
 	_aim = v.normalized() if v.length() > 2.0 else Vector2(facing, 0.0)
-	face_player()
+	face_to(v.x)
 	_tele = warn_sector(position, GRAB_R, _aim, GRAB_HALF, GRAB_WIND, dmg, {"heavy": true, "knock": 0.0, "then": _grabbed})
 	set_state(&"grab_wind")
 
@@ -847,23 +846,28 @@ func _draw_spent(t: float, left: float, face: int) -> void:
 	Kit.free = false
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_rest_of", &"_threw", &"_near_t", &"armor"]
-const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_rest_of", &"_next", &"_near_t", &"_threw", &"_aim", &"_walk", &"_slap_n"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_from", &"_to"]          # places
+const KEPT_W: Array[StringName] = [&"_tele", &"_held"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"rest"])
-	if mid_attack():
-		d["armor"] = true
+	var d := go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
+	if _held != null:
+		d["up"] = [_up_at - FightSave.now, _fly_at - FightSave.now if _fly_at >= 0.0 else -1.0, _up_until - FightSave.now]
 	return d
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
+	if _held != null and d.has("up"):
+		_up_at = G.t + float(d.up[0])
+		_fly_at = G.t + float(d.up[1]) if state == &"throw" else -1.0
+		_up_until = G.t + float(d.up[2])
+		_held.on(&"pose", _limp, &"sumo")
 
 
 ## The hero in his arms is let go with the run: he takes hold of him again.

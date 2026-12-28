@@ -5,9 +5,11 @@ extends Enemy
 ##   DEPLOY  0.6 s: plants its legs and raises the tube,
 ##   SALVO   every 3.4 s: 3 shells, 0.35 s apart. Each shell is an ownerless world.hazard_circle
 ##           (r 62, lands after 1.15 s): the first on the hero, the next two 90-140 px ahead of the
-##           hero's movement (a random spread when they stand still). The arcing shell is a picture.
+##           hero's movement (a random spread when they stand still). From heat 4 on more and more salvos are meant for where a
+##           running hero will be as they land: there, half way there, there again (Enemy.ahead). The arcing shell is a picture.
 ## It cannot defend itself: with the hero inside 170 px it stops firing, PACKS UP (0.8 s) and walks
-## away. That is the punish window. Its blasts hurt nobody but the hero.
+## away. That is the punish window. If he leaves it alone before it has packed, it lets the tube come up again from where it is and
+## fires what is left of the salvo. Its blasts hurt nobody but the hero.
 ## Every shell asks the director's law before it is fired (World.fair_circle): one that would close the
 ## hero's last way out is put somewhere else, or not fired at all.
 
@@ -32,6 +34,7 @@ var _packing: bool = false           # packing up (a flinch pauses it, it does n
 var _dep: float = 0.0                # 0 = packed (walking) .. 1 = planted
 var _next_salvo: float = 0.0
 var _shot: int = 0                   # shells already fired in the running salvo
+var _rest: bool = false              # it was driven off in the middle of one: the others are still to come
 var _spread: float = 0.0             # last random spread angle (hero standing still)
 var _settle: float = 0.0             # seconds it has stood on a good spot
 var _still: float = 0.0              # seconds it could not move (cornered)
@@ -75,6 +78,9 @@ func think(dt: float) -> void:
 			if _dep <= 0.0:
 				_packing = false
 				set_state(&"walk")
+			elif d > FLEE_R + 50.0 and d < LOST_R and not world.player.dead and world.on_screen(position, 10.0):
+				_packing = false
+				set_state(&"deploy")
 
 
 func _think_walk(dt: float, d: float) -> void:
@@ -110,12 +116,15 @@ func _think_deployed(dt: float, d: float) -> void:
 		_lost = 0.0
 		_start_pack()
 		return
-	if G.t >= _next_salvo and want_token(true):
-		_shot = 0
-		_next_salvo = G.t + tempo(SALVO_EVERY)
+	if (G.t >= _next_salvo or _rest) and want_token(true):
+		if not _rest:
+			_shot = 0
+			_next_salvo = G.t + tempo(SALVO_EVERY)
 		# poise: like any specialist's wind-up, a salvo cannot be flinched away from range
 		armor_until = maxf(armor_until, G.t + SHELL_GAP * float(SHELLS - 1) + 0.05)
 		set_state(&"salvo")
+		st = SHELL_GAP * float(_shot)
+		_rest = false
 		_fx_salvo()
 
 
@@ -126,6 +135,7 @@ func _think_salvo(d: float) -> void:
 		# defenceless at close range: the rest of the salvo is lost and so is the armor
 		armor_until = minf(armor_until, G.t)
 		release_token()
+		_rest = _shot > 0 and _shot < SHELLS
 		_start_pack()
 		return
 	if _shot < SHELLS and st >= float(_shot) * SHELL_GAP:
@@ -136,11 +146,13 @@ func _think_salvo(d: float) -> void:
 		set_state(&"deployed")
 
 
-## Shell `i` of the salvo: 0 lands on the hero, the others ahead of where the hero is going.
+## Shell `i` of the salvo: 0 lands on the hero, the others ahead of where the hero is going; or all three on a runner's way.
 func _fire_shell(i: int) -> void:
 	var p := world.player
 	var at := p.position
-	if i > 0:
+	if _for_a_runner():
+		at = world.hero_at(SHELL_FALL * (0.5 if i == 1 else 1.0))
+	elif i > 0:
 		var dir: Vector2
 		if p.vel.length() > 40.0:
 			dir = p.vel.normalized()
@@ -176,9 +188,13 @@ func bid_bonus() -> float:
 	return 2.0
 
 
-## The first shell of a salvo: on the hero.
+func _for_a_runner() -> bool:
+	return on_the_run() and ahead()
+
+
+## The first shell of a salvo.
 func plan(c: Telegraph) -> bool:
-	c.pos = world.player.position
+	c.pos = world.hero_at(SHELL_FALL) if _for_a_runner() else world.player.position
 	c.r = SHELL_R
 	c.dur = SHELL_FALL
 	c.owner = null
@@ -255,7 +271,6 @@ const TUBE_LEN := 46.0
 const TURN := 0.36               # seconds he takes to come round
 const SHELL_APEX := 250.0        # how high the picture of the shell climbs
 
-static var _shell_draw: Callable = Callable()
 static var A_SHELL := Brush.art(&"foes", &"mortar")
 static var A_FRONT := Brush.art(&"foes", &"mortar_front")
 static var A_HEAD := Brush.art(&"foes", &"mortar_head")
@@ -579,11 +594,9 @@ func _fx_launch(to: Vector2) -> Projectile:
 	G.fx.sparks(mouth, Vector2(0.0, -1.0), 6, Pal.ENEMY, 420.0, 0.5, 0.2, 3.0)
 	G.fx.foe_dust(position, 4)
 	G.fx.shake(0.1)
-	if not _shell_draw.is_valid():
-		_shell_draw = _shell_look()
 	var pr := world.shoot({
 		"team": 1, "pos": position, "radius": 9.0, "amount": 0.0,
-		"lob": {"to": to, "dur": SHELL_FALL, "h": SHELL_APEX}, "draw_fn": _shell_draw,
+		"lob": {"to": to, "dur": SHELL_FALL, "h": SHELL_APEX}, "draw_fn": _draw_shell,
 	})
 	return pr
 
@@ -595,34 +608,29 @@ func _fx_dud(shell: Projectile) -> void:
 	G.fx.shards(at, 4, Pal.MID, 200.0, 7.0)
 
 
-## How the falling shell is drawn: one callable for every shell of every mortar, built once (in a
-## static function, so it does not hold on to the mortar that happened to fire first).
-static func _shell_look() -> Callable:
-	return func(pr: Projectile) -> void:
-		var u := clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
-		# the shell is an enemy hit on its way: red, nose first, a thinning tail behind it. (No
-		# shadow: the warned circle on the ground already says where and when it lands.)
-		# (it is counted from his feet, but it comes out of the barrel: that much higher at first)
-		var c := Vector2(0.0, -pr.height - 84.0 * (1.0 - smoothstep(0.0, 0.45, u)))
-		var g := (pr.lob_to - pr.lob_from) / maxf(pr.lob_dur, 0.01)
-		var nose := Vector2(g.x, g.y - 4.0 * pr.lob_h * (1.0 - 2.0 * u) / maxf(pr.lob_dur, 0.01)).normalized()
-		Projectile.clot(pr, c, nose, 11.0, 34.0)
+## The falling shell. (Static, like every picture of a thing in the air: it does not hold on to the body that fired it.)
+static func _draw_shell(pr: Projectile) -> void:
+	var u := clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
+	# the shell is an enemy hit on its way: red, nose first, a thinning tail behind it. (No
+	# shadow: the warned circle on the ground already says where and when it lands.)
+	# (it is counted from his feet, but it comes out of the barrel: that much higher at first)
+	var c := Vector2(0.0, -pr.height - 84.0 * (1.0 - smoothstep(0.0, 0.45, u)))
+	var g := (pr.lob_to - pr.lob_from) / maxf(pr.lob_dur, 0.01)
+	var nose := Vector2(g.x, g.y - 4.0 * pr.lob_h * (1.0 - 2.0 * u) / maxf(pr.lob_dur, 0.01)).normalized()
+	Projectile.clot(pr, c, nose, 11.0, 34.0)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_deployed", &"_packing", &"_dep", &"_settle", &"_still", &"_lost"]
-const KEPT_T: Array[StringName] = [&"_next_salvo"]            # (moments)
+const KEPT: Array[StringName] = [&"_deployed", &"_packing", &"_dep", &"_shot", &"_rest", &"_spread", &"_settle", &"_still", &"_lost"]
+const KEPT_T: Array[StringName] = [&"_next_salvo"]          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_air"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"deploy"])
-	if state == &"salvo" or not _air.is_empty():
-		d["_next_salvo"] = 0.0           # shells still in the tube or in the air: it fires them again
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

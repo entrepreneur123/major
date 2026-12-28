@@ -13,6 +13,8 @@ class_name Escape
 ##   · what comes AFTER a warning: the body or the stone that travels down a lane (Enemy.lane_speed),
 ##     the shockwave a slam throws (Enemy.ring_after);
 ##   · bodies already rushing down their lane (Enemy.lane_on), World.rings, enemy shots in the air;
+##   · bodies that hurt by touch (Enemy.thorn_r), where they will be;
+##   · and what stands in his way (World.snags): a walk ends at a wall and loses time in a web; on a wet floor he starts late;
 ##   · `cand`: one more warning that does not exist yet (the wind-up an enemy is asking for), or null.
 ## It returns how many of the NDIR walks get through unhurt and leaves the detail in open_n /
 ## open_mask / stay. Nothing is allocated: it may be called many times a second.
@@ -62,6 +64,10 @@ static func routes(w: World, cand: Telegraph = null, speed: float = WALK, delay:
 		var sp := p.push.length()
 		_drift = p.push / sp * (sp * sp / (2.0 * Actor.KNOCK_DECEL))
 		_drift_t = sp / Actor.KNOCK_DECEL
+	if not w.snags.is_empty() and Snag.grip(w, _p0) < 1.0:
+		_delay += SLIP
+		_drift += p.vel * (SLIP * 0.5)
+		_drift_t = maxf(_drift_t, SLIP)
 	_lo = Cfg.ARENA.position + Vector2(Cfg.ARENA_PAD, Cfg.ARENA_PAD)
 	_hi = Cfg.ARENA.end - Vector2(Cfg.ARENA_PAD, Cfg.ARENA_PAD)
 	_pad = BODY + pad
@@ -70,6 +76,7 @@ static func routes(w: World, cand: Telegraph = null, speed: float = WALK, delay:
 	stay = false
 	for i in NDIR + 1:
 		_v = _dirs[i] * speed if i < NDIR else Vector2.ZERO
+		_meet_snags(w)
 		if _clear(w, cand):
 			if i < NDIR:
 				open_n += 1
@@ -90,7 +97,7 @@ static func _at(t: float) -> Vector2:
 	if _drift_t > 0.0:
 		q += _drift * minf(t / _drift_t, 1.0)
 	if t > _delay:
-		q += _v * (t - _delay)
+		q += _v * (t - _delay if _snag_n == 0 else _walked(t - _delay))
 	return Vector2(clampf(q.x, _lo.x, _hi.x), clampf(q.y, _lo.y, _hi.y))
 
 
@@ -118,6 +125,8 @@ static func _clear(w: World, cand: Telegraph) -> bool:
 		if pr.team == 1 and not pr.dead and not pr.lob and _shot_hits(pr):
 			return false
 	for e in w.enemies:
+		if e.thorn_r > 0.0 and not e.dead and _thorn_hits(e):
+			return false
 		if e.lane_on and not e.dead:
 			if _lane_hits(e.lane_from, e.lane_dir, e.lane_len, e.lane_w, maxf(e.lane_speed(), 1.0), e.lane_t0 - G.t):
 				return false
@@ -133,10 +142,8 @@ static func _tele_hits(t: Telegraph) -> bool:
 		own = t.owner
 	if t.track_mode != 0 and t.t < t.track_until:
 		# still re-aiming at the hero: it locks onto wherever this walk has taken him by then
-		var t_lock := minf(t.track_until - t.t, tf)
-		var q_lock := _at(t_lock)
-		if own != null and t_lock > _delay:
-			q_lock += _v * own.aim_lead()        # a smart shooter throws its line ahead of the walk it sees
+		# (one that aims AHEAD of him, Telegraph.lead, is judged again as it locks, and only then may do so: World._lock)
+		var q_lock := _at(minf(t.track_until - t.t, tf))
 		if t.track_mode == 1:
 			pos = q_lock
 		else:
@@ -236,4 +243,62 @@ static func _shot_hits(pr: Projectile) -> bool:
 			return true
 		prev = rel
 		ts += STEP
+	return false
+
+
+# --- what stands in his way (World.snags) ---------------------------------------------------------------------
+
+const SNAGS := 4                 # so many on one walk are counted
+const SLIP := 0.3                # seconds longer he takes to get going on a wet floor, and he slides on for as long
+
+static var _snag_n: int = 0
+static var _snag_t := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])        # seconds of walking until he runs into it, the nearest first ...
+static var _snag_cost := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])     # ... and how long it holds him (INF: a wall)
+
+
+## What the walk _v runs into. (It is asked from where he will be when he starts.)
+static func _meet_snags(w: World) -> void:
+	_snag_n = 0
+	if w.snags.is_empty() or _v == Vector2.ZERO:
+		return
+	var at := _p0 + _drift
+	for s in w.snags:
+		if s.kind == Snag.WET or not s.up():
+			continue
+		var t := s.meets(at, _v)
+		if t > 2.0 or _snag_n == SNAGS and t >= _snag_t[SNAGS - 1]:
+			continue
+		var i := mini(_snag_n, SNAGS - 1)
+		while i > 0 and _snag_t[i - 1] > t:
+			_snag_t[i] = _snag_t[i - 1]
+			_snag_cost[i] = _snag_cost[i - 1]
+			i -= 1
+		_snag_t[i] = t
+		_snag_cost[i] = INF if s.kind == Snag.WALL else Snag.WEB_COST
+		_snag_n = mini(_snag_n + 1, SNAGS)
+
+
+## Of `sec` seconds of walking, how many take him forward.
+static func _walked(sec: float) -> float:
+	for i in _snag_n:
+		var over := sec - _snag_t[i]
+		if over <= 0.0:
+			break
+		sec -= minf(over, _snag_cost[i])
+	return sec
+
+
+## A body that hurts by touch goes on as it goes now (Enemy.thorn_v), for as long as anybody can foresee it.
+const THORN_LOOK := 0.8
+
+static func _thorn_hits(e: Enemy) -> bool:
+	var c := e.thorn_spot()
+	var rr := e.thorn_r + _pad
+	if _p0.distance_squared_to(c) > (rr + 420.0) * (rr + 420.0):
+		return false
+	var ts := 0.0
+	while ts <= THORN_LOOK:
+		if ts >= _inv and _at(ts).distance_squared_to(c + e.thorn_v * ts) <= rr * rr:
+			return true
+		ts += STEP * 2.0
 	return false

@@ -2,7 +2,9 @@ extends Enemy
 ## 고무줄남매 (band) — "mind the gap between us". A brother and a sister, each with one end of a long rubber band. Two bodies of
 ## this one kind, which find each other as soon as they are there. Tests: DO NOT STAND BETWEEN TWO OF THEM.
 ##
-## A pair:  they skip to two places with the hero in the middle, the band hanging loose between them
+## A pair:  they skip to two places with the hero in the middle (or, when he runs, the place he is running to: Enemy.mark), the band
+##          hanging loose between them
+##          (he runs: they stand across his way before he is there, or where he came through a while ago, and wait: World.haunt)
 ##   HEELS   0.75 s: both dig in their heels and lean back; the lane between them (46 wide) is what will hurt,
 ##   SNAP    the band lets fly along the whole line at once and throws the hero out sideways,
 ##   SAT     1.1 s: both sit on their bottoms. This is when you hit them.
@@ -20,6 +22,7 @@ const LANE_W := 46.0
 const HEELS := 0.75
 const HURRY := 1.25              # x its walk, to its place: a skipping child is quick
 const BETWEEN := 38.0            # px off the line between them that still count as "in the middle"
+const ON_IT := 14.0              # ... for one who is running through: he has to be ON the line as it snaps
 const KNOCK := 128.0
 const SNAP := 0.2
 const SAT := 1.1
@@ -32,7 +35,8 @@ const SLING_NEAR := 120.0
 const SLING_FAR := 200.0
 const SLAPPED := 1.0
 const LOOK_EVERY := 0.4          # seconds between two looks for a partner / for better places
-const LEAD := 0.35               # they set out for where he is going (seconds of his walk, x smart())
+const WAIT_MAX := 5.0            # ... that long they wait for him where he came through
+const LEAD := HEELS + 0.3        # they set out for where he is going: so many seconds ahead of him (x Enemy.cut)
 
 static var A_BOY := Brush.art(&"foes", &"band")
 static var A_GIRL := Brush.art(&"foes", &"band_sis")
@@ -43,6 +47,7 @@ var _mate: Enemy = null
 var _lead: bool = false
 var _widow: bool = false         # it had one, and goes on alone
 var _goal: Vector2 = Vector2.INF # its place (the lead sets both)
+var _wait_until: float = 0.0      # they stand across his way and wait for him to come through
 var _tight: bool = false         # there is no room for the two of them on either side of him
 var _look_at: float = 0.0
 var _next_at: float = 0.0
@@ -168,11 +173,78 @@ func _go(dt: float) -> void:
 	face_player()
 
 
+## A hero who runs: a line ACROSS HIS WAY, at the first place on it where both of them are in time to pull; if there is none, across a
+## place he came through a while ago (World.haunt), and there they wait for him. They stay with a line until he has crossed it.
+func _across() -> bool:
+	if _goal != Vector2.INF and G.t < _wait_until and Mx.seg_dist(world.player.position, _goal, _mate.get(&"_goal")) > BETWEEN:
+		return true
+	_wait_until = 0.0
+	var early := wind_of(HEELS)
+	for i in range(3, 11):
+		var sec := 0.24 * float(i)
+		var at := world.hero_at(sec)
+		if _lay_over(at, world.hero_at(sec + 0.1) - at) <= (sec - early) * move_speed() * HURRY:
+			_wait_until = G.t + sec + 0.3
+			return true
+	var best := INF
+	var a := Vector2.INF
+	var b := Vector2.INF
+	for i in range(1, world.haunts(), 2):
+		var at := world.haunt(i)
+		var far := _lay_over(at, at - world.haunt(i - 1))
+		if far < best:
+			best = far
+			a = _goal
+			b = _mate.get(&"_goal")
+	if best == INF:
+		return false
+	_goal = a
+	_mate.set(&"_goal", b)
+	_wait_until = G.t + WAIT_MAX
+	return true
+
+
+## The two ends of a line through `at` across the way `v`, as much of it in the court as there is room for. Returns how far the one who has
+## further to go has to it (INF: no room for a line there).
+func _lay_over(at: Vector2, v: Vector2) -> float:
+	if v.length_squared() < 1.0:
+		return INF
+	var n := v.normalized().orthogonal()
+	var box := Cfg.ARENA.grow(-Cfg.ARENA_PAD - 6.0)
+	if not box.has_point(at):
+		return INF
+	var one := minf(_room(box, at, n), HALF * 1.6)
+	var two := minf(_room(box, at, -n), HALF * 1.6)
+	one = minf(one, maxf(HALF, HALF * 2.0 - two))
+	two = minf(two, maxf(HALF, HALF * 2.0 - one))
+	if one + two < MIN_L + 20.0 or minf(one, two) < (one + two) * 0.13:
+		return INF
+	var a := at + n * one
+	var b := at - n * two
+	if maxf(position.distance_to(b), _mate.position.distance_to(a)) < maxf(position.distance_to(a), _mate.position.distance_to(b)):
+		var c := a
+		a = b
+		b = c
+	_goal = a
+	_mate.set(&"_goal", b)
+	return maxf(position.distance_to(a), _mate.position.distance_to(b))
+
+
+## From `at` along `n` to the edge of `box`.
+static func _room(box: Rect2, at: Vector2, n: Vector2) -> float:
+	var x := INF if absf(n.x) < 0.001 else ((box.end.x if n.x > 0.0 else box.position.x) - at.x) / n.x
+	var y := INF if absf(n.y) < 0.001 else ((box.end.y if n.y > 0.0 else box.position.y) - at.y) / n.y
+	return minf(x, y)
+
+
 ## Two places with the hero in the middle: of eight ways to lay the line through him, the one that costs the two of them the
 ## fewest steps and has both ends in the court.
 func _places() -> void:
-	var p := world.player
-	var pp := Mx.clamp_to_rect(p.position + p.vel * (LEAD * smart()), Cfg.ARENA, Cfg.ARENA_PAD)
+	if smart() > 0.0 and on_the_run() and _across():
+		_tight = false
+		return
+	_wait_until = 0.0
+	var pp := Mx.clamp_to_rect(world.hero_at(LEAD * cut()), Cfg.ARENA, Cfg.ARENA_PAD)
 	var cost := INF
 	for i in 16:
 		var d := Mx.dir(float(i) * PI / 8.0) * HALF
@@ -208,16 +280,16 @@ func _outside(at: Vector2) -> float:
 	return at.distance_to(q) * 6.0 + maxf(0.0, at.y - Cfg.FIELD.end.y) * 0.6
 
 
-## Is he between them, and are they the right way apart?
+## Is he between them, or will he be as it snaps, and are they the right way apart?
 func _caught() -> bool:
 	var a := position
 	var b := _mate.position
 	var l := a.distance_to(b)
 	if l < MIN_L or l > MAX_L or not world.in_court(b, 4.0):
 		return false
-	var pp := world.player.position
+	var pp := mark(wind_of(HEELS))
 	var u := (pp - a).dot(b - a) / (l * l)
-	return u > 0.12 and u < 0.88 and Mx.seg_dist(pp, a, b) <= BETWEEN
+	return u > 0.12 and u < 0.88 and Mx.seg_dist(pp, a, b) <= (ON_IT if on_the_run() else BETWEEN)
 
 
 func _pull() -> void:
@@ -314,8 +386,9 @@ func _think_alone(dt: float) -> void:
 	var before := position
 	var v := to_player()
 	var d := v.length()
-	if d <= SLING_L - 14.0 and G.t >= _next_at and d > 1.0:
-		_dir = v / d
+	var at := mark(wind_of(SLING_T)) - position
+	if at.length() <= SLING_L - 14.0 and G.t >= _next_at and d > 1.0:
+		_dir = at.normalized() if at.length() > 1.0 else v / d
 		if want_token():
 			facing = 1 if _dir.x >= 0.0 else -1
 			_tele = warn_strip(position, _dir, SLING_L, SLING_W, SLING_T, dmg * SLING_DMG, {"on_fire": _shot})
@@ -324,7 +397,7 @@ func _think_alone(dt: float) -> void:
 			return
 	intent = &"close"
 	if d > SLING_FAR:
-		walk_to(world.player.position, dt, 0.9)
+		walk_to(way_in(SLING_L * 0.5), dt, 0.9)
 	elif d < SLING_NEAR:
 		go(-v / maxf(d, 1.0) * move_speed() * 0.5, dt)
 		separate(dt)
@@ -706,18 +779,17 @@ func _sling(art: Brush.Art, base: Vector2, lean: float, a: Vector2, b: Vector2, 
 	_note(back)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_widow", &"_girl"]
-const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_widow", &"_girl", &"_lead", &"_tight", &"_dir"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_look_at", &"_next_at", &"_wait_until", &"_snap_at", &"_slap_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_goal"]          # places
+const KEPT_W: Array[StringName] = [&"_mate", &"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	if state == &"snap":
-		d["rest_until"] = [SNAP - st + SAT]      # it is about to sit down
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

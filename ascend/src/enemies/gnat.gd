@@ -5,7 +5,8 @@ extends Enemy
 ## stuck in the floor and folded up like an accordion: it hangs there head down for STUCK_TIME → plops out,
 ## and needs a while before it stings again.
 ## Beat it: when one of them stops, step sideways out of its short lane; slap it while it is stuck.
-## From round 4 the needle points a little ahead of a hero who is walking (at most LEAD_MAX px).
+## From heat 4 on the needle more and more often points to where a hero who is running will be when it comes (Enemy.mark), and
+## its loops run ahead of him.
 ## It hangs in the air (z = HOVER) as long as it can think: stunned or struck it drops, and climbs again.
 
 const LANE := 130.0
@@ -17,8 +18,6 @@ const DART_STOP := 16.0          # the needle sticks in the floor this far befor
 const STUCK_TIME := 0.9
 const FREE_TIME := 0.3
 const COOLDOWN := 1.5            # x Tune.tempo; a swarm takes turns anyway
-const LEAD := 0.5
-const LEAD_MAX := 36.0
 const RING := 104.0              # its loops run round him at about this distance ...
 const RING_SWING := 20.0         # ... in and out by this much
 const CURL := 30.0               # and every loop has small loops on it: radius ...
@@ -71,8 +70,9 @@ func think(dt: float) -> void:
 	match state:
 		&"idle":
 			_loops(dt)
-			if G.t >= rest_until and dist_to_player() <= LANE - 14.0:
-				_dir = _aim()
+			var at := mark(wind_of(WINDUP)) - position
+			if G.t >= rest_until and at.length() <= LANE - 14.0:
+				_dir = at.normalized() if at.length() > 2.0 else Vector2(facing, 0.0)
 				if want_token():
 					_tele = warn_strip(position, _dir, LANE, LANE_W, WINDUP, dmg, {"then": _fired, "knock": 22.0})
 					_v = Vector2.ZERO
@@ -111,7 +111,7 @@ func think(dt: float) -> void:
 
 ## Restless: always toward a point a little further round him, with a curl on top. Blocked by a wall it turns round.
 func _loops(dt: float) -> void:
-	var pp := world.player.position
+	var pp := world.hero_at(RING_LEAD * cut())
 	var v := position - pp
 	var d := v.length()
 	if d < 1.0:
@@ -135,13 +135,6 @@ func _loops(dt: float) -> void:
 	separate(dt, 34.0)
 	intent = &"close" if d > RING + 60.0 else &"flank"
 	face_player()
-
-
-func _aim() -> Vector2:
-	var p := world.player
-	var at := p.position + (p.vel * (WINDUP * LEAD * smart())).limit_length(LEAD_MAX)
-	var v := at - position
-	return v.normalized() if v.length_squared() > 4.0 else Vector2(facing, 0.0)
 
 
 func plan(c: Telegraph) -> bool:
@@ -339,18 +332,17 @@ func _nose() -> float:
 	return atan2(_dir.y, maxf(absf(_dir.x), 0.02))
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_way", &"_ph", &"_dir"]
-const KEPT_T: Array[StringName] = [&"rest_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_way", &"_ph", &"_dir", &"_v"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_turn_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_from", &"_to"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"stuck", &"free"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

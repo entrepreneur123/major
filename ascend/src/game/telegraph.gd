@@ -26,6 +26,9 @@ var follow: Node2D = null            # the centre follows this node while windin
 var follow_offset: Vector2 = Vector2.ZERO
 var track_until: float = 0.0         # seconds: until then `pos`/`dir` re-aim at the player (see track_mode)
 var track_mode: int = 0              # 0 none, 1 = pos follows the player, 2 = dir aims at the player
+var lead: float = 0.0                # ... and how many seconds ahead of him on his way it does that (World.hero_at)
+var lead_v: float = 0.0              # ... and the time something needs to come down it, that goes so many px/s (0: it is there at once)
+var boom: bool = false               # it goes off as an explosion (World.hazard_circle)
 var silent: bool = false             # no tick sound
 var cancelled: bool = false
 var fired: bool = false
@@ -323,6 +326,14 @@ static func paint_pool(ci: CanvasItem, c: Vector2, r: float, n: int, age: float,
 	var ay := Vector2(0.0, r * k)
 	Brush.stamp(ci, A_POOL, 0, h, c, ax, ay, Pal.tint(Pal.DANGER, HOT), Brush.FLAT)
 	Brush.stamp(ci, A_POOL, 1, (h + int(G.rt * 5.0)) % 3 if age < 0.5 else h, c, ax, ay, Pal.DANGER, Brush.FLAT)
+
+
+## The floor under a body that hurts by touch, as far as the touch goes: red like everything that hurts, and thin, for it goes with the
+## body and the body itself is red too.
+static func paint_touch(ci: CanvasItem, c: Vector2, r: float, n: int) -> void:
+	var f := (int(G.rt * BOIL) + n) % 3
+	Brush.stamp(ci, A_POOL, 0, n % 3, c, Vector2(r, 0.0), Vector2(0.0, r), Pal.tint(Pal.DANGER, 0.3), Brush.FLAT)
+	Brush.arc(ci, A_RIM, f, 0, c, r - RIM_W * 0.3, START, START + TAU + PAST, RIM_W * 0.66, Pal.DANGER, 1.0, Brush.FLAT)
 
 
 ## A shockwave that runs out over the floor: its outer side is the line that hurts; `fade` 1..0 = how strong it still is.

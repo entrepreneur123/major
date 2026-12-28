@@ -3,9 +3,10 @@ extends Enemy
 ##
 ## Loop: on top he waddles to his place round the hero and stays there for a good while (TOP_MIN and more), always in reach
 ##   DIVE   0.32 s: head first into the floor, his seat and two soles kicking. The red circle (r 58) is on the hero from the
-##          first moment and goes with him,
+##          first moment and goes with him, or, more and more often from heat 4 on, it goes before him on his way
+##          (Enemy.ahead, Telegraph.lead: as far as he gets in LOCK seconds),
 ##   UNDER  1.1 s: only a mound of earth is seen, running for the circle. He cannot be hit,
-##          LOCK 0.32 s before he comes up the circle stays where it is: whoever keeps walking has left it by then,
+##          LOCK seconds before he comes up the circle stays where it is,
 ##   BURST  both shovels up. Who stands in the circle is thrown out of it,
 ##   STUCK  1.2 s: up to the hips in his own hole, blinking at the light, + 20 % damage. The moment to hit him,
 ##   then he climbs out and walks on top again.
@@ -16,7 +17,7 @@ const RING := 128.0              # his place round the hero while he walks on to
 const REACH := 360.0             # he dives from this near
 const DIVE := 0.32
 const UNDER := 1.1
-const LOCK := 0.32               # the circle stands still for the last of it: 80 px at the hero's base walk, the circle is 58
+const LOCK := 0.5                # the circle stands still for the last of it: 125 px at the hero's base walk, the circle is 58
 const HIT_R := 58.0
 const KNOCK := 70.0
 const MOUND_SPEED := 470.0
@@ -125,7 +126,7 @@ func plan(c: Telegraph) -> bool:
 func _dive() -> void:
 	var total := DIVE + UNDER
 	_tele = warn_circle(world.player.position, HIT_R, total, dmg,
-			{"then": _burst, "knock": KNOCK, "track_mode": 1, "track": total * windup_mul() - LOCK})
+			{"then": _burst, "knock": KNOCK, "track_mode": 1, "track": total * windup_mul() - LOCK, "lead": LOCK if ahead() else 0.0})
 	face_player()
 	set_state(&"dive")
 	Sfx.play(&"sheathe", 0.6, 0.7)
@@ -468,16 +469,17 @@ func _draw_hole(t: float) -> void:
 	_helmet(-9.0, -36.0, -0.42 - 0.15 * smoothstep(0.5, 0.6, t))
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_due"]
-const KEPT_T: Array[StringName] = [&"_next_at", &"_stuck_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_gone", &"_due"]
+const KEPT_T: Array[StringName] = [&"_next_at", &"_burst_at", &"_stuck_until"]          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

@@ -6,7 +6,8 @@ extends Enemy
 ## order it flies → lands on his other side and is done for: beak open, chest heaving, wings on the floor (PANT).
 ## Beat it: step sideways out of the row (never along it), then walk to where it comes down and hit it while it pants.
 ## It can be hit in the air too: it drops like a stone and the rest of the row goes out.
-## From round 4 the row lies a little ahead of a hero who is walking (at most LEAD_MAX px).
+## From heat 4 on the row lies more and more often across the way of a hero who is running: its middle one goes off as he comes there
+## (Enemy.mark).
 
 const RING := 178.0              # where it struts
 const RANGE_MIN := 118.0         # it needs a run-up ...
@@ -22,8 +23,6 @@ const LAND_AT := 92.0            # ... this far behind it
 const HIGH := 72.0               # how high it flies
 const PANT := 1.25
 const COOLDOWN := 2.3            # x Tune.tempo
-const LEAD := 0.45
-const LEAD_MAX := 56.0
 const STRIDE := 11.0             # one step of its short legs; the head goes forward with every second one
 
 var rest_until: float = 0.0      # it does not ask for its turn before this
@@ -61,11 +60,10 @@ func think(dt: float) -> void:
 		&"idle":
 			if z > 0.0:
 				return                   # it was hit in the air: down first
-			var d := dist_to_player()
-			if G.t >= rest_until and d >= RANGE_MIN and d <= RANGE_MAX and _lay() and want_token():
+			if G.t >= rest_until and _lay() and want_token():
 				_start()
 				return
-			_stroll(dt, d)
+			_stroll(dt, dist_to_player())
 		&"squat", &"fly":
 			if _last == null or (_last.cancelled and not _away):
 				_stand_down()
@@ -99,9 +97,9 @@ func _stroll(dt: float, d: float) -> void:
 		return
 	_pecks = false
 	intent = &"flank" if d < RANGE_MAX else &"close"
-	var pp := world.player.position
+	var pp := world.hero_at(RING_LEAD * cut())
 	var v := position - pp
-	v = v / d if d > 1.0 else Vector2.RIGHT
+	v = v.normalized() if v.length_squared() > 1.0 else Vector2.RIGHT
 	var turn := 0.5 if d < RANGE_MAX else 0.15
 	var goal := pp + v.rotated(_way * turn) * RING
 	var inside := Mx.clamp_to_rect(goal, Cfg.ARENA, Cfg.ARENA_PAD + 6.0)
@@ -114,12 +112,12 @@ func _stroll(dt: float, d: float) -> void:
 
 ## Where the row would lie now. false: there is no room for it from here.
 func _lay() -> bool:
-	var p := world.player
-	_mid = p.position + (p.vel * (FIRST * LEAD * smart())).limit_length(LEAD_MAX)
+	_mid = mark((FIRST + GAP) * windup_mul())
 	var v := _mid - position
-	if v.length_squared() < 100.0:
+	var d := v.length()
+	if d < RANGE_MIN or d > RANGE_MAX:
 		return false
-	_dir = v.normalized()
+	_dir = v / d
 	# all three on the court: a hero at the wall gets the last one, not the middle one
 	var end := _mid + _dir * SPACE
 	var over := end - Mx.clamp_to_rect(end, Cfg.ARENA, 8.0)
@@ -180,10 +178,8 @@ func _fly() -> void:
 
 ## The picture of a dropping on its way down; what hurts is the circle it falls into.
 func _let_go(i: int) -> void:
-	if not _drop_look.is_valid():
-		_drop_look = _drop_draw
 	var pr := world.shoot({"team": 1, "pos": position, "radius": 7.0, "amount": 0.0,
-		"lob": {"to": _spot(i), "dur": FALL * _slow, "h": 1.0}, "draw_fn": _drop_look})
+		"lob": {"to": _spot(i), "dur": FALL * _slow, "h": 1.0}, "draw_fn": _drop_draw})
 	_drops.append(pr)
 	Sfx.play(&"mark_pop", 0.22, 0.8 - 0.06 * float(i))
 
@@ -255,7 +251,6 @@ static var A_FLY := Brush.art(&"foes", &"pigeon_fly")
 static var A_WING := Brush.art(&"foes", &"pigeon_wing")
 static var A_PANT := Brush.art(&"foes", &"pigeon_pant")
 static var A_MESS := Brush.art(&"foes", &"pigeon_mess")
-static var _drop_look: Callable = Callable()
 const NOD := 30.0                # px of floor from one throw of its head to the next ...
 const THROW := 0.24              # ... and this part of it is the throw; for the rest the head stands still over the floor
 const REACH := 12.5              # px between the head drawn in and thrown out (the four drawings)
@@ -515,21 +510,20 @@ static func _drop_draw(pr: Projectile) -> void:
 	Brush.put(pr, A_MESS, 0, 0, Vector2(0.0, -(HIGH + 4.0) * (1.0 - u * u) - 6.0), Vector2.RIGHT, 50.0, Kit.shade, Brush.FOE)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_way", &"_pecks", &"_away"]
-const KEPT_T: Array[StringName] = [&"rest_until", &"_next"]            # (moments)
+const KEPT: Array[StringName] = [&"_way", &"_pecks", &"_away", &"_dir", &"_slow", &"_fell"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next"]          # moments
+const KEPT_P: Array[StringName] = [&"_mid", &"_from", &"_to"]          # places
+const KEPT_W: Array[StringName] = [&"_rings", &"_drops", &"_last"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"pant"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 ## Its three circles are one attack.
