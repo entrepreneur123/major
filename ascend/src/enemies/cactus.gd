@@ -1,8 +1,8 @@
 extends Enemy
 ## 건들지마 (cactus, round 14) — a cactus in a pot, in a bad mood. Skill tested: COUNTING your own blows.
 ## It never attacks anybody. It hops after the hero in its pot and stands about right next to him, in the way; one who runs it does
-## not run after, it plants itself where he will come past (Enemy.way_in). But every blow it takes makes it a little fatter, and the NEEDLES come on the 4th (a leader's and an elite's on the 6th),
-## or as soon as it has lost a quarter of its health in one go:
+## not run after, it plants itself where he will come past (Enemy.way_in). But every blow it takes makes it a little fatter, and
+## the NEEDLES come on the 4th (a leader's and an elite's on the 6th), or as soon as it has lost a quarter of its health in one go:
 ##   it swells up like a ball for SWELL seconds over a full circle of SWELL_R   → stop hitting, walk out
 ##   the circle bursts, and eight needles fly on a little way, slowly, up to REACH from it. Eight strokes standing
 ##   out from the rim of the circle show where they will fly   → stand between two of them
