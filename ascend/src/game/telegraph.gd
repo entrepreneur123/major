@@ -27,6 +27,7 @@ var follow_offset: Vector2 = Vector2.ZERO
 var track_until: float = 0.0         # seconds: until then `pos`/`dir` re-aim at the player (see track_mode)
 var track_mode: int = 0              # 0 none, 1 = pos follows the player, 2 = dir aims at the player
 var lead: float = 0.0                # ... and how many seconds ahead of him on his way it does that (World.hero_at)
+var lead_v: float = 0.0              # ... and the time something needs to come down it, that goes so many px/s (0: it is there at once)
 var boom: bool = false               # it goes off as an explosion (World.hazard_circle)
 var silent: bool = false             # no tick sound
 var cancelled: bool = false

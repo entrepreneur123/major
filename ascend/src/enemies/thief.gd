@@ -10,7 +10,7 @@ extends Enemy
 ##     he MISSES     flat on his face for FLOP s.
 ## Nobody is robbed twice within APART s, by however many of them; and what is in the sack is worth nothing any more once the
 ## cooldown has run out by itself: then he sneaks up again.
-## A hero who runs past is snatched at where he will be (Enemy.mark), and the ring he sneaks along runs ahead of him.
+## A hero who runs is not sneaked up on: he cuts his way off, waits there and snatches at where he will be (Enemy.way_in, mark).
 ## To beat it: a step back when he rears up, then hit him where he lies. Robbed: run after him, he tires before the hero does.
 
 const R := 92.0
@@ -121,7 +121,10 @@ func _think_idle(dt: float) -> void:
 	var d := dist_to_player()
 	var loaded := G.t >= _next_at and not world.player.dead and (_since_theft() >= APART or not _has_skill())
 	intent = &"close" if d > RING + 24.0 else &"flank"
-	surround(dt, LURK if loaded else RING, TIPTOE, 1.0)
+	if loaded and on_the_run():
+		walk_to(way_in(START_R * 0.6), dt)      # (no time for tiptoes: he waits for him round the corner)
+	else:
+		surround(dt, LURK if loaded else RING, TIPTOE, 1.0)
 	face_player()
 	if loaded and near <= START_R:
 		_dir = v / near if near > 1.0 else Vector2(facing, 0.0)

@@ -86,7 +86,7 @@ func _think_idle(dt: float) -> void:
 		# (then also from below him, where there is no more room in the picture)
 		if d >= near and d <= RUN_MAX and (near == 0.0 or _view(VIEW_MARGIN).has_point(position)):
 			# the lane crosses where he is going
-			var av := mark(wind_of(PAW_TIME) + d / CHARGE_SPEED) - position
+			var av := mark(wind_of(PAW_TIME) - NOSE / CHARGE_SPEED, CHARGE_SPEED) - position
 			var far := av.length()
 			if far > 40.0:
 				n = av / far

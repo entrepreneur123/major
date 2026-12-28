@@ -254,7 +254,7 @@ func _lead(dt: float) -> void:
 		l.heaped = 0
 		l.lay(position, Vector2.ZERO)
 	intent = &"prowl"
-	var at := mark(wind_of(WHISTLE) + dist_to_player() / RUSH) - position
+	var at := mark(wind_of(WHISTLE) - NOSE / RUSH, RUSH) - position
 	var d := at.length()
 	if G.t >= l.ready_at and G.t >= _ready_at and d >= START_MIN and d <= START_MAX and not world.player.dead and _seen() and not l.rushing():
 		l.dir = at / d

@@ -8,12 +8,16 @@ extends Node
 ##   --rn=stages   real rounds: --rn-lands=1,2  --rn-at=6,12,20,30,42   (nobody falls and he does not strike: the whole crowd, for
 ##                 --rn-sec seconds; "dead" = when the blows he took would have been the end of him)
 ##   --rn=fights   the same rounds as they are played: he strikes whatever comes into his reach, nobody is healed
+##   --rn=aim      how far off World.hero_at is, half a second, one and one and a half ahead (px, the middle one of all and the worst tenth)
+##   --rn=leave    OUT AND IN AGAIN: he stands there; then he leaves in the middle of every wind-up and is back before the blow; then he is
+##                 back only after it. No warning may be taken back for that, and nobody may have to start all over: as many blows as before
 ##   --rn=check    what must stay true of all this (CHECK_SUM)
 ##   --rn-speed=250,300,350   --rn-how=circle,walls,line,pack,bot   --rn-sec=40
 ## A number of attacks counts warnings that came up together as one, and only those that went off. A hit is a blow that landed
 ## (a puddle's bites are not counted). Prints RN lines: hits / attacks, and in brackets hits a minute.
 
 const STEP := 1.0 / 60.0
+const LEAVE_LEAST := 0.7             # so much of its blows a kind keeps against somebody who walks out of its reach and in again
 const HOWS: Array[String] = ["circle", "walls", "line", "pack"]
 const SQUAD := {&"slime": 4, &"grunt": 4, &"gnat": 4, &"mite": 5, &"chick": 4, &"train": 5, &"band": 4, &"brute": 1, &"sumo": 1,
 	&"charger": 2, &"roller": 2, &"splitter": 2, &"hen": 2, &"shaman": 2, &"drummer": 2, &"sniper": 2, &"thief": 2, &"stalker": 2,
@@ -84,7 +88,7 @@ func _begin(how: String, speed: float) -> void:
 	_t = 0.0
 	_pace()
 	_p.off_owner(&"runner")
-	_p.on(&"hurt", _on_hurt, &"runner")
+	_p.on(&"pre_hurt", _on_hurt, &"runner")          # (also what the shield of his job catches: it has hit him)
 	if G.bot_node != null:
 		G.bot_node.process_mode = Node.PROCESS_MODE_ALWAYS if how == "bot" else Node.PROCESS_MODE_DISABLED
 
@@ -291,6 +295,102 @@ func _kind_run(kind: StringName, how: String, speed: float, stage: int, sec: flo
 		if up < int(SQUAD.get(kind, 3)) and frames % 60 == 0:      # (a bomber blows itself up: the next one)
 			_one(kind, up)
 	return [_sum(_hits), _sum(_shots)]           # (a hen's with those of her chicks)
+
+
+## How often a kind strikes while he stands there (`out` = ""), leaves for the middle of each of its attacks ("wind") or until each blow has
+## come down ("blow"): [warnings that went off, warnings taken back].
+func _strikes(kind: StringName, out: String, sec: float) -> Array:
+	_squad(kind, 20)
+	_begin("", 250.0)
+	var home := Cfg.ARENA.get_center() + Vector2(0.0, 40.0)
+	var t0 := G.t
+	var slap := 0.0
+	var gone := 0.0                              # since when he is away (0: he is there)
+	var seen := {}
+	var lost := 0
+	var at_it := false
+	var frames := 0
+	while G.t - t0 < sec:
+		var who: Enemy = null
+		for e in _w.enemies:
+			if not e.dead and e.kind == kind and e.state != &"idle" and e.state != &"spawn" and (e.token or e.mid_attack()):
+				who = e
+		var up := _w.telegraphs.any(func(t: Telegraph) -> bool: return not t.fired and not t.cancelled)
+		if out != "" and gone == 0.0 and who != null and not at_it and (up or who.st > 0.1):
+			gone = G.t
+			at_it = true
+		elif gone > 0.0 and (G.t - gone > 0.3 if out == "wind" else not up and G.t - gone > 0.3):
+			gone = 0.0
+		if who == null and not up:
+			at_it = false
+		_p.position = home
+		if gone > 0.0:
+			var e := who if who != null else _w.nearest_enemy(home, 2000.0)
+			var off := -1.0 if e != null and e.position.y > home.y else 1.0
+			_p.position = Vector2(230.0 if e != null and e.position.x < 0.0 else -230.0, home.y + 330.0 * off)
+		_p.vel = Vector2.ZERO
+		_p.push = Vector2.ZERO
+		_run(true)
+		for t in _w.telegraphs:
+			if t.cancelled and not seen.has(t):
+				seen[t] = true
+				lost += 1
+		frames += 1
+		if frames % 240 == 0:
+			await get_tree().process_frame
+		if kind == &"cactus" and G.t >= slap:
+			slap = G.t + 0.45
+			for e in _w.enemies:
+				if e.position.distance_to(_p.position) < 130.0:
+					var h := Hit.make(&"basic", 0.0, &"light")
+					h.amount = 1.0
+					h.origin = _p.position
+					_w.hit_one(e, h)
+					break
+		var n := 0
+		for e in _w.enemies:
+			n += 1 if not e.dead and e.kind == kind else 0
+		if n < int(SQUAD.get(kind, 3)) and frames % 60 == 0:
+			_one(kind, n)
+	return [_sum(_shots), lost]
+
+
+func _rn_leave() -> void:
+	var sec := float(G.args.get("rn-sec", "24"))
+	for kind: StringName in _kinds():
+		var stays: Array = await _strikes(kind, "", sec)
+		var wind: Array = await _strikes(kind, "wind", sec)
+		var blow: Array = await _strikes(kind, "blow", sec)
+		_yes("leave %s" % kind, "no warning is taken back (%d, %d)" % [wind[1], blow[1]], wind[1] == 0 and blow[1] == 0)
+		_yes("leave %s" % kind, "nobody starts all over: %d blows in %.0f s if he stays, %d if he leaves and is back before the blow, %d if after it"
+			% [stays[0], sec, wind[0], blow[0]], float(wind[0]) >= float(stays[0]) * LEAVE_LEAST and float(blow[0]) >= float(stays[0]) * LEAVE_LEAST)
+
+
+## Everything that aims ahead stands on this: where they think he will be, against where he is then.
+func _rn_aim() -> void:
+	for sp: String in _list("rn-speed", [250, 300, 350]):
+		for how: String in _list("rn-how", HOWS):
+			_squad(&"slime", 20)
+			_begin(how, float(sp))
+			var line := "RN aim %s %-6s" % [sp, how]
+			var secs := [0.5, 1.0, 1.5]
+			var said: Array = [[], [], []]
+			var off: Array = [[], [], []]
+			for i in 1500:
+				_run(true)
+				if i == 1:
+					for e in _w.enemies:
+						e.no_token_until = 1.0e9          # (nobody shoves him)
+				for k in 3:
+					said[k].append(_w.hero_at(secs[k]))
+					var n := int(float(secs[k]) / STEP)
+					if i >= 60 + n:
+						off[k].append((said[k][i - n] as Vector2).distance_to(_p.position))
+			for k in 3:
+				(off[k] as Array).sort()
+				line += "   %.1f s: %3.0f %3.0f" % [secs[k], off[k][off[k].size() / 2], off[k][off[k].size() * 9 / 10]]
+			print(line)
+			await get_tree().process_frame
 
 
 func _rn_kinds() -> void:

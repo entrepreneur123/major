@@ -430,29 +430,31 @@ func ahead() -> bool:
 	return fposmod((float(seed_id % 97) + float(turns)) * 0.618034, 1.0) < share
 
 
-## What the blow it would begin now is meant for, when it comes down `sec` seconds from now.
-func mark(sec: float) -> Vector2:
-	return world.hero_at(sec) if ahead() else world.player.position
+## What the blow it would begin now is meant for: when it comes down `sec` seconds from now, or when what sets out from here then, at
+## `pace` px/s, gets to him.
+func mark(sec: float, pace: float = 0.0) -> Vector2:
+	return world.hero_met(position, sec, pace) if ahead() else world.player.position
 
 
 ## He is running, not standing or stepping aside.
 func on_the_run() -> bool:
-	return world.hero_v.length_squared() > 14400.0
+	return world.hero_v.length_squared() > World.RUNNING * World.RUNNING
 
 
 ## HEADING HIM OFF: where it walks to get within `reach` px of him. Not to where he is — whoever is slower than he never arrives there —
-## but to the place on his way that it can reach before he does. In the first stages only part of the way over to that place.
+## but to the place on his way that it can reach `early` seconds before he does, or to one he came through lately and lies in wait
+## there (World.meet). In the first stages only part of the way over to that place.
 const CUT_FEW := 0.4
 var _cut_at: Vector2 = Vector2.ZERO
 var _cut_tick: int = -99
 
-func way_in(reach: float) -> Vector2:
+func way_in(reach: float, early: float = 0.5) -> Vector2:
 	var pp := world.player.position
 	if world.fooled:
 		return pp
 	if (G.ticks + seed_id) % RING_EVERY == 0 or absi(G.ticks - _cut_tick) > RING_EVERY:      # (looked up like its place in the ring)
 		_cut_tick = G.ticks
-		_cut_at = world.meet(position, move_speed(), reach) - pp
+		_cut_at = world.meet(position, move_speed(), reach, early) - pp
 	return pp + _cut_at * cut()
 
 
@@ -741,6 +743,7 @@ func _make_tele(windup: float, amount: float, opts: Dictionary) -> Telegraph:
 	t.track_until = float(opts.get("track", 0.0))
 	t.track_mode = int(opts.get("track_mode", 0))
 	t.lead = float(opts.get("lead", 0.0))
+	t.lead_v = float(opts.get("lead_v", 0.0))
 	t.silent = opts.get("silent", false)
 	telegraphs.append(t)
 	world.add_telegraph(t)
@@ -754,7 +757,8 @@ func _make_tele(windup: float, amount: float, opts: Dictionary) -> Telegraph:
 
 
 ## Circle on the ground. opts: knock, heavy, then(landed), on_fire(tele), follow, track (sec, with
-## track_mode 1 = follow the player's position; lead = that many seconds ahead of him on his way), silent, hole (a safe middle
+## track_mode 1 = follow the player's position; lead = that many seconds ahead of him on his way, lead_v = and the time
+## something that fast needs to get there), silent, hole (a safe middle
 ## of this radius: the way out is into it).
 func warn_circle(center: Vector2, r: float, windup: float, amount: float, opts: Dictionary = {}) -> Telegraph:
 	var t := _make_tele(windup, amount, opts)

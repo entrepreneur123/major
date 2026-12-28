@@ -1333,7 +1333,7 @@ func _cost_tele(rec: Threat) -> float:
 		var pl := _traj_at(t_lock)
 		if t.lead > 0.0:
 			# one that aims ahead of him (Telegraph.lead): the line is thrown ahead of this walk
-			pl += (_traj_at(t_lock + TRAJ_DT) - pl) * (t.lead / TRAJ_DT)
+			pl += (_traj_at(t_lock + TRAJ_DT) - pl) * ((t.lead + (pl.distance_to(pos) / t.lead_v if t.lead_v > 0.0 else 0.0)) / TRAJ_DT)
 		if t.track_mode == 1:
 			pos = pl
 		else:

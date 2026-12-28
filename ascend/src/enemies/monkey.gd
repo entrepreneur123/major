@@ -18,6 +18,7 @@ const LANE_MIN := 120.0
 const WINDUP := 0.95
 const OUT_TIME := 0.62          # for a lane of full length; a shorter one takes less
 const BACK_TIME := 0.7
+const FROM_HAND := 760.0           # px/s it goes at first, for as far as he usually is
 const FALL_IN := 0.16           # from the lane's end into his hand, if a blow has moved him
 const BAN_R := 15.0             # it touches him where the lane says: LANE_W / 2 + half his radius
 const CATCH_TIME := 0.34
@@ -86,7 +87,7 @@ func _out() -> bool:
 func _think_idle(dt: float) -> void:
 	var d := dist_to_player()
 	if G.t >= _ready_at and not world.player.dead and d <= THROW_MAX and _seen():
-		var v := mark(wind_of(WINDUP) + d / lane_speed()) - position
+		var v := mark(wind_of(WINDUP), FROM_HAND) - position
 		_aim = v.normalized() if v.length() > 1.0 else Vector2(facing, 0.0)
 		_len = minf(LANE_LEN, _wall(_aim))
 		if _len >= minf(LANE_MIN, d) and want_token(true):
@@ -430,7 +431,7 @@ class Banana extends Projectile:
 
 static var A_BODY := Brush.art(&"foes", &"monkey")
 static var A_ACT := Brush.art(&"foes", &"monkey_act")
-enum { STAND, WIND, THROWN, LEAP, REACH, SQUAT }         # A_BODY, then the drawings of A_ACT
+enum { STAND, WIND, PITCHED, LEAP, REACH, SQUAT }         # A_BODY, then the drawings of A_ACT
 
 const SHOULDER: Array[Vector2] = [Vector2(1.0, -37.0), Vector2(-8.0, -39.0), Vector2(7.0, -36.0), Vector2(5.0, -37.0), Vector2(-4.0, -37.0), Vector2(2.0, -27.0)]
 const EYES: Array[Vector2] = [Vector2(6.5, -57.0), Vector2(-3.0, -60.0), Vector2(19.0, -49.5), Vector2(21.2, -51.9), Vector2(1.8, -57.8), Vector2(8.8, -46.7)]
@@ -534,7 +535,7 @@ func draw_body() -> void:
 					tail = 0.25 * u - 0.5 * tip
 				else:
 					# over: the arm is the last to come, and the fastest
-					pose = THROWN
+					pose = PITCHED
 					var u := (w - 0.93) / 0.07
 					near = Vector2(-26.0, -78.0).lerp(Vector2(46.0, -62.0), u) + Vector2(0.0, -26.0) * _bump(u, 0.0, 1.0)
 					bend = Vector2(4.0, -8.0)
@@ -548,7 +549,7 @@ func draw_body() -> void:
 					Kit.look = Vector2(v.x * Kit.side, v.y)
 				if _threw and st < 0.3:
 					# the arm swings through, past his knee
-					pose = THROWN
+					pose = PITCHED
 					var u := st / 0.3
 					near = Vector2(46.0, -18.0) if st < 0.05 else Vector2(38.0, -4.0).lerp(Vector2(4.0, -10.0), smoothstep(0.1, 0.8, u))
 					bend = Vector2(8.0, 2.0)

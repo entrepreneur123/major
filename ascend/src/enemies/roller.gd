@@ -111,7 +111,7 @@ func _think_idle(dt: float) -> void:
 	var v := pl.position - position
 	var d := v.length()
 	if G.t >= _cd_until and not pl.dead and d >= NEAR and d <= FAR:
-		var at := Mx.clamp_to_rect(mark(wind_of(WINDUP) + d / SPEED), Cfg.ARENA, Cfg.ARENA_PAD)
+		var at := Mx.clamp_to_rect(mark(wind_of(WINDUP) - NOSE / SPEED, SPEED), Cfg.ARENA, Cfg.ARENA_PAD)
 		if at.distance_to(position) < 40.0:
 			at = pl.position
 		var n := (at - position).normalized()

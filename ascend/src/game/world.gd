@@ -435,15 +435,28 @@ func think_of(e: Enemy, at: Vector2, dt: float) -> void:
 ## his circle, not on the straight line out of it; a corner is no curve). hero_at(sec) is where he will be if he goes on like this.
 ## Who stops, turns or doubles back is somewhere else: that is the way out of everything that is aimed so.
 const READ_V := 0.12
-const READ_W := 0.25
+const READ_W := 0.1                # a curve is what he turns now ...
+const READ_LONG := 0.45            # ... and has been turning for a while: the smaller of the two (after a corner he runs straight on)
 const CURVE_MAX := 3.4             # rad/s: a turn quicker than this is a corner
+const RUNNING := 120.0             # px/s: slower than that he is standing or stepping aside
 const WAY_STEP := 0.15             # his way is laid down in WAY_N such steps, and only when somebody asks
 const WAY_N := 16
 const CORNER := 44.0               # px off the walls: who runs along them turns there
 var hero_v: Vector2 = Vector2.ZERO # his pace ...
 var hero_w: float = 0.0            # ... and his turning (rad/s), both smoothed
+var _w_now: float = 0.0
+var _w_long: float = 0.0
 var _way := PackedVector2Array()
 var _way_tick: int = -1
+
+## WHERE HE HAS BEEN, one place every TRAIL_STEP seconds. Who is far slower than he never meets him on the way he is taking now. But he
+## runs in rounds, whatever they look like: a place he came through lately is one he will come through again, and there he is waited for.
+const TRAIL_STEP := 0.25
+const TRAIL_N := 48
+const TRAIL_OLD := 6               # so many of them are too fresh: that would be running after him
+var _trail := PackedVector2Array()
+var _trail_n: int = 0              # how many he has left behind him since the round began
+var _trail_at: float = 0.0
 
 
 func _read_hero(dt: float) -> void:
@@ -454,7 +467,15 @@ func _read_hero(dt: float) -> void:
 		turn = was.angle_to(hero_v) / dt
 		if absf(turn) > CURVE_MAX:
 			turn = 0.0
-	hero_w = lerpf(hero_w, turn, 1.0 - exp(-dt / READ_W))
+	_w_now = lerpf(_w_now, turn, 1.0 - exp(-dt / READ_W))
+	_w_long = lerpf(_w_long, turn, 1.0 - exp(-dt / READ_LONG))
+	hero_w = 0.0 if _w_now * _w_long <= 0.0 else (_w_now if absf(_w_now) < absf(_w_long) else _w_long)
+	if G.t >= _trail_at:
+		_trail_at = G.t + TRAIL_STEP
+		if _trail.is_empty():
+			_trail.resize(TRAIL_N)
+		_trail[_trail_n % TRAIL_N] = player.position
+		_trail_n += 1
 
 
 func hero_at(sec: float) -> Vector2:
@@ -465,6 +486,17 @@ func hero_at(sec: float) -> Vector2:
 	var k := minf(sec / WAY_STEP, float(WAY_N) - 0.001)
 	var i := int(k)
 	return _way[i].lerp(_way[i + 1], k - float(i))
+
+
+## Where he will be when something meets him that sets out from `from` in `sec` seconds and goes `pace` px/s: the nearer that place, the
+## sooner it is there (three rounds of the one and the other are close enough).
+func hero_met(from: Vector2, sec: float, pace: float) -> Vector2:
+	if pace <= 0.0:
+		return hero_at(sec)
+	var at := player.position
+	for i in 3:
+		at = hero_at(sec + at.distance_to(from) / pace)
+	return at
 
 
 func _lay_way() -> void:
@@ -493,9 +525,9 @@ func _lay_way() -> void:
 		_way[i] = at
 
 
-## The first place on his way that a body at `from`, walking `speed` px/s, reaches (to `reach` px) before he does; none: where it
-## comes closest to it. This is how he is headed off instead of being run after.
-func meet(from: Vector2, speed: float, reach: float) -> Vector2:
+## The first place on his way that a body at `from`, walking `speed` px/s, reaches (to `reach` px) `early` seconds before he does (it has
+## to lift its arm); none: the nearest one he came through a while ago. This is how he is headed off instead of being run after.
+func meet(from: Vector2, speed: float, reach: float, early: float) -> Vector2:
 	if fooled:
 		return player.position
 	if _way_tick != G.ticks:
@@ -503,13 +535,30 @@ func meet(from: Vector2, speed: float, reach: float) -> Vector2:
 	var best := _way[0]
 	var short := INF
 	for i in WAY_N + 1:
-		var miss := from.distance_to(_way[i]) - reach - speed * WAY_STEP * float(i)
+		var miss := from.distance_to(_way[i]) - reach - speed * maxf(WAY_STEP * float(i) - early, 0.0)
 		if miss <= 0.0:
 			return _way[i]
 		if miss < short:
 			short = miss
 			best = _way[i]
+	if hero_v.length_squared() < RUNNING * RUNNING:
+		return best
+	var bd := INF
+	for i in haunts():
+		var d := from.distance_squared_to(haunt(i))
+		if d < bd:
+			bd = d
+			best = haunt(i)
 	return best
+
+
+## How many places he came through a while ago, and each of them, the oldest first.
+func haunts() -> int:
+	return maxi(mini(_trail_n, TRAIL_N) - TRAIL_OLD, 0)
+
+
+func haunt(i: int) -> Vector2:
+	return _trail[(maxi(_trail_n - TRAIL_N, 0) + i) % TRAIL_N]
 
 
 func _tick_enemies(dt: float) -> void:
@@ -596,6 +645,10 @@ func clear_all(with_fx: bool = false) -> void:
 	_way_tick = -1
 	hero_v = Vector2.ZERO
 	hero_w = 0.0
+	_w_now = 0.0
+	_w_long = 0.0
+	_trail_n = 0
+	_trail_at = 0.0
 	_pool_next = 0.0
 	_bid_open = -1
 	_cand.owner = null
@@ -956,7 +1009,7 @@ func graze(along: Vector2) -> void:
 ## A warning that still aims, on him or `lead` seconds ahead of him on his way.
 func _point(t: Telegraph, lead: float) -> void:
 	var fool := lure_for(t.owner)
-	var aim_at := hero_at(lead) if fool == null else fool.position
+	var aim_at := (hero_met(t.pos, lead, t.lead_v) if lead > 0.0 else player.position) if fool == null else fool.position
 	if t.track_mode == 1:
 		t.pos = aim_at
 	else:

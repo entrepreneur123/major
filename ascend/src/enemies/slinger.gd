@@ -171,7 +171,7 @@ func _start_aim() -> void:
 	_locked = false
 	_tele = warn_strip(position, _aim, _lane(_aim), LANE_W, AIM_TIME, dmg, {
 		"track": AIM_TRACK * windup_mul(), "track_mode": 2, "on_fire": _release, "knock": STONE_KNOCK,
-		"lead": (AIM_TIME - AIM_TRACK) * windup_mul() + dist_to_player() / STONE_SPEED if ahead() else 0.0,
+		"lead": (AIM_TIME - AIM_TRACK) * windup_mul() if ahead() else 0.0, "lead_v": STONE_SPEED,
 	})
 	set_state(&"aim")
 
