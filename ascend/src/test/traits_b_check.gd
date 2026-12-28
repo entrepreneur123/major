@@ -539,7 +539,7 @@ func _p_double_shot(late: bool) -> void:
 
 func _p_strong_powder(late: bool) -> void:
 	for on in [true, false]:
-		var k := 2.0 if on else 1.0
+		var k := Pirate.TR_POWDER if on else 1.0
 		fresh(["strong_powder"] if on else [], late)
 		var e := dummy(p.position + Vector2(200.0, 0.0))
 		e.add_stack(&"powder", 2, 5, 6.0)

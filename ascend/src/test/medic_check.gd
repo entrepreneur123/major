@@ -177,7 +177,7 @@ func _poison() -> void:
 	check("poison", "speed while poisoned", 0.75, r.y)
 	await run(1.0)
 	check("poison", "ticks in 4 s", 8.0, float(ticks_on(e)))
-	check("poison", "a tick", 0.10, dealt(POISON))
+	check("poison", "a tick", M.POISON_MULT, dealt(POISON))
 
 
 # --- 약병 던지기 --------------------------------------------------------------------------------------------------------------
@@ -384,8 +384,8 @@ func _last() -> void:
 			await run(0.001)
 		var r: Vector2 = await slowed(e)
 		await run(0.6)
-		check("last", "slowed for (s) %s" % ("with it" if on else "without it"), 6.0 if on else 4.0, r.x, 0.02)
-		check("last", "ticks %s" % ("with it" if on else "without it"), 12.0 if on else 8.0, float(ticks_on(e)))
+		check("last", "slowed for (s) %s" % ("with it" if on else "without it"), M.POISON_DUR + (M.TR_LAST if on else 0.0), r.x, 0.02)
+		check("last", "ticks %s" % ("with it" if on else "without it"), (M.POISON_DUR + (M.TR_LAST if on else 0.0)) / M.POISON_TICK, float(ticks_on(e)))
 
 
 func _taint() -> void:
@@ -457,9 +457,9 @@ func _leg_poison() -> void:
 			await swing(i % 3)
 			if e.stack_n(POISON) > 0 and first == 0:
 				first = i + 1
-		check("leg_poison", "poisoned first by basic no.", 4.0 if on else 0.0, float(first))
+		check("leg_poison", "poisoned first by basic no.", float(M.LEG_POISON_EVERY) if on else 0.0, float(first))
 		if on:
-			check("leg_poison", "a tick", 0.10, dealt(POISON))
+			check("leg_poison", "a tick", M.POISON_MULT, dealt(POISON))
 			check("leg_poison", "speed", 0.75, e.speed_mul())
 
 
@@ -480,7 +480,7 @@ func _leg_far() -> void:
 		await run(12.0)
 		p.job.combo_len = 0
 		await run(1.0)
-		check("leg_far", "%s: poisoned, of %d swings" % [main, seen[0]], floorf(seen[0] / 4.0), float(seen[1]))
+		check("leg_far", "%s: poisoned, of %d swings" % [main, seen[0]], floorf(seen[0] / float(M.LEG_POISON_EVERY)), float(seen[1]))
 		p.stats.remove(&"kit_fast")
 
 

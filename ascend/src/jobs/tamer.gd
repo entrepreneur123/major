@@ -78,7 +78,7 @@ const TR_WEAK := 0.12
 const TR_WEAK_T := 2.0
 
 # --- handed down to another job ---
-const LEG_BITE := 0.2
+const LEG_BITE := 0.3
 const LEG_BITE_EVERY := 1.2
 const LEG_EVERY := 4
 const LEG_DISC := 0.6

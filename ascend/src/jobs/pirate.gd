@@ -108,6 +108,8 @@ const SHELL_SHAKE := 0.30
 const SHELL_SEEK := 150.0            # a shell looks this far from its slot for something to land on …
 const SHELL_NUDGE := 70.0            # … and shifts at most this far toward it (decided when its marker appears)
 # ---- legacy skill: 화약통 투척 ---------------------------------------------------------------------------
+const LEG_YUPOK := 0.5             # legacies: a fallen body bursts; a body hit by five basics bursts
+const LEG_POWDER := 0.6
 const SUB_CD := 12.0
 const SUB_DUR := 0.30
 const SUB_T_RELEASE := 0.15
@@ -131,7 +133,7 @@ const TR_PULL_R := 240.0             # 끌어오는 화약통: who is pulled (×
 const TR_PULL := 120.0               # ... and how far at most
 const TR_SHOT2 := 0.8                # 두 발 쏘기: the second shot's share ...
 const TR_SHOT2_T := 0.50             # ... at this fraction of S4
-const TR_POWDER := 2.0               # 센 화약: × the damage of 점화 and 대폭발 ...
+const TR_POWDER := 1.7               # 센 화약: × the damage of 점화 and 대폭발 ...
 const TR_POWDER_R := 1.3             # ... and × the radius of a 대폭발
 const TR_POP := 1.4                  # 더 큰 폭발: × the radius and × the damage of 유폭
 const TR_RUM := 0.006                # 터뜨리고 회복: share of max health per body the keg hit ...
@@ -609,13 +611,13 @@ func awaken_lines() -> Array[String]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"yupok", "kind": "trait", "name": "터지는 적", "desc": "쓰러진 적이 터진다. 공격력 50%",
+			"id": &"yupok", "kind": "trait", "name": "터지는 적", "desc": "쓰러진 적이 터진다. 공격력 %s" % pct(LEG_YUPOK),
 			"detail": "0.15초 뒤 화면 폭의 1/9쯤 안에 피해를 준다. 거기에 쓰러진 적도 터진다. 정예와 보스는 체력이 깎여 터질 때 공격력 100%다.",
 			"apply": func(p: Player) -> void: _legacy_trait(p),
 		},
 		{
-			"id": &"powder", "kind": "basic", "name": "화약 묻히기", "desc": "평타가 다섯 번 맞은 적은 터진다. 100%",
-			"detail": "그 적과 화면 폭의 1/7쯤 안의 적이 공격력 100% 피해를 받고 뜬다.",
+			"id": &"powder", "kind": "basic", "name": "화약 묻히기", "desc": "평타가 다섯 번 맞은 적은 터진다. %s" % pct(LEG_POWDER),
+			"detail": "그 적과 화면 폭의 1/7쯤 안의 적이 공격력 %s 피해를 받고 뜬다." % pct(LEG_POWDER),
 			"apply": func(p: Player) -> void: _legacy_powder(p),
 		},
 		{
@@ -1440,7 +1442,7 @@ func _legacy_trait(p: Player) -> void:
 	_bind_legacy(p)
 	tr_on = true
 	tr_r = 70.0
-	tr_mult = 0.5
+	tr_mult = LEG_YUPOK
 	tr_hp_bonus = false
 	tr_step = 0.25
 	tr_pop_mult = 1.0
@@ -1455,7 +1457,7 @@ func _legacy_powder(p: Player) -> void:
 	pw_auto = true
 	pw_per_stack = 0.0
 	pw_big_r = 80.0
-	pw_big_mult = 1.0
+	pw_big_mult = LEG_POWDER
 	pw_big_launch = 40.0
 	p.on(&"basic_hit", _on_basic_hit, &"legacy")
 

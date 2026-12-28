@@ -82,7 +82,7 @@ const SUB_BOOM := 0.50
 const SUB_BOOM_PER_CUT := 0.5
 
 # job-only augments (전용 증강)
-const TR_LEFT := 0.45             # 왼손 칼: the second cut of steps 1 and 2
+const TR_LEFT := 0.36             # 왼손 칼: the second cut of steps 1 and 2
 const TR_LEFT_R := 78.0
 const TR_LEFT_HOLD := 10.0        # ... whose first cut no longer knocks the body out of the second one's reach
 const TR_LEFT_T := 0.42           # ... at this fraction of the step

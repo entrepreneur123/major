@@ -344,7 +344,7 @@ func _often() -> void:
 			if p.job.basic(p, i % 3).id == &"fisher_fish" and first == 0:
 				first = i + 1
 			await swing(i % 3)
-		check("often", "the fish comes with basic no.%s" % ("" if with else " (without the card)"), 5.0 if with else 6.0, float(first))
+		check("often", "the fish comes with basic no.%s" % ("" if with else " (without the card)"), float(F.TR_OFTEN if with else F.FISH_EVERY), float(first))
 
 
 func _hold() -> void:
@@ -524,7 +524,7 @@ func _numbers() -> void:
 	var lines := j.card_lines()
 	yes("texts2", "job card", ("%d번째" % F.FISH_EVERY) in lines[1] and pc.call(F.FISH_MULT) in lines[1] and pc.call(F.NET_MULT) in lines[2])
 	var want := {
-		"often": [["5번째", F.TR_OFTEN == 5], ["여섯 번째", F.FISH_EVERY == 6]],
+		"often": [["4번째", F.TR_OFTEN == 4], ["여섯 번째", F.FISH_EVERY == 6]],
 		"hold": [["%.1f초" % F.TR_HOLD, true], ["%.1f초" % F.NET_HOLD, true], ["%.1f초" % (F.NET_HOLD + F.TR_HOLD), true]],
 		"sharp": [["+" + pc.call(F.TR_SHARP), true], ["%d초" % roundi(F.TR_SHARP_T), true]],
 		"second": [[pc.call(F.TR_SECOND), true]],

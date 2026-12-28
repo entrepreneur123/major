@@ -111,7 +111,7 @@ const LEG_STORM_R := 196.0
 const LEG_STORM_MULT := 2.6
 const LEG_STORM_DUR := 0.9
 const LEG_STORM_CD := 12.0
-const LEG_MOM_STEP := 0.02       # legacy 원심력: per hit
+const LEG_MOM_STEP := 0.015       # legacy 원심력: per hit
 const LEG_MOM_MAX := 10
 const LEG_MOM_KEEP := 2.5
 

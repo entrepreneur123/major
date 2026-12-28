@@ -85,7 +85,7 @@ func _stand(cards: Array, awake: bool, n: int, main: StringName) -> float:
 	while G.t - t0 < 20.0:
 		if p.cd_skill.left() <= 0.0 and p.act.get("kind", &"") != &"skill":
 			await cast()
-		if not p.sub_skill.is_empty() and p.cd_sub.left() <= 0.0 and not p.acting():
+		if not p.sub_skill.is_empty() and p.cd_sub.left() <= 0.0 and p.act.get("kind", &"") not in [&"skill", &"sub"]:
 			await cast(&"sub")
 		await run(0.05)
 	var sum := 0.0

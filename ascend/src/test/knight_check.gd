@@ -259,15 +259,15 @@ func _awake() -> void:
 
 func _quick() -> void:
 	fresh(["quick"])
-	check("quick", "with it", 4.5, await wait_of_shield(), 0.02)
+	check("quick", "with it", K.BLOCK_CD - K.TR_QUICK, await wait_of_shield(), 0.02)
 	fresh()
 	check("quick", "without it", 6.0, await wait_of_shield(), 0.02)
 	fresh(["quick"], true)
-	check("quick", "with it, awakened", 3.0, await wait_of_shield(), 0.02)
+	check("quick", "with it, awakened", K.BLOCK_CD_AWAKE - K.TR_QUICK, await wait_of_shield(), 0.02)
 
 
 func _counter() -> void:
-	for row: Array in [[["counter"], 1.9, "with it"], [[], 1.5, "without it"]]:
+	for row: Array in [[["counter"], 1.0 + K.TR_BONUS, "with it"], [[], 1.5, "without it"]]:
 		fresh(row[0])
 		hold_hero = true
 		var at := HOME + Vector2(70.0, 0.0)
@@ -345,7 +345,7 @@ func _long() -> void:
 		for step in 3:
 			# the furthest edge that is still hit, to the pixel
 			var far := 0.0
-			for gap in range(60, 116, 2):
+			for gap in range(60, 130, 2):
 				var at := HOME + Vector2(e.radius + float(gap), 0.0)
 				e.position = at
 				pins[e] = at
@@ -354,7 +354,7 @@ func _long() -> void:
 				[p.job._cut_hit, p.job._rip_hit, p.job._bash_hit][step].call(p)
 				if not hits.is_empty():
 					far = float(gap)
-			var want: float = [86.0, 86.0, 68.0][step] * (1.2 if on and step < 2 else 1.0)
+			var want: float = K.REACH[step] * (1.0 + K.TR_LONG if on and step < 2 else 1.0)
 			check("long", "%s: reach of blow %d (px, 2 px steps)" % [word, step + 1], want, far, 0.021)
 		await run(0.1)
 
@@ -381,7 +381,7 @@ func _refund() -> void:
 		await finish()
 		var was := p.cd_skill.left()
 		struck()
-		check("refund", "%s: seconds off the skill for a stopped hit" % word, 2.0 if on else 0.0, was - p.cd_skill.left())
+		check("refund", "%s: seconds off the skill for a stopped hit" % word, K.TR_REFUND if on else 0.0, was - p.cd_skill.left())
 		was = p.cd_skill.left()
 		struck()
 		check("refund", "%s: a hit that lands gives nothing" % word, 0.0, was - p.cd_skill.left())

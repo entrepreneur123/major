@@ -37,7 +37,7 @@ const PUSH_W := 38.0              # half the width of the line the deep push run
 const POISON := &"medic_poison"
 const POISON_DUR := 4.0
 const POISON_TICK := 0.5
-const POISON_MULT := 0.10         # × ATK a tick
+const POISON_MULT := 0.13         # × ATK a tick
 const POISON_SLOW := 0.25
 const POISON_R := 105.0           # awakened: the medicine splashes everyone this near the one the push went into
 const CLOUD_MULT := 0.6           # ... and what that splash does, × ATK
@@ -70,14 +70,14 @@ const TR_FAST := 1.0
 const TR_PUSH_R := 130.0
 const TR_PUSH_KNOCK := 110.0         # (comes to 120 px on the floor)
 const TR_SPREAD_R := 260.0
-const TR_LAST := 2.0
+const TR_LAST := 3.0
 const TR_WEAK := 0.15
 const TR_HURRY := 0.20
 
 # --- handed down to another job ---
 const LEG_CARE_WAIT := 5.0
 const LEG_CARE_SHARE := 0.25
-const LEG_POISON_EVERY := 4
+const LEG_POISON_EVERY := 3
 const LEG_SK_MULT := 1.6
 const LEG_SK_CD := 12.0
 const LEG_SK_DUR := 0.62
@@ -1047,7 +1047,7 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"poison", "kind": "basic", "name": "독 묻히기", "desc": "평타 %s번마다 맞은 적이 독에 걸린다" % str(LEG_POISON_EVERY),
-			"detail": "빗나간 평타도 센다. 네 번째 평타에 맞은 적이 모두 %s 동안 %s마다 공격력 %s 피해를 받고 %s 느려진다. 특성 피해로 친다." % [sec(POISON_DUR), sec(POISON_TICK), pct(POISON_MULT), pct(POISON_SLOW)],
+			"detail": "빗나간 평타도 센다. 세 번째 평타에 맞은 적이 모두 %s 동안 %s마다 공격력 %s 피해를 받고 %s 느려진다. 특성 피해로 친다." % [sec(POISON_DUR), sec(POISON_TICK), pct(POISON_MULT), pct(POISON_SLOW)],
 			"apply": func(p: Player) -> void: _legacy(p, &"poison"),
 		},
 		{

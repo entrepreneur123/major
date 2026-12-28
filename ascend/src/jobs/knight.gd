@@ -59,16 +59,16 @@ const CINE_T_GROW := 0.46
 const CINE_T_RAISE := 0.68
 
 # --- job-only augments ---
-const TR_QUICK := 1.5
-const TR_BONUS := 0.9
+const TR_QUICK := 2.0
+const TR_BONUS := 2.0
 const TR_PUSH_R := 120.0
 const TR_PUSH_STUN := 1.0
 const TR_PUSH_KNOCK := 60.0
 const TR_BASH := 0.4
 const TR_BASH_STUN := 0.5
-const TR_LONG := 0.2
-const TR_REFUND := 2.0
-const TR_SINGLE := 0.5
+const TR_LONG := 0.3
+const TR_REFUND := 3.0
+const TR_SINGLE := 0.6
 
 # --- handed down to another job ---
 const LEG_BLOCK_CD := 10.0
@@ -866,7 +866,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"long", "name": "긴 칼", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "칼로 벨 때 %s 더 멀리 닿는다" % pct(TR_LONG),
-			"detail": "화면 폭의 1/7쯤이던 거리가 1/6쯤이 된다.",
+			"detail": "%s쯤이던 거리가 %s쯤이 된다." % [wide(REACH[0]), wide(REACH[0] * (1.0 + TR_LONG))],
 		},
 		{
 			"id": &"ready", "name": "방패 고쳐 들기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,

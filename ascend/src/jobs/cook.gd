@@ -79,7 +79,7 @@ const TR_REACH := 0.15
 const TR_DRAG := 70.0
 
 # --- handed down to another job ---
-const LEG_HEAT_NEED := 10
+const LEG_HEAT_NEED := 8
 const LEG_HOT_TIME := 3.0
 const LEG_SMACK_EVERY := 4
 const LEG_SMACK_R := 92.0

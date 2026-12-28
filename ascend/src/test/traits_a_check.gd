@@ -7,6 +7,7 @@ extends Node
 ## With --gfx and --tc-strip=DIR [--tc-awake] it checks nothing and draws: one PNG per card, the same moments of
 ## the same action without the card (upper row) and with it (lower row).
 
+const Ninja := preload("res://src/jobs/ninja.gd")
 const AT := Vector2(0.0, 200.0)       # where the hero stands
 
 var _ok: int = 0
@@ -430,7 +431,7 @@ func _ninja_left(awake: bool) -> void:
 			var e := _dummy(Vector2(60.0, 0.0))
 			await _act(p.job.basic(p, step))
 			_check("extra cuts of step %d, %s" % [step + 1, "with" if on else "without"] + _tag(awake), 1.0 if on else 0.0, float(_count(&"ninja_left", e)), 0.0)
-			_check("their damage, x atk, step %d, %s" % [step + 1, "with" if on else "without"] + _tag(awake), 0.45 if on else 0.0, _sum(&"ninja_left", e))
+			_check("their damage, x atk, step %d, %s" % [step + 1, "with" if on else "without"] + _tag(awake), Ninja.TR_LEFT if on else 0.0, _sum(&"ninja_left", e))
 			if not awake:
 				_check("marks after step %d, %s" % [step + 1, "with" if on else "without"], 2.0 if on else 1.0, float(e.stack_n(&"nakin")), 0.0)
 

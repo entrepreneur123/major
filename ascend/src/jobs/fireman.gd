@@ -83,7 +83,7 @@ const TR_SOAK := 0.25
 const TR_WETDMG := 0.15
 
 # --- handed down to another job ---
-const LEG_SLOW := 0.10
+const LEG_SLOW := 0.15
 const LEG_EVERY := 4
 const LEG_SPURT := 0.7
 const LEG_SPURT_LEN := 200.0

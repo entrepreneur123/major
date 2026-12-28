@@ -97,7 +97,7 @@ const CINE_T_OUT := 0.53
 const CINE_T_SLAP := 0.73
 
 # --- job-only augments ---
-const TR_OFTEN := 5
+const TR_OFTEN := 4
 const TR_HOLD := 0.6
 const TR_SHARP := 0.15
 const TR_SHARP_T := 2.0
