@@ -546,6 +546,9 @@ func _queue() -> void:
 
 func _login() -> void:
 	_use("A")
+	var runs := func() -> Array: return Save.saved().map(func(n: int) -> String: return Save.slot_run(n).rid)
+	var ids: Array = [Acct.new_id(), Acct.new_id(), Acct.new_id()]      # (a run of the account's, of the guest's, and of the third phone's)
+	Save.put_run(2, _run(ids[0], Cal.now(), 31))
 	await _sync()
 	var id := Net.login
 	var coins := Acct.coins()
@@ -554,6 +557,7 @@ func _login() -> void:
 	_use("G")
 	Acct.give(Acct.COIN, 9000)
 	Save.lands[0].jobs["boxer"] = 33
+	Save.put_run(1, _run(ids[1], Cal.now(), 12))
 	await _sync()
 	var guest := Net.id
 	var token := Net._token
@@ -566,14 +570,14 @@ func _login() -> void:
 	_say("login", "... and sees both", [9000, 33, coins], [r.choose.phone.coins, r.choose.phone.stage, r.choose.account.coins] if r.has("choose") else [])
 	_say("login", "nothing has happened yet", [guest, 9000], [Net.id, Acct.coins()])
 	r = await _call(func(done: Callable) -> void: Net.choose(&"", done))
-	_yes("login", "he changes his mind: he is the guest he was", r.ok and Net.id == guest and Acct.coins() == 9000 and not Net.asking and await _sync())
+	_yes("login", "he changes his mind: he is the guest he was", r.ok and Net.id == guest and Acct.coins() == 9000 and runs.call() == [ids[1]] and not Net.asking and await _sync())
 	# the page has gone before the question comes: nobody is there to be asked, so nothing happens
 	await Net.log_in(id, "a good password", Callable())
 	_yes("login", "without a page nothing is decided", not Net.asking and Net.asked_login() == "" and Net.id == guest and Acct.coins() == 9000)
 	# ... he keeps the account's
 	await _call(func(done: Callable) -> void: Net.log_in(id, "a good password", done))
 	r = await _call(func(done: Callable) -> void: Net.choose(&"account", done))
-	_say("login", "the account's stays", [true, id, coins, 0], [r.ok, Net.login, Acct.coins(), Save.job_reached(1, &"boxer")])
+	_say("login", "the account's stays", [true, id, coins, 0, [ids[0]]], [r.ok, Net.login, Acct.coins(), Save.job_reached(1, &"boxer"), runs.call()])
 	await get_tree().create_timer(0.3).timeout
 	_yes("login", "the account has not become richer by it", await _sync() and Net._rev == rev and Acct.coins() == coins)
 	var gone := await Net._ask("GET", "/v1/save", "", token)
@@ -582,13 +586,14 @@ func _login() -> void:
 	_use("H")
 	Acct.give(Acct.COIN, 123)
 	Save.lands[0].jobs["boxer"] = 21
+	Save.put_run(3, _run(ids[2], Cal.now(), 13))
 	await _call(func(done: Callable) -> void: Net.log_in(id, "a good password", done))
 	r = await _call(func(done: Callable) -> void: Net.choose(&"phone", done))
-	_say("login", "his own stays", [true, id, 123, 21], [r.ok, Net.login, Acct.coins(), Save.reached(1)])
+	_say("login", "his own stays", [true, id, 123, 21, [ids[2]]], [r.ok, Net.login, Acct.coins(), Save.reached(1), runs.call()])
 	_use("A")
 	Acct.give(Acct.COIN, 5)
 	_yes("login", "the other phone of the account syncs", await _sync())
-	_say("login", "... and has the new progress, not a mixture", [123, 21, 0], [Acct.coins(), Save.reached(1), Save.job_reached(1, &"ninja")])
+	_say("login", "... and has the new progress, not a mixture", [123, 21, 0, [ids[2]]], [Acct.coins(), Save.reached(1), Save.job_reached(1, &"ninja"), runs.call()])
 	# out, and in again on a third
 	r = await _call(Net.log_out)
 	_yes("login", "logged out: the phone is new", r.ok and Net.id == "" and Net._token == "" and Net.login == "" and Acct.coins() == 0 and Save.reached(1) == 0 and Cloud.blank(Cloud.build(Net._line)))
