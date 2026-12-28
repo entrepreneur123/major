@@ -36,7 +36,7 @@ const RETRY_MAX := 900.0
 const OLD := 3300.0                    # [s]
 const LATE := 0.6                      # "earned" may come a moment after "closed" [s]
 const BACK := 6.0                      # (as long as IapPlay waits for the store) [s]
-const NEVER := 90.0                    # longer than any rewarded ad: one that plays without the game going to the back is not cut off [s]
+const NEVER := 90.0                    # long enough not to cut off an ad that plays without the game having been sent to the back [s]
 # UserMessagingPlatform's numbers (its classes cannot be named here: this file has to compile in a project without the plugin)
 const FORM_REQUIRED := 2               # ConsentInformation.ConsentStatus.REQUIRED
 const CHOICE_REQUIRED := 2             # ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
