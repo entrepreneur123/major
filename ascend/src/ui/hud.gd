@@ -224,14 +224,14 @@ func banner(kind: StringName, data: Dictionary) -> void:
 		&"new_enemy":
 			_notes.append({"name": String(data.get("name", "")), "hint": String(data.get("hint", "")), "danger": false})
 		&"late":
-			_notes.push_front({"name": "%d초 남음" % int(Director.LIMIT_NOTE), "hint": "다 못 잡으면 끝난다", "danger": true})
+			_notes.push_front({"name": "%d초 남음" % int(Director.LIMIT_NOTE), "hint": "다 못 잡으면 끝납니다", "danger": true})
 		&"land":
 			if bool(data.get("open", false)):
 				_big(kind, "%s %s" % [data.name, data.hint], BIG_WORD, 1.2)      # (gone before the next leader's hair is there)
 			else:
 				_notes.append({"name": "%s까지" % data.name, "hint": String(data.hint), "danger": false})
 		&"frenzy":
-			_notes.push_front({"name": "광란", "hint": "적이 사나워진다", "danger": true})
+			_notes.push_front({"name": "광란", "hint": "적이 사나워집니다", "danger": true})
 
 
 ## The round is over: what was still to be said about its clock is not true any more.

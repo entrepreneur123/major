@@ -66,7 +66,7 @@ static func version() -> String:
 ## Everything that has to be said, in lines.
 static func lines() -> PackedStringArray:
 	var out := PackedStringArray()
-	_put(out, "글꼴 · Pretendard. SIL Open Font License 1.1을 따른다. (큰 제목의 손글씨는 이 게임을 위해 그린 것이다.)\n")
+	_put(out, "글꼴 · Pretendard. SIL Open Font License 1.1을 따릅니다. (큰 제목의 손글씨는 이 게임을 위해 그린 것입니다.)\n")
 	for path: String in FONTS:
 		_put(out, "\n— %s\n" % FONTS[path])
 		_put(out, FileAccess.get_file_as_string(path))

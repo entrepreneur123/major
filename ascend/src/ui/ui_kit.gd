@@ -577,7 +577,7 @@ static func figure(ci: CanvasItem, job: Job, j: Rig.Joints, at: Vector2, s: floa
 ##   OUTLINE  white shape, thin outline    everything else
 ##   ROW      no shape: a label on the left, a switch (or a value) on the right, a hairline under it
 ## Pressing answers at once (the shape gives a little and tones); releasing on it fires. A disabled
-## button is a pale flat shape with a faint word and answers a tap with a short shake. `value` is an
+## button is a pale flat shape with a pale word and answers a tap with a short shake. `value` is an
 ## optional right-aligned word; `toggle` >= 0 draws a switch there instead (0 off, 1 on).
 class Btn:
 	const SOLID := 0
@@ -589,7 +589,7 @@ class Btn:
 	var value: String = ""
 	var value_dim: bool = false          # draw the value in grey (an "off" state)
 	var toggle: float = -1.0             # >= 0: a switch on the right (0 off .. 1 on)
-	var steps: Array[String] = []        # ROW: more than two states: all their words stand on the right, the one that holds in ink
+	var steps: Array[String] = []        # ROW: more than two states: all their words stand on the right, the one that holds in ink and underlined
 	var step: int = 0
 	var look: int = OUTLINE
 	var rect: Rect2 = Rect2()
@@ -700,15 +700,18 @@ class Btn:
 			elif not steps.is_empty():
 				var x := r.end.x
 				for i in range(steps.size() - 1, -1, -1):
-					UiKit.text(ci, x, ty, steps[i], fs, word if i == step else UiKit.FAINT, false, UiKit.R)
-					x -= UiKit.tw(steps[i], fs, false) + 18.0
+					var wide := UiKit.tw(steps[i], fs, false)
+					UiKit.text(ci, x, ty, steps[i], fs, word if i == step else UiKit.GREY, false, UiKit.R)
+					if i == step:
+						UiKit.rule(ci, x - wide, x, float(fs) * 0.5 + 9.0, word, 4.0)
+					x -= wide + 18.0
 			elif value != "":
 				UiKit.text(ci, r.end.x, ty, value, fs, UiKit.GREY if value_dim else word, false, UiKit.R, _vw)
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			return
 		if not enabled:
 			UiKit.panel(ci, r, UiKit.SOFT, Color(0, 0, 0, 0), 0.0, rad, which)
-			word = UiKit.FAINT.lerp(UiKit.GREY, 0.35)
+			word = UiKit.FAINT.lerp(UiKit.GREY, 0.7)      # (3.3 : 1 on its shape: it is still read, "사용 중", "30개 남음")
 		elif look == SOLID:
 			UiKit.slab(ci, r, accent.lerp(UiKit.PAPER, 0.22 * _press), which)
 			word = UiKit.PAPER
