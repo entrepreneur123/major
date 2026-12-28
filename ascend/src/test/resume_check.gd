@@ -474,7 +474,9 @@ func _twins(id: String) -> void:
 		_later += 1
 		# not the same fight any more, and all that follows differs: he struck a step sooner or later (somebody stood right at the edge
 		# of his reach); time held its breath in one of them (missed by a hair); a boomerang that was in the air had been caught in one
-		var edge := "a swing" if a2["hero.swing_id"] != b2["hero.swing_id"] else "a slow moment" if absf(float(a2._t) - float(b2._t)) > 1.5 * STEP \
+		# (the same swing begun a few steps later shows in the time of his last blow alone)
+		var struck := absf(float(a2["hero.combo_until"]) - float(a2._t) - float(b2["hero.combo_until"]) + float(b2._t)) > 1.5 * STEP
+		var edge := "a swing" if a2["hero.swing_id"] != b2["hero.swing_id"] or struck else "a slow moment" if absf(float(a2._t) - float(b2._t)) > 1.5 * STEP \
 			else "a boomerang" if str(a2.get("chip.prism_boomerang.stacks")) != str(b2.get("chip.prism_boomerang.stacks")) else ""
 		if edge == "":
 			_same(id + " half a second later", a2, b2, 2)
