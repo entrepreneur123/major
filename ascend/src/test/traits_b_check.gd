@@ -876,7 +876,7 @@ func _m_echo_three(late: bool) -> void:
 			var low := 9.0
 			for h: Dictionary in bolts(&"proc"):
 				low = minf(low, float(h.mult))
-			check("echo_three", "%s: ... each carries" % on, k, low)
+			check("echo_three", "%s: ... the weakest carries" % on, k * (Mage.TR_THREE if on else 1.0), low)
 
 
 func _m_split(late: bool) -> void:

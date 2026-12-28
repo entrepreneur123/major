@@ -99,6 +99,7 @@ const TR_ECHO_GAP := 0.09            # 메아리 세 발: seconds between them
 const TR_SPLIT := 0.5                # 세 갈래 마법: what each side bolt carries (× ATK, before the element's share) ...
 const TR_SPLIT_A := 0.38             # ... and how far to the side it leaves (radians)
 const TR_HOP_R := 260.0              # 이어서 맞히기: how far the next body may be from the one that fell
+const TR_THREE := 0.7                # 메아리 세 발: what the two echoes that come with the first one do of its damage
 const TR_AGAIN := 0.6                # 마법 한 번 더: the share of itself the skill comes back with
 const TR_SHIELD := 0.015              # 메아리 보호막: share of max health a 메아리 gives ...
 const TR_SHIELD_MAX := 0.08          # ... up to this much
@@ -798,9 +799,10 @@ func _echo(eid: int, nth: int = 0) -> void:
 	elif _tr_shield or _tr_cd:
 		_echo_gives(p)
 	var who := &"trait:mage:echo_three" if nth > 0 else &""
+	var share := TR_THREE if nth > 0 else 1.0
 	if awakened and _form != null and not _legacy_mode:
 		Tally.scope = who
-		var done := _form.echo(p, tgt, echo_mult)
+		var done := _form.echo(p, tgt, echo_mult * share)
 		Tally.scope = &""
 		if done:
 			return
@@ -811,7 +813,7 @@ func _echo(eid: int, nth: int = 0) -> void:
 	_echo_side = -_echo_side
 	var side := _echo_side
 	var dir := (to.normalized() if to.length() > 4.0 else p.aim).rotated(0.9 * side)
-	_node().shoot(from, p.position.y - top.y, dir, K_ECHO, 0, tgt, ECHO_SPEED, RANGE * 1.6, BOLT_R[K_ECHO], ECHO_TURN, 1.0, who)
+	_node().shoot(from, p.position.y - top.y, dir, K_ECHO, 0, tgt, ECHO_SPEED, RANGE * 1.6, BOLT_R[K_ECHO], ECHO_TURN, share, who)
 	Sfx.play(&"thrust", 0.3, 2.0)
 	if awakened and _form != null and not _legacy_mode and _form.fx_cast(p, K_ECHO, top, dir):
 		return
@@ -1028,8 +1030,8 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"echo_three", "name": "메아리 세 발", "group": "공", "build": "특성", "rarity": Rarity.EPIC,
-			"desc": "메아리가 세 발씩 나간다",
-			"detail": "세 발의 피해는 모두 같고 0.1초쯤 사이를 두고 나간다. 둘째와 셋째는 곁의 다른 적에게 가고, 없으면 같은 적을 맞힌다. 특성 피해로 친다.",
+			"desc": "메아리가 세 발씩 나간다. 더해진 발은 %s" % pct(TR_THREE),
+			"detail": "0.1초쯤 사이를 두고 나간다. 둘째와 셋째는 첫 메아리의 %s 피해를 주고, 곁의 다른 적에게 간다. 없으면 같은 적을 맞힌다. 특성 피해로 친다." % pct(TR_THREE),
 		},
 		{
 			"id": &"split", "name": "세 갈래 마법", "group": "공", "build": "평타", "rarity": Rarity.EPIC,

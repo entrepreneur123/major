@@ -7,6 +7,7 @@ extends Node
 ## With --gfx and --tc-strip=DIR [--tc-awake] it checks nothing and draws: one PNG per card, the same moments of
 ## the same action without the card (upper row) and with it (lower row).
 
+const Chain := preload("res://src/jobs/chain.gd")
 const Ninja := preload("res://src/jobs/ninja.gd")
 const AT := Vector2(0.0, 200.0)       # where the hero stands
 
@@ -286,7 +287,7 @@ func _chain_heavy(awake: bool) -> void:
 		var tip := _dummy(Vector2(150.0, 0.0))
 		var near := _dummy(Vector2(60.0, 20.0))
 		await _act(p.job.basic(p, 0))
-		_check("tip, x the plain hit, %s" % ("with" if on else "without") + _tag(awake), 2.0 if on else 1.5, _one(&"chain_sweep", tip) / _one(&"chain_sweep", near))
+		_check("tip, x the plain hit, %s" % ("with" if on else "without") + _tag(awake), Chain.TR_HEAVY if on else Chain.TIP_MULT, _one(&"chain_sweep", tip) / _one(&"chain_sweep", near))
 
 
 func _chain_bind(awake: bool) -> void:
@@ -390,7 +391,7 @@ func _chain_pile(awake: bool) -> void:
 			var ticks := _count(&"chain_storm_tick")
 			var want := 3.2
 			if on:
-				want *= 1.0 + minf(0.2 * float(n), 1.0)
+				want *= 1.0 + minf(Chain.TR_PILE * float(n), Chain.TR_PILE_MAX)
 			_check("slam x atk with %d caught, %s (ticks %d)" % [n, "with" if on else "without", ticks] + _tag(awake), want, _one(&"chain_storm", bodies[0]), 0.02)
 			if awake:
 				_check("second slam with %d caught, %s" % [n, "with" if on else "without"], 1.2 * want / 3.2, _one(&"chain_storm_b", bodies[0]), 0.02)

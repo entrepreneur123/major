@@ -319,7 +319,7 @@ func _far() -> void:
 				_take(ID)
 			await _row(1, 250.0 if far else 190.0, 60.0)
 			await _wait(&"archer_b3", 1, 6.0)
-			var k := 1.2 if with and far else 1.0
+			var k := 1.0 + A.TR_FAR if with and far else 1.0
 			var what := "%s card, %s" % ["with" if with else "no", "250 px away" if far else "190 px away"]
 			_ck(ID, "%s: first shot" % what, B1 * k, _mult(&"archer_b1", 0))
 			_ck(ID, "%s: third shot" % what, B3 * k, _mult(&"archer_b3", 0))

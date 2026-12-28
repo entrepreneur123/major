@@ -84,7 +84,7 @@ const AW_SK_NOCK: Array[float] = [11.0 / 60.0, 40.0 / 60.0, 54.0 / 60.0]
 const AW_SK_MULT := 1.8
 # ---- job-only augments ------------------------------------------------------------------------------------------
 const TR_CALM := 0.15
-const TR_FAR := 0.20
+const TR_FAR := 0.15
 const TR_FAR_FROM := 0.5             # × the reach
 const TR_THREAD := 0.35
 const TR_TWIN := 0.5
