@@ -175,7 +175,7 @@ func _whose(h: Hit) -> StringName:
 			if who is Enemy:
 				best = (who as Enemy).kind
 	for e in _w.enemies:
-		if e.lane_on and e.position.distance_to(_p.position) < bd:
+		if (e.lane_on or e.thorn_r > 0.0) and e.position.distance_to(_p.position) < bd:
 			bd = e.position.distance_to(_p.position)
 			best = e.kind
 	return best if best != &"?" else &"brute" if not _w.rings.is_empty() else &"?"
