@@ -455,7 +455,7 @@ func _gain(p: Player, stat: StringName, value: float) -> Array[float]:
 	var s := p.stats
 	var now_raw := s.uncapped(stat)
 	var now := s.get_stat(stat)
-	# (this one number only: through add() and remove() every number he has would be worked out anew, twice, for each of the 73 cards)
+	# (this one number only: through add() and remove() every number he has would be worked out anew, twice, for each of the cards)
 	s.mods.append({"id": &"__sim", "stat": stat, "value": value, "kind": "card", "until": -1.0})
 	var raw := s.uncapped(stat)
 	s.mods.pop_back()

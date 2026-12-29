@@ -83,7 +83,7 @@ static func bubble(p: Player) -> void:
 		Prisms._sfx(p, &"shield_break", 0.9, 1.0, true)
 		PrismLook.fx_barrier_break(p)
 		Prisms._pulse(p, &"barrier")
-		Prisms._nova(p, BUBBLE_R, BUBBLE_MULT, BUBBLE_STUN, BUBBLE_KNOCK, &"prism_barrier"), PRISM)
+		Prisms._nova(p, BUBBLE_R, BUBBLE_MULT, BUBBLE_STUN, BUBBLE_KNOCK, &"prism_barrier"), &"prism_barrier")
 	p.on(&"draw_back", func(ci: CanvasItem, _fig: Rig.Joints) -> void:       # behind him: his hands and his weapon stay in sight
 		if st.up and not p.cloaked and not p.dead:
 			PrismLook.draw_barrier(ci, G.t - st.up_at, p.draw_face()), PRISM)
@@ -155,14 +155,20 @@ static func _run_over(p: Player) -> void:
 # --- 죽은 척 -------------------------------------------------------------------------------------------------------------
 
 static func possum(p: Player) -> void:
-	# t: how long he has been lying (-1 = he is on his feet) · to: when what keeps him safe there ends · ready: not again before
-	var s := {"t": -1.0, "to": 0.0, "ready": 0.0}
-	p.keep_vars(&"prism_possum", s, [], ["ready"])
+	# t: how long he has been lying (-1 = he is on his feet) · to: when he gets up at the latest · ready: not again before
+	# falls: the blow that is landing right now lays him down
+	var s := {"t": -1.0, "to": 0.0, "ready": 0.0, "falls": false}
+	var kept := [["t"], ["to", "ready"]]
+	p.keep(&"prism_possum", FightSave.take.bindv([s] + kept), func(d: Variant) -> void:
+		FightSave.give(d, s, kept[0], kept[1])
+		if float(s.t) >= 0.0:
+			Untouchable.hold(p, float(s.to)))
 	Untouchable.wear(p)
 	var g := Prisms.glyph_of(&"possum")
 	var flat := Rig.new_pose()
 	var rise := func(boo: bool) -> void:
 		s.t = -1.0
+		Untouchable.let_go(p)
 		p.stun_t = 0.0
 		p.pop_squash(0.72, 1.36)
 		if not boo:
@@ -172,43 +178,46 @@ static func possum(p: Player) -> void:
 		G.fx.text(p.position + Vector2(0.0, -146.0), POSSUM_UP, Pal.DARK, 32, 0.7)
 		Prisms._sfx(p, &"dash", 0.9, 1.4, true)
 		Prisms._nova(p, POSSUM_R, POSSUM_MULT, POSSUM_STUN, POSSUM_KNOCK, &"prism_possum")
-	p.on(&"stage_start", func(_stage: int) -> void: s.t = -1.0, PRISM)
+	p.on(&"stage_start", func(_stage: int) -> void:
+		s.t = -1.0
+		Untouchable.let_go(p), PRISM)
 	p.on(&"stage_clear", func(_stage: int) -> void:
 		if float(s.t) >= 0.0:
 			rise.call(false), PRISM)
-	var falls := func(h: Hit) -> bool: return G.t >= float(s.ready) and h.tag != Player.STING and not p.is_armored()
 	p.on(&"pre_hurt", func(h: Hit) -> void:
-		if falls.call(h):
+		s.falls = h.amount > 0.0 and h.tag != Player.STING and G.t >= float(s.ready) and not Perks._casting(p)
+		if s.falls:
 			h.amount *= POSSUM_HALF, PRISM)
-	p.on(&"hurt", func(h: Hit) -> void:
-		if p.dead or p.hp <= 0.0 or not falls.call(h):
+	p.on(&"hurt", func(_h: Hit) -> void:
+		if p.dead or p.hp <= 0.0 or not s.falls:
 			return
+		s.falls = false
 		s.t = 0.0
 		s.to = G.t + POSSUM_MAX
 		s.ready = G.t + POSSUM_EVERY
+		p.cancel_action()                        # (a swing no blow could stop: from the floor he strikes nobody)
 		p.push = Vector2.ZERO
 		p.stun_t = maxf(p.stun_t, POSSUM_MAX + 0.1)
-		Untouchable.give(p, POSSUM_MAX)
+		Untouchable.hold(p, float(s.to))
 		p.set_buff(&"prism_possum", g, POSSUM_EVERY, 0)
-		Prisms._pulse(p, &"possum")
-		p.world.defer(POSSUM_FALL, func() -> void:
-			if float(s.t) < 0.0 or p.dead:
-				return
+		Prisms._pulse(p, &"possum"), PRISM)
+	p.on(&"update", func(dt: float) -> void:
+		var was := float(s.t)
+		if was < 0.0:
+			return
+		s.t = was + dt
+		if p.dead:
+			s.t = -1.0
+			Untouchable.let_go(p)
+		elif float(s.t) >= POSSUM_MAX or float(s.t) >= POSSUM_MIN and Pad.steering():
+			rise.call(true)
+		elif was < POSSUM_FALL and float(s.t) >= POSSUM_FALL:
 			G.fx.dust(p.position, 5, 120.0)
 			G.fx.text(p.position + Vector2(0.0, -74.0), POSSUM_WORD, Pal.DARK, 26, 0.7)
 			Prisms._sfx(p, &"jump_land", 0.8, 0.8, true)
 			for e: Enemy in p.world.enemies_in_circle(p.position, POSSUM_SEE):
 				if not e.dead and e.targetable:
-					e.stare(POSSUM_MAX - POSSUM_FALL)), PRISM)
-	p.on(&"update", func(dt: float) -> void:
-		if float(s.t) < 0.0:
-			return
-		s.t = float(s.t) + dt
-		if p.dead:
-			s.t = -1.0
-		elif float(s.t) >= POSSUM_MAX or float(s.t) >= POSSUM_MIN and Pad.steering():
-			Untouchable.cut(p, float(s.to))
-			rise.call(true), PRISM)
+					e.stare(POSSUM_MAX - POSSUM_FALL), PRISM)
 	p.on(&"pose", func(out: PackedFloat32Array) -> bool:
 		if float(s.t) < 0.0:
 			return false

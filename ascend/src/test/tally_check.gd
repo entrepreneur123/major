@@ -280,6 +280,15 @@ func _resume() -> void:
 	_near("resume", "the last round is there", Tally.total(Tally.of_round()), round_sum, 0.2)
 	_near("resume", "and the run", Tally.total(Tally.of_run()), run_sum, 0.5)
 	_yes("resume", "it is shown as round %d" % n, Tally.round_now() == n)
+	# a run from before some cards were taken out: their rows stand under the cards that took their place, as those cards do
+	Tally.unpack({"stage": n, "now": {"stat:combo": 5.0, "basic": 1.0}, "past": {"stat:leech_big": 2.0, "stat:leech": 1.0, "stat:ranged": 6.0, "prism:rift": 4.0}})
+	_yes("resume", "rows of cards that are gone: %s" % str(Tally.of_run()),
+		Tally.of_run() == {&"basic": 1.0, &"stat:skill": 5.0, &"stat:leech": 3.0, &"stat:windup": 6.0, &"prism:focus": 4.0})
+	for old: Dictionary in [Perks.RENAMED, Prisms.RENAMED]:
+		for id: StringName in old:
+			Tally.unpack({"stage": n, "now": {("stat:" if old == Perks.RENAMED else "prism:") + String(id): 5.0}})
+			for k: StringName in Tally.now:
+				_yes("resume", "%s has a name now: %s" % [id, k], TallyRows.item(k).name != "" and TallyRows.has_pic(TallyRows.item(k)))
 	_d.to_title()
 	Save.clear_run()
 

@@ -91,6 +91,15 @@ func _fresh(id: StringName, n: int) -> void:
 	_run(0.5)
 	_p.input_locked = true                  # he stands still and swings only where a scene lets him
 
+
+## A puddle he stands in: it only stings.
+func _sting() -> void:
+	var h := Hit.make(&"enemy", 0.0)
+	h.amount = 1.0
+	h.tag = Player.STING
+	_p.take_hit(h)
+
+
 ## What a job does by itself would be read into the card's number: the knight's shield (it stops a blow every
 ## few seconds, and his next one is harder), the archer's standing speed, the driver's gears, and what the
 ## hacker's viruses and the cook's hot pan add to a blow are switched off, the fireman's water does not slow and
@@ -304,10 +313,7 @@ func _rule(c: Dictionary) -> void:
 				_hurt(0.05)
 				_say(id, "safe after a blow x%d" % n, Cfg.MERCY_TIME + [0.0, x, x2][n], _safe_for())
 			_fresh(id, 1)
-			var puddle := Hit.make(&"enemy", 0.0)
-			puddle.amount = 1.0
-			puddle.tag = Player.STING
-			_p.take_hit(puddle)
+			_sting()
 			_say(id, "off (a puddle)", 0.0, _safe_for())
 			return
 		&"timeout":
@@ -327,6 +333,12 @@ func _rule(c: Dictionary) -> void:
 				_hurt(0.05)
 				_say(id, "the next round has its own x%d" % n, x if n == 1 else x2, _safe_for())
 			_fresh(id, 1)
+			_p.hp = _p.max_hp * 0.29
+			_sting()
+			_say(id, "off (a puddle)", 0.0, _safe_for())
+			_hurt(0.05)
+			_say(id, "... and the next blow finds it ready", x, _safe_for())
+			_fresh(id, 1)
 			_p.hp = _p.max_hp * 0.05
 			_hurt(0.2)
 			_say(id, "off (the blow that ends him)", 1.0, float(_p.dead))
@@ -342,6 +354,15 @@ func _rule(c: Dictionary) -> void:
 				_wait(0.2)
 				_p.emit1(&"skill", &"sub")
 				_say(id, "on (4.1 s later, the other skill) x%d" % n, x if n == 1 else x2, _safe_for())
+				# a skill that keeps him safe by itself for part of it: that first, and then all the card says
+				_fresh(id, n)
+				_p.start_action({"id": &"check", "kind": &"skill", "dur": 1.0, "iframes": [0.1, 0.8]})
+				_p.emit1(&"skill", &"skill")
+				var safe := 0
+				for i in 150:
+					safe += int(_p.is_invuln())
+					_w._step(DT)
+				_say(id, "after a skill's own 0.8 s x%d" % n, 0.8 + (x if n == 1 else x2), safe * DT, 0.035)
 			return
 	if id == &"stand":
 		_fresh(id, 1)

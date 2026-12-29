@@ -4,6 +4,7 @@ class_name Untouchable
 ##   Untouchable.wear(p)        once, when such a card is taken: the coat hangs behind his figure from then on
 ##   Untouchable.give(p, sec)   nothing hurts him for so long (Player.set_invuln: everything in the game that asks whether he
 ##                              can be struck asks that), and he is seen in it
+##   Untouchable.hold(p, to)    the same up to that moment, but he may end it himself: let_go(p). What others gave him goes on
 ##
 ## How it is read at a glance: his whole outline is laid a second time in gold, thick, in a black line, by a hand that never
 ## lays it quite the same twice. Nothing else in the game has a second outline, and gold is never an attack. In the last
@@ -18,34 +19,33 @@ const BLINK := 0.45                 # so long before it is over it blinks
 const GROW := 0.14                  # s it takes to come up
 
 
+## What is on him: two moments of the run's clock. They lie in p.vars, which a new run empties; the coat itself stays for good.
+class Worn:
+	var until: float = -1.0
+	var at: float = -9.0
+
+
 ## Behind his figure and behind its white edge, so that not a line of him is covered. It works only while it is on.
 class Coat extends Node2D:
 	var p: Player
-	var until: float = -1.0
-	var at: float = -9.0
 
 	func _ready() -> void:
 		set_process(false)
 
 	func _process(_dt: float) -> void:
-		if G.t >= until or p.dead:
+		if G.t >= Untouchable.ends(p) or p.dead:
 			visible = false
 			set_process(false)
 			return
 		queue_redraw()
 
-	func put_on(to: float) -> void:
-		if G.t >= until:
-			at = G.t
-		until = maxf(until, to)
-		visible = true
-		set_process(true)
-
 	func _draw() -> void:
-		var left := until - G.t
-		if p == null or left <= 0.0 or p.dead or p.cloaked or left < BLINK and int(left * 13.0) % 2 == 1:
+		if p == null or p.dead or p.cloaked:
 			return
-		var up := minf((G.t - at) / GROW, 1.0)
+		var left := Untouchable.ends(p) - G.t
+		if left <= 0.0 or left < BLINK and int(left * 13.0) % 2 == 1:
+			return
+		var up := clampf((G.t - Untouchable._worn(p).at) / GROW, 0.0, 1.0)
 		var beat := int(G.t * 11.0) % 3
 		var s := p.big
 		draw_set_transform(Vector2(0.0, -p.z), 0.0, Vector2(p.draw_face() * s, s))
@@ -57,34 +57,54 @@ class Coat extends Node2D:
 
 
 static func wear(p: Player) -> void:
-	var c := _coat(p)
-	c.until = -1.0
-	p.keep(&"untouchable", FightSave.take.bind(c, [], [&"until"]), func(d: Variant) -> void:
-		FightSave.give(d, c, [], [&"until"])
+	var c := _worn(p)
+	var kept: Array[StringName] = [&"at", &"until"]
+	p.keep(&"untouchable", FightSave.take.bind(c, [], kept), func(d: Variant) -> void:
+		FightSave.give(d, c, [], kept)
 		if G.t < c.until:
-			c.put_on(c.until))
+			_put_on(p))
 
 
 static func give(p: Player, sec: float) -> void:
 	p.set_invuln(sec)
-	_coat(p).put_on(G.t + sec)
+	var c := _worn(p)
+	if G.t >= ends(p):
+		c.at = G.t
+	c.until = maxf(c.until, G.t + sec)
+	_put_on(p)
 
 
-## Who gave it to him ends it early: only if nothing else has made it longer since (`to` = when it would have ended).
-static func cut(p: Player, to: float) -> void:
-	if p.invuln_until > to + 0.001:
-		return
-	p.invuln_until = G.t
-	_coat(p).until = G.t
+static func hold(p: Player, to: float) -> void:
+	if G.t >= ends(p):
+		_worn(p).at = G.t
+	p.vars[&"held_until"] = to
+	_put_on(p)
+
+
+static func let_go(p: Player) -> void:
+	p.vars.erase(&"held_until")
 
 
 ## Is he seen in it? (tests)
 static func on(p: Player) -> bool:
-	return G.t < _coat(p).until
+	return G.t < ends(p)
 
 
-## There is one for each hero, for good: a new run only empties it.
-static func _coat(p: Player) -> Coat:
+## The moment it comes off.
+static func ends(p: Player) -> float:
+	return maxf(_worn(p).until, p.held_until())
+
+
+static func _worn(p: Player) -> Worn:
+	var c := p.vars.get(&"untouchable") as Worn
+	if c == null:
+		c = Worn.new()
+		p.vars[&"untouchable"] = c
+	return c
+
+
+## There is one coat for each hero, for good.
+static func _put_on(p: Player) -> void:
 	var c := p.get_node_or_null(^"Untouchable") as Coat
 	if c == null:
 		c = Coat.new()
@@ -94,4 +114,5 @@ static func _coat(p: Player) -> Coat:
 		c.material = Ink.mat()
 		p.add_child(c)
 		p.move_child(c, 0)
-	return c
+	c.visible = true
+	c.set_process(true)
