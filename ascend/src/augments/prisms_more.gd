@@ -22,6 +22,7 @@ const BOUNCE_RANGE := 230.0         # × area
 const BOUNCE_TIME := 0.13
 # 작은 새
 const BIRD_EVERY := 1.0
+const BIRD_FIRST := 0.5               # it pecks no sooner than this after it has come
 const BIRD_MULT := 1.8
 const BIRD_RANGE := 330.0           # from the hero
 const BIRD_DIVE := 0.13
@@ -406,20 +407,21 @@ class Bird extends Node2D:
 
 static func _bird(p: Player) -> void:
 	var own: Array[Bird] = [null]
-	var first: Array[float] = [0.5]      # it pecks no sooner than this after it has come
-	p.keep(&"bird", func() -> float: return own[0].next_at - G.t if is_instance_valid(own[0]) else first[0], func(v: float) -> void:
-		first[0] = maxf(v, 0.0)
+	var kept: Array[float] = [-1.0]      # a run taken up again: when it pecks next (it comes a step later, and must not count from there)
+	p.keep(&"bird", func() -> float: return own[0].next_at - G.t if is_instance_valid(own[0]) else (BIRD_FIRST if kept[0] < 0.0 else kept[0] - G.t), func(v: float) -> void:
+		kept[0] = G.t + maxf(v, 0.0)
 		if is_instance_valid(own[0]):
-			own[0].next_at = G.t + first[0])
+			own[0].next_at = kept[0])
 	var on_update := func(_dt: float) -> void:
 		# the world frees its extras when a run begins or goes on: the bird comes back by itself
 		if is_instance_valid(own[0]) and not own[0].dead:
+			kept[0] = -1.0
 			return
 		var b := Bird.new()
 		b.p = p
 		b.position = p.position + Vector2(-62.0 * p.facing, -4.0)
-		b.next_at = G.t + first[0]
-		first[0] = 0.5
+		b.next_at = kept[0] if kept[0] >= 0.0 else G.t + BIRD_FIRST
+		kept[0] = -1.0
 		p.world.add_extra(b)
 		own[0] = b
 	p.on(&"update", on_update, PRISM)
