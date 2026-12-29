@@ -68,8 +68,8 @@ const CINE_MULT := 3.0
 # ---- job-only augments ------------------------------------------------------------------------------------------------
 const TR_LINE := 0.5
 const TR_CLUB := 1.5
-const TR_CLUB_MULT := 0.7               # ... and the burst does this instead of CLUB_MULT
-const TR_HEART := 1.0
+const TR_CLUB_MULT := 0.6               # ... and the burst does this instead of CLUB_MULT
+const TR_HEART := 0.8
 const TR_HEART_R := 130.0
 const TR_FOUR := 3                     # cards after a trick that have all four effects
 const TR_BIRDS := 2
