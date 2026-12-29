@@ -4,12 +4,10 @@ extends Node
 ##   RES=720x1280 run.sh 300 --gfx -- (the same) --ac-only=layout --ac-dir=DIR     ... and saves a picture of every state of the home
 ##   screen, as large as the window (--ac-states=LIST --ac-jobs=LIST: only of these; --inset=TOP,BOTTOM,SIDE as everywhere)
 ## Prints CHECK ok|FAIL <what> and at the end CHECK_SUM arena ok=.. fail=..
-##   art      a scene and a rim for every land that is made, in the sizes Arena cuts them by; no line of a rim is more than DARK darker
-##            than white; at least CLEAN of the floor is plain white; no picture has a colour in it
-##   fight    the rim of the land that is played, white floor with 번쩍임 줄이기; drawn once, not
-##            every frame
-##   seen     (only with a window) the fight as it stands after --ac-sec=SEC (default 3), with the rim and without: nothing on the screen
-##            is more than DARK darker for it, and the middle is the same to the last px
+##   art      a scene for every land that is made, in the form Arena.Scene lays it out in; no picture has a colour in it
+##   fight    NOTHING LIES UNDER A FIGHT: no picture of a place is held, and no layer is there but the two empty ones of 0.13.0
+##   seen     (only with a window) the fight as it stands after --ac-sec=SEC (default 3), once more without the bodies, the effects and
+##            the HUD: what is left is the one white of Pal.LIGHT, to the last px, in every land
 ##   layout   on every screen (phones, a tablet, with a notch and a gesture bar) and in every state: every button on the screen, none on
 ##            another, every one UiKit.TOUCH large to a finger, and what is read lies on nothing
 ##   home     what a tap, a swipe and the back key do; a land that is closed cannot be started; the hero wears the job that is chosen
@@ -18,8 +16,6 @@ extends Node
 ##            one scene is held, also over a visit to another page, and none in a fight; the figure of the result has the same rhythm
 ##   --ac-only=LIST
 
-const DARK := 0.14
-const CLEAN := 0.8
 const SCREENS: Array[Vector2] = [Vector2(720, 1280), Vector2(720, 1600), Vector2(720, 1760), Vector2(960, 1280)]
 const INSETS: Array[String] = ["0,0,0", "60,30,0", "90,60,20"]
 const STATES: Array[StringName] = [&"first", &"two", &"run", &"other", &"runs", &"done", &"shut2", &"shut5", &"settings", &"new"]
@@ -67,41 +63,12 @@ func _main() -> void:
 func _art() -> void:
 	_yes("the gate of the closed lands is there", ResourceLoader.exists(Arena.HOME % 0))
 	for n in range(0, Land.last_made() + 1):
-		for path: String in [Arena.HOME % n] + ([Arena.GROUND % n] if n > 0 else []):
-			_yes("%s: ink on white, no colour" % path.get_file(), ResourceLoader.exists(path) and _colour(load(path)) < 0.02)
+		var path := Arena.HOME % n
+		_yes("%s: ink on white, no colour" % path.get_file(), ResourceLoader.exists(path) and _colour(load(path)) < 0.02)
 	for n in range(1, Land.last_made() + 1):
 		_yes("land %d: a scene of its own" % n, Arena.home_of(n) == Arena.HOME % n)
 		var home := (load(Arena.HOME % n) as Texture2D).get_size() if ResourceLoader.exists(Arena.HOME % n) else Vector2.ZERO
 		_yes("land %d: the scene has the form Arena.Scene lays it out in (%s)" % [n, home], home.x > 0.0 and absf(home.x / home.y - Arena.Scene.BOX.size.x / Arena.Scene.BOX.size.y) < 0.001)
-		var tex := load(Arena.GROUND % n) as Texture2D
-		_yes("land %d: a rim" % n, tex != null)
-		if tex == null:
-			continue
-		var img := tex.get_image()
-		if img.is_compressed():
-			img.decompress()
-		var side := Arena.Ground.SIDE
-		var gap := Arena.Ground.GAP
-		var want := Vector2((side.x + gap) * 6.0 + Arena.Ground.MARK.x, Arena.Ground.TOP.size.y + gap + side.y)
-		_yes("land %d: the rim holds every piece (%s px, needs %s)" % [n, img.get_size(), want * Arena.Ground.K], img.get_width() >= int(want.x * Arena.Ground.K) and img.get_height() >= int(want.y * Arena.Ground.K))
-		var low := 1.0
-		for y in img.get_height():
-			for x in img.get_width():
-				var c := img.get_pixel(x, y)
-				if c.a > 0.0:
-					low = minf(low, Color(1, 1, 1).lerp(Color(c.r, c.g, c.b), c.a).get_luminance())
-		# what is left white of the floor: the kerbs (each piece once a side, three to a side) and the two marks
-		var k := Arena.Ground.K
-		var row := Arena.Ground.TOP.size.y + gap
-		var foot_y := Cfg.ARENA.position.y + Cfg.ARENA_PAD - Arena.Ground.FEET
-		var kerb := _inked(img, Rect2i(Vector2(0.0, row) * k, Vector2((side.x + gap) * 6.0, side.y) * k)) / (k * k) * (Cfg.ARENA.end.y - foot_y) / (side.y * 3.0)
-		var mark := _inked(img, Rect2i(Vector2((side.x + gap) * 6.0, row) * k, Vector2(Arena.Ground.MARK.x, Arena.Ground.MARK.y * 2.0 + gap) * k)) / (k * k)
-		var clean := 1.0 - (kerb + mark) / Cfg.ARENA.get_area()
-		_yes("land %d: %.0f %% of the floor is plain white" % [n, clean * 100.0], clean >= CLEAN)
-		_yes("land %d: its darkest line is %.3f of white" % [n, low], low >= 1.0 - DARK)
-	var foot := Cfg.ARENA.position.y + Cfg.ARENA_PAD - Arena.Ground.FEET
-	_yes("nothing on the middle %.0f %% of the floor's width, but for the two lower corners" % (100.0 - 200.0 * Arena.Ground.SIDE.x / Cfg.ARENA.size.x), Arena.Ground.SIDE.x * 2.0 <= Cfg.ARENA.size.x * (1.0 - CLEAN))
-	_yes("the far end lies behind everybody's feet", foot + Arena.Ground.TOP.end.y < Cfg.ARENA.position.y + Cfg.ARENA_PAD and Cfg.STAGE.has_point(Vector2(0.0, foot)))
 
 
 ## The most that red, green and blue differ in any px of it (every third one is looked at).
@@ -118,34 +85,23 @@ func _colour(tex: Texture2D) -> float:
 	return most
 
 
-## How many px of `r` are not white to the eye (1 % is none).
-func _inked(img: Image, r: Rect2i) -> float:
-	var n := 0
-	for y in range(r.position.y, mini(r.end.y, img.get_height())):
-		for x in range(r.position.x, mini(r.end.x, img.get_width())):
-			var c := img.get_pixel(x, y)
-			n += 1 if (1.0 - c.get_luminance()) * c.a > 0.01 else 0
-	return n
-
-
 # --- under a fight -------------------------------------------------------------------------------------------
 
 func _fight() -> void:
-	var g := G.world.ground
-	await _frames(60)
-	_yes("stage %d of land %d: its rim lies there" % [G.dir.stage, Land.cur], g.land == Land.cur and g._pic.tex != null and g._pic.path == Arena.GROUND % Land.cur)
-	var drawn := [0]
-	var count := func() -> void: drawn[0] += 1
-	g.draw.connect(count)
-	await _frames(60)
-	_yes("not drawn again in 60 frames of the fight (%d)" % drawn[0], drawn[0] == 0)
-	g.draw.disconnect(count)
-	Save.reduce_fx = true
-	await _frames(3)
-	_yes("번쩍임 줄이기: a white floor", g._pic.tex == null and g._pic.path == "")
-	Save.reduce_fx = false
-	await _frames(60)
-	_yes("... and back again", g._pic.tex != null)
+	var under := _layers().filter(func(c: CanvasItem) -> bool: return c.z_index < UNDER)
+	_yes("stage %d of land %d: only the two empty layers lie under it (%s)" % [G.dir.stage, Land.cur, under], under.size() == 2 and under[0] == G.world.backdrop and under[1] == G.world.arena and not World.MIDLINE)
+	_yes("... and no place of a land is held", Arena._last == null and not range(0, Land.COUNT + 1).any(func(n: int) -> bool: return ResourceLoader.has_cached(Arena.HOME % n)))
+
+
+## The layers of the world; what lies deeper than UNDER is ground.
+const UNDER := -6
+
+func _layers() -> Array[CanvasItem]:
+	var out: Array[CanvasItem] = []
+	for c in G.world.get_children():
+		if c is CanvasItem:
+			out.append(c)
+	return out
 
 
 func _shot() -> Image:
@@ -164,37 +120,30 @@ func _seen() -> void:
 	var to := G.rt + float(G.args.get("ac-sec", "3"))
 	while G.rt < to and G.dir.phase == Director.Phase.FIGHT:
 		await get_tree().process_frame
-	var g := G.world.ground
-	get_tree().paused = true                                   # (the world's own pause lets the effects and the shaking run out)
-	G.ui.process_mode = Node.PROCESS_MODE_DISABLED             # (a button that is ready again has a pulse of its own)
-	await _frames(2)
-	var on := await _shot()
-	g.visible = false
-	var off := await _shot()
-	g.visible = true
-	G.ui.process_mode = Node.PROCESS_MODE_ALWAYS
-	get_tree().paused = false
+	get_tree().paused = true
 	var name := "fight_%d_%d" % [Land.cur, G.dir.stage]
+	var on := await _shot()
+	var over := _layers().filter(func(c: CanvasItem) -> bool: return c.z_index >= UNDER and c.visible)
+	var sheets := G.world.find_children("*", "CanvasLayer", true, false).filter(func(l: CanvasLayer) -> bool: return l.visible)
+	sheets.append(G.ui)
+	for c: Node in over + sheets:
+		c.set(&"visible", false)
+	var bare := await _shot()
+	for c: Node in over + sheets:
+		c.set(&"visible", true)
+	get_tree().paused = false
 	if _dir != "":
 		on.save_png("%s/%s.png" % [_dir, name])
-		off.save_png("%s/%s_white.png" % [_dir, name])
+		bare.save_png("%s/%s_bare.png" % [_dir, name])
 		RenderingServer.render_loop_enabled = false
-	var most := 0.0
-	var touched := 0
-	var inside := 0
-	var w := on.get_width()
-	var h := on.get_height()
-	for y in h:
-		for x in w:
-			var d := off.get_pixel(x, y).get_luminance() - on.get_pixel(x, y).get_luminance()
-			if absf(d) < 0.004:
-				continue
-			most = maxf(most, d)
-			touched += 1
-			# the middle: between the kerbs, under the far end and over the marks in the two lower corners
-			if x > w * 0.1 and x < w * 0.9 and y > h * 0.2 and y < h * 0.6:
-				inside += 1
-	_yes("%s: at most %.1f %% darker, on %.1f %% of the screen, nowhere in the middle (%d px)" % [name, most * 100.0, 100.0 * touched / float(w * h), inside], most <= DARK and most > 0.01 and inside == 0)
+	var white := Pal.LIGHT.to_rgba32()
+	var full := 0
+	var left := 0
+	for y in on.get_height():
+		for x in on.get_width():
+			full += 1 if on.get_pixel(x, y).to_rgba32() != white else 0
+			left += 1 if bare.get_pixel(x, y).to_rgba32() != white else 0
+	_yes("%s: %.1f %% of the screen is drawn on, and without the bodies and the HUD not one px of it is (%d)" % [name, 100.0 * full / float(on.get_width() * on.get_height()), left], full > 1000 and left == 0)
 
 
 # --- the home screen -----------------------------------------------------------------------------------------

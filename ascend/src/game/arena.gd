@@ -1,18 +1,17 @@
 class_name Arena
 ## THE PLACES OF THE LANDS. Every land is somewhere: land 1 an alley, land 2 a zoo the morning after. The home screen shows the
-## place, the hero stands in it (Scene); a fight has its rim, so pale that nothing which matters loses by it (Ground). Ink on white, no
-## colour anywhere: a panel of a comic, and clean.
+## place, and the hero stands in it. Ink on white, no colour anywhere: a panel of a comic, and clean.
+## THE HOME SCREEN ONLY. A fight has nothing under it, in no land: white ground and black ink, and between the lands only the enemies
+## differ (the founder's word, 2026-12-29, for good: "그냥 로비의 랜드만 배경해주고 나머지는 전처럼 흑백 대비잘되게 그대로해").
 ## The pictures are drawn by tools/gen_arena.py (tools/fx/places.py) with the brush of every effect of the game.
 ##
 ##   assets/arena/home<n>.png     the scene of land n; home0: the one gate of every land that is not made yet
-##   assets/arena/ground<n>.png   the pieces of its rim
 ##
-## MEMORY: a scene is 12 MB on the card, a rim 4. Each is read by another thread when it is wanted and let go when it is not: the
-## home screen holds one scene (two while one turns into the other), a fight one rim. The pages that are opened from the home screen
-## come back to it, so the scene waits for that (_last) until a run begins: read anew, every way back stood still for it.
+## MEMORY: a scene is 12 MB on the card. It is read by another thread when it is wanted and let go when it is not: the home screen
+## holds one (two while one turns into the other), a fight none. The pages that are opened from the home screen come back to it, so the
+## scene waits for that (_last) until a run begins: read anew, every way back stood still for it.
 
 const HOME := "res://assets/arena/home%d.png"
-const GROUND := "res://assets/arena/ground%d.png"
 
 static var _last: Texture2D = null       # the scene of the home screen while another page is up
 static var _early := ""                  # the one another thread reads before there is a home screen
@@ -80,74 +79,6 @@ class Pic:
 		path = ""
 
 
-# --- under a fight -------------------------------------------------------------------------------------------
-
-## The rim of the place, at the edge of the screen and nowhere else: what stands at the far end over the line nobody's feet get
-## past, a kerb left and right that is narrower than the way they keep off the edge, and a mark on the floor in the two lower
-## corners. Every line is at most 14 % darker than the white it lies on (tools/fx/places.py; src/test/arena_check.gd measures it).
-## The middle has nothing at all, not even an empty picture: it costs the phone nothing.
-## A static layer of its own (Z of the floor): drawn again only when the screen or the land changes. "번쩍임·흔들림 줄이기" = plain white.
-class Ground extends Node2D:
-	const K := 1.25                      # px of the picture per world px (gen_arena.py: K_GROUND)
-	const TOP := Rect2(-460.0, -330.0, 920.0, 338.0)      # the far end, round the middle of its foot line
-	const SIDE := Vector2(36.0, 420.0)   # a length of kerb; each side has three
-	const MARK := Vector2(220.0, 160.0)
-	const GAP := 4.0
-	const FEET := 14.0                   # the foot line is so far above the highest place of anybody's feet
-	const COME := 0.35                   # it does not jump in: seconds
-
-	var land := 0                        # whose place lies here (0 = nobody's)
-	var _pic := Pic.new()
-	var _calm := false
-	var _in := 0.0
-
-	func lay(n: int) -> void:
-		land = n
-		_calm = Save.reduce_fx
-		_pic.want("" if land == 0 or _calm else GROUND % land)
-		queue_redraw()
-
-	func _exit_tree() -> void:
-		_pic.drop()
-
-	func _process(delta: float) -> void:
-		if Save.reduce_fx != _calm:          # (the switch lies on the pause page)
-			lay(land)
-		if _pic.came():
-			_in = 0.0
-			queue_redraw()
-		if _in < 1.0:
-			_in = minf(1.0, _in + delta / COME)
-			self_modulate.a = _in
-
-	func _piece(at: Rect2, src: Vector2) -> void:
-		draw_texture_rect_region(_pic.tex, at, Rect2(src * K, at.size * K))
-
-	func _draw() -> void:
-		if _pic.tex == null:
-			return
-		var st := Cfg.STAGE
-		var over := Cfg.VIEW_BLEED if st.size.x >= Cfg.VIEW.size.x - 0.5 else 0.0     # (on a wide window the place ends where the arena ends)
-		var foot := Cfg.ARENA.position.y + Cfg.ARENA_PAD - FEET
-		var low := st.end.y + over
-		var row := TOP.size.y + GAP
-		for r in 2:
-			var y := foot
-			var i := 0
-			while y < low:
-				var h := minf(SIDE.y, low - y)
-				_piece(Rect2(st.position.x if r == 0 else st.end.x - SIDE.x, y, SIDE.x, h), Vector2((SIDE.x + GAP) * (r * 3 + (i if i < 3 else 2 - i % 2)), row))
-				y += h
-				i += 1
-		var x0 := maxf(TOP.position.x, st.position.x - over)
-		var x1 := minf(TOP.end.x, st.end.x + over)
-		var top := maxf(foot + TOP.position.y, st.position.y - over)
-		_piece(Rect2(x0, top, x1 - x0, foot + TOP.end.y - top), Vector2(x0 - TOP.position.x, top - foot - TOP.position.y))
-		var my := st.end.y - Cfg.CTRL_GAP - MARK.y
-		for r in 2:
-			_piece(Rect2(Vector2(st.position.x + 6.0 if r == 0 else st.end.x - MARK.x - 6.0, my), MARK), Vector2((SIDE.x + GAP) * 6.0, row + (MARK.y + GAP) * r))
-
-
 # --- on the home screen --------------------------------------------------------------------------------------
 
 ## The whole place, `mark` = where on the screen the hero's feet are, `k` = how large. It covers whatever screen it is given:
@@ -183,7 +114,7 @@ void fragment() {
 		material = _mat
 
 	func _exit_tree() -> void:
-		Arena._last = _pic.tex if G.world.ground.land == 0 else null      # (a run began: nobody comes back for it soon)
+		Arena._last = _pic.tex if G.world.stage == 0 else null      # (a run began: nobody comes back for it soon)
 		_pic.drop()
 
 	## `now`: there is nothing to see yet, so nothing has to turn into it.

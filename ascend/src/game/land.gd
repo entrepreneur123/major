@@ -1,6 +1,6 @@
 class_name Land
 ## THE LANDS: what a run is played for. Eight in all, each STAGES (50) stages long and each with enemies of
-## its own and its own ground (src/game/arena.gd). The founder's rules (2026-12-27):
+## its own; the ground of a fight stays the same white, the home screen shows the place (src/game/arena.gd). The founder's rules (2026-12-27):
 ##   · land 1 is open from the first launch;
 ##   · GATE_JOBS (3) different jobs that got to stage GATE (30) in a land open the next one;
 ##   · a land that was once finished (stage 50 won) may be started at stage SKIP (13): the job, every augment
