@@ -25,7 +25,6 @@ const KNOCK := 60.0
 
 var _aim: Vector2 = Vector2.RIGHT      # the middle of the fan
 var _turn: float = 1.0                 # which way the look sweeps: +1 clockwise on the screen
-var _teles: Array[Telegraph] = []
 var _gone: int = 0                     # slices that have gone off
 var _ready_at: float = 0.0
 var _side: float = 0.0
@@ -447,7 +446,7 @@ func _fx_look(i: int) -> void:
 const KEPT: Array[StringName] = [&"_aim", &"_turn", &"_gone", &"_side"]
 const KEPT_T: Array[StringName] = [&"_ready_at"]          # moments
 const KEPT_P: Array[StringName] = []          # places
-const KEPT_W: Array[StringName] = [&"_teles"]          # warnings, shots, other bodies
+const KEPT_W: Array[StringName] = []          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:

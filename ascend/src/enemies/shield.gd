@@ -105,15 +105,20 @@ func _think_idle(dt: float) -> void:
 			# make for the line between the hero and the friend it covers, then come in along it
 			var w := ward.position - goal
 			var cover := goal + w.normalized() * minf(COVER, w.length() * 0.5)
-			if cover.distance_to(position) > 26.0:
+			if Mx.seg_dist(position, goal, cover) > 26.0:
 				goal = cover
 				intent = &"guard"
 		walk_to(goal, dt)
 	else:
 		separate(dt)
-		face_player()
+		look_at_him()
 		if ward != null and (ward.position - position).dot(v) < 0.0:
 			intent = &"guard"       # no turn yet: it holds the line in front of its shooter
+
+
+## He looks over his door, wherever he goes: it points at the hero, and he carries it before him, not behind his back.
+func look_ahead(_v: Vector2) -> void:
+	look_to(_guard.x * 40.0)
 
 
 ## The ranged friend to walk in front of: the nearest one to the hero that is in the fight.

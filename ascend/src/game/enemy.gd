@@ -319,6 +319,8 @@ func face_player() -> void:
 
 
 const FACE_HOLD := 0.24          # seconds it keeps its side when the hero stands (nearly) above or below it
+const FACE_WAY := 0.4            # ... and for as long as it only walks about, whatever it looks at
+const LIES_IN_WAIT := 70.0       # px: this near the place it walks to it looks at him, not at the place
 var _faced_at: float = -9.0
 
 
@@ -328,6 +330,26 @@ func face_to(dx: float) -> void:
 	if f != facing and (absf(dx) > 26.0 or G.t - _faced_at > FACE_HOLD):
 		facing = f
 		_faced_at = G.t
+
+
+## The same for one who only walks about: he does not turn round twice in a moment. What he walks to when he heads him off (way_in) may
+## lie left of him now and right of him then, and so may the hero while he waits for him there. (An attack that begins looks where it
+## goes, at once: face_to.)
+func look_to(dx: float) -> void:
+	if absf(dx) > 4.0 and G.t - _faced_at > FACE_WAY:
+		face_to(dx)
+
+
+func look_at_him() -> void:
+	look_to(world.player.position.x - position.x)
+
+
+## Where it looks on its way to a place that lies at `v` from here.
+func look_ahead(v: Vector2) -> void:
+	if v.length_squared() < LIES_IN_WAIT * LIES_IN_WAIT:
+		look_at_him()
+	elif absf(v.x) > 6.0:
+		look_to(v.x)
 
 
 func move_speed() -> float:
@@ -364,8 +386,7 @@ func walk_to(target: Vector2, dt: float, speed_mult: float = 1.0) -> float:
 	var d := v.length()
 	if d > 1.0:
 		go(v / d * minf(minf(move_speed() * speed_mult, 16.0 + d * WALK_EASE), d / dt), dt)
-		if absf(v.x) > 6.0:
-			face_to(v.x)
+	look_ahead(v)
 	separate(dt)
 	return d
 
@@ -403,7 +424,7 @@ func circle_player(ring: float, dt: float, speed_mult: float = 0.6) -> void:
 	var side := n.orthogonal() * (1.0 if seed_id % 2 == 0 else -1.0)
 	var radial := clampf((d - ring) / 60.0, -1.0, 1.0)
 	go((n * radial + side * 0.55).limit_length(1.0) * move_speed() * speed_mult, dt)
-	face_player()
+	look_at_him()
 	separate(dt)
 
 
@@ -436,7 +457,7 @@ func keep_range(dt: float, d_min: float, d_max: float, speed_mult: float = 1.0, 
 		var left := off.length()
 		go(off / left * minf(move_speed() * speed_mult, 16.0 + left * WALK_EASE), dt)
 		separate(dt)
-	face_player()
+	look_at_him()
 	return inside
 
 
@@ -481,8 +502,8 @@ func way_in(reach: float, early: float = 0.5) -> Vector2:
 		return pp
 	if (G.ticks + seed_id) % RING_EVERY == 0 or absi(G.ticks - _cut_tick) > RING_EVERY:      # (looked up like its place in the ring)
 		_cut_tick = G.ticks
-		_cut_at = world.meet(position, move_speed(), reach, early) - pp
-	return pp + _cut_at * cut()
+		_cut_at = world.meet(position, move_speed(), reach, early)
+	return pp.lerp(_cut_at, cut())
 
 
 func cut() -> float:
@@ -547,7 +568,7 @@ func ring_move(ring: float, back: float = 0.0) -> Vector2:
 ## Waiting without a turn, the melee way: walk to its place round the hero (ring_move). Returns the px moved.
 func surround(dt: float, ring: float, speed_mult: float = 0.8, back: float = 0.0) -> float:
 	var mv := ring_move(ring, back)
-	face_player()
+	look_at_him()
 	if mv == Vector2.ZERO:
 		separate(dt)
 		return 0.0
@@ -608,7 +629,7 @@ func spread_lane(dt: float, min_deg: float = 28.0, speed_mult: float = 0.7) -> b
 	position = leashed(Mx.clamp_to_rect(position, Cfg.ARENA, Cfg.ARENA_PAD + 20.0))
 	if position.distance_squared_to(from) < 0.0001:
 		return false
-	face_player()
+	look_at_him()
 	return true
 
 
@@ -692,10 +713,11 @@ func go_on(kept: Array[StringName], clocks: Array[StringName] = [], places: Arra
 	if state != &"spawn" and not posted:
 		var on := FightSave.take(self, GOES_ON, GOES_ON_T)
 		FightSave.take_more(self, on, GOES_ON_P)
-		on["pace"] = _own_v if G.ticks - _own_n <= 1 else Vector2.ZERO
 		d["on"] = on
 	elif posted:
 		d["st"] = st
+	if G.ticks - _own_n <= 1:
+		d["pace"] = _own_v                   # (in the middle of a step, also of the way to its post)
 	return d
 
 
@@ -707,11 +729,11 @@ func go_back(d: Dictionary, kept: Array[StringName], clocks: Array[StringName] =
 	if d.get("on") is Dictionary:
 		FightSave.give(d["on"], self, GOES_ON, GOES_ON_T)
 		FightSave.give_more(d["on"], self, GOES_ON_P)
-		_own_v = d["on"].get("pace", Vector2.ZERO)
-		_own_n = G.ticks                     # (it is in the middle of a step)
 	else:
 		FightSave.give(d, self, [&"armor", &"no_flinch"])
 		back_after(d)
+	_own_v = d.get("pace", Vector2.ZERO)
+	_own_n = G.ticks
 
 
 ## The older way, for a kind that does not name everything: what comes AFTER a blow — a recovery, an open moment — goes on where it was, with the turn it still
