@@ -821,9 +821,10 @@ func _t_possum() -> void:
 	_with()
 	var big := _foe(Vector2(-90, 0), 4000.0, &"sumo")
 	_homes.erase(big)
-	p.input_locked = false
 	big.call(&"_start_grab")
-	_go(1.0)
+	_go(big.wind_of(big.GRAB_WIND) - 2.0 * DT)      # (he strikes nobody before the hands are there: 마술사's heart would stop them)
+	p.input_locked = false
+	_go(0.3)
 	p.input_locked = true
 	_ck("the wrestler's hands reached him, and he lies", 1.0 if p.stun_t > 1.0 else 0.0, 1.0)
 	_ck("... on the floor, not in them", p.z, 0.0)
