@@ -829,7 +829,7 @@ func strike_circle(c: Vector2, r: float, tmpl: Hit) -> int:
 	if tmpl.origin == Vector2.ZERO:
 		tmpl.origin = c
 	if not snags.is_empty():
-		Snag.struck(self, c, func(q: Vector2) -> bool: return q.distance_to(c) <= r)
+		Snag.struck(self, tmpl, c, func(q: Vector2) -> bool: return q.distance_to(c) <= r)
 	return strike_list(enemies_in_circle(c, r), tmpl)
 
 
@@ -837,7 +837,7 @@ func strike_sector(c: Vector2, r: float, dir: Vector2, half: float, tmpl: Hit) -
 	if tmpl.origin == Vector2.ZERO:
 		tmpl.origin = c
 	if not snags.is_empty():
-		Snag.struck(self, c, func(q: Vector2) -> bool: return Mx.in_sector(q, c, r, dir, half, Snag.BODY))
+		Snag.struck(self, tmpl, c, func(q: Vector2) -> bool: return Mx.in_sector(q, c, r, dir, half, Snag.BODY))
 	return strike_list(enemies_in_sector(c, r, dir, half), tmpl)
 
 
@@ -845,7 +845,7 @@ func strike_capsule(a: Vector2, b: Vector2, r: float, tmpl: Hit) -> int:
 	if tmpl.origin == Vector2.ZERO:
 		tmpl.origin = a
 	if not snags.is_empty():
-		Snag.struck(self, a, func(q: Vector2) -> bool: return Mx.seg_dist(q, a, b) <= r)
+		Snag.struck(self, tmpl, a, func(q: Vector2) -> bool: return Mx.seg_dist(q, a, b) <= r)
 	return strike_list(enemies_in_capsule(a, b, r), tmpl)
 
 
@@ -902,6 +902,8 @@ func _resolve(e: Enemy, h: Hit, index: int) -> void:
 	h.amount = amt
 	if not h.settled:
 		e.modify_hit(h)
+	if not snags.is_empty():
+		Snag.pierced(self, h, e)
 	e.apply_hit(h)
 	h.killed = e.dead
 	Feel.hit(e, h, index)

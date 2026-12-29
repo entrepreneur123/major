@@ -134,6 +134,11 @@ func _run(dt: float) -> void:
 	separate(dt, 30.0)
 
 
+func on_break(was: StringName) -> void:
+	if was == &"stoke" or was == &"hot":
+		_cd_until = maxf(_cd_until, again_at(COOLDOWN))
+
+
 func on_touched() -> void:
 	_halt_until = G.t + HALT
 	pop_squash(1.12, 0.9)

@@ -105,7 +105,7 @@ func _begin() -> void:
 	_from = position
 	_aim = to / d if d > 4.0 else Vector2(facing, 0.0)
 	_len = clampf(d + PAST, LEN_MIN, LEN_MAX)
-	_wet = Snag.put(world, {"kind": Snag.WET, "by": kind, "a": _from, "b": _from + _aim, "half": HALF, "hold": 1.0}, WET + _len / PACE, PackedVector2Array([_from]))
+	_wet = Snag.put(world, {"kind": Snag.WET, "by": kind, "a": _from, "b": _from + _aim, "half": HALF, "hold": 1.0}, WET + _len / PACE, PackedVector2Array([_from, _from, _from]))
 	face_to(_aim.x * 100.0)
 	set_state(&"mop")
 	Sfx.play(&"dash", 0.35, 0.7)
@@ -152,14 +152,13 @@ func _shoved(landed: bool) -> void:
 	Sfx.play(&"swing_heavy", 0.6, 1.1)
 
 
-func on_flinch() -> void:
-	_wet = null
-
-
-func stun(sec: float) -> void:
-	super.stun(sec)
-	if state == &"idle" and _wet != null:
-		_stop()
+## (A stroke is wet, short as it may be: after it she waits as after a whole one.)
+func on_break(was: StringName) -> void:
+	match was:
+		&"mop":
+			_stop()
+		&"wind":
+			_shove_at = maxf(_shove_at, again_at(SHOVE_CD))
 
 
 # ======== LOOK ========
@@ -174,12 +173,13 @@ func stun(sec: float) -> void:
 static var A_BODY := Brush.art(&"foes", &"mop")
 static var A_MOP := Brush.art(&"foes", &"mop_mop")
 static var A_GLOVE := Brush.art(&"foes", &"mop_glove")
-static var A_SHINE := Brush.art(&"foes", &"mop_shine")
 const LEG := 11.0
-const PIECE := 62.0              # px of wet floor from one light on it to the next
-const STEP := 17.0               # ... and from one point of its edge to the next
+const PIECE := 74.0              # px of wet floor from one light on it to the next
+const STEP := 10.0               # ... and from one point of its edge to the next
 const EDGE := 0.2
-static var WIPE: Color = Pal.TRACK.lerp(Pal.COURT_MID, 0.14)
+const INKED := 7.0               # px, the brush line round it; the inner half of it is under the water
+const LIGHT := Vector2(0.5, -0.866)      # the light lies across a wet floor the same way everywhere
+static var A_LIGHT := Brush.art(&"base", &"streak")
 
 var _hand := [Man.Lag.new(6.0, 0.6), Man.Lag.new(6.0, 0.6), Man.Lag.new(5.0, 0.5)]        # where the upper hand is (x, y) and how the mop points
 
@@ -272,10 +272,11 @@ func _arm(sh: Vector2, hand: Vector2) -> void:
 	Ink.bow(self, sh, sh + v * 0.5 + Vector2(-v.y, v.x).normalized() * 6.0 * signf(v.x + 0.1), hand, Kit.lw, Kit.line, -1.0, 5)
 
 
-## Wet floor: what a mop leaves, no ruled strip: its edge runs in and out as the hand went, light standing on it.
-## (The edge swings EDGE of the width to either side of the true one, which is what Snag.covers measures. One drawing, laid anew
-## while she is still at it: a bend belongs to its place on the floor, so nothing crawls while the strip gets longer.)
-static func snag_draw(ci: CanvasItem, s: Snag, _no: int) -> void:
+## Wet floor: a smear with a wavy ink edge, the light lying across it, and the drops the mop flings on ahead.
+## THREE LAYERS, one piece each (Snag.add_piece lays the edges of all of them under the water of all of them, and that under all the
+## lights): strokes that cross are ONE wet floor with one edge round it, not planks lying on each other. Laid anew while she is still at
+## it: a bend belongs to its place on the floor, so nothing crawls while the smear gets longer.
+static func snag_draw(ci: CanvasItem, s: Snag, no: int) -> void:
 	var k := 1.0 - s.gone()
 	var hw := s.half * (0.4 + 0.6 * k)
 	var to := s.b - s.a
@@ -284,31 +285,69 @@ static func snag_draw(ci: CanvasItem, s: Snag, _no: int) -> void:
 		return
 	var d := to / l
 	var o := d.orthogonal()
-	var hand := s.seed_id % 3
 	var ph := float(s.seed_id % 97)
+	match no:
+		0:
+			_drops(ci, s, d, k, 2.0, Pal.ENEMY)
+			Brush.lay(ci, Telegraph.A_RIM, s.seed_id % 3, 0, _edge(d, o, l, hw, ph), INKED, Pal.ENEMY, Brush.FLAT)
+		1:
+			_drops(ci, s, d, k, 0.0, Pal.TRACK)
+			var n := maxi(ceili(l / 7.0), 1)
+			for i in n + 1:                    # (disc by disc, as a wet brush lays it)
+				var x := l * float(i) / float(n)
+				Ink.disc(ci, _mid(d, o, x, hw, ph), _wide(x, hw, ph), Pal.TRACK)
+		2:
+			for i in maxi(int(l / PIECE), 1):
+				var j := i * 7 + s.seed_id
+				var x := PIECE * (float(i) + 0.35 + 0.05 * float(j % 7))
+				if x > l:
+					return
+				var w := _wide(x, hw, ph) - 7.0
+				var half := minf(w / maxf(absf(LIGHT.cross(d)), 0.4), 27.0)
+				var at := _mid(d, o, x, hw, ph)
+				Brush.line(ci, A_LIGHT, 0, j, at - LIGHT * half, at + LIGHT * half, 13.0 * k, Pal.LIGHT, Brush.FLAT)
+				at += Vector2(12.0, 3.0)
+				Brush.line(ci, A_LIGHT, 0, j + 1, at - LIGHT * half * 0.6, at + LIGHT * half * 0.6, 7.0 * k, Pal.LIGHT, Brush.FLAT)
+
+
+## What flies on ahead of the mop, and lies there when she has stopped: a big drop, a smaller one further on, a small one to the side.
+const DROPS := [[-0.42, 9.0, 4.6], [0.08, 23.0, 3.2], [0.8, 11.0, 2.4]]      # radians off her way, px from the water, px across
+
+static func _drops(ci: CanvasItem, s: Snag, d: Vector2, k: float, more: float, col: Color) -> void:
+	for q: Array in DROPS:
+		var u := d.rotated(float(q[0]) * (1.0 if s.seed_id % 2 == 0 else -1.0))
+		var r := float(q[2]) * k
+		Ink.oval(ci, s.b - s.a + u * (s.half * (1.0 + EDGE * 0.6) + float(q[1])), u, r * 1.7 + more, r * 0.85 + more, col)
+
+
+## Its middle and half its width, `x` px along it: the edge swings EDGE of the width to either side of the true one, which is what
+## Snag.covers measures.
+static func _wide(x: float, hw: float, ph: float) -> float:
+	return hw * (1.0 + EDGE * 0.6 * _bend(x * 0.055 + ph))
+
+
+static func _mid(d: Vector2, o: Vector2, x: float, hw: float, ph: float) -> Vector2:
+	return d * x + o * hw * EDGE * 0.4 * _bend(x * 0.04 + ph * 1.7)
+
+
+## Once round it.
+static func _edge(d: Vector2, o: Vector2, l: float, hw: float, ph: float) -> PackedVector2Array:
 	var run := PackedVector2Array()
 	var n := maxi(int(l / STEP), 1)
 	for side: float in [1.0, -1.0]:
 		for i in n + 1:
 			var x := (float(i) if side > 0.0 else float(n - i)) * l / float(n)
-			run.append(d * x + o * side * hw * (1.0 + EDGE * _bend(x * 0.045 + ph + side * 2.0)))
-		var end := to if side > 0.0 else Vector2.ZERO
-		for i in range(1, 6):
-			var u := PI * float(i) / 6.0
-			run.append(end + (o * side * cos(u) + d * side * sin(u)) * hw * (1.0 + EDGE * _bend(ph + side * 3.0 + u * 1.7)))
+			run.append(_mid(d, o, x, hw, ph) + o * side * _wide(x, hw, ph))
+		var x1 := l if side > 0.0 else 0.0
+		for i in range(1, 8):
+			var u := PI * float(i) / 8.0
+			run.append(_mid(d, o, x1, hw, ph) + (o * cos(u) + d * sin(u)) * side * _wide(x1, hw, ph))
 	run.append(run[0])
-	Ink.poly(ci, run, to * 0.5, Pal.TRACK)
-	Brush.line(ci, Telegraph.A_GUST, hand, 0, d * -hw * 0.5, to + d * hw * 0.7, hw * 1.8, WIPE, Brush.FLAT)
-	Brush.lay(ci, Telegraph.A_RIM, hand, 0, run, 6.0, Pal.COURT_MID, Brush.FLAT)
-	if k < 0.7:
-		return
-	for i in maxi(int(l / PIECE), 1):
-		var j := i * 7 + s.seed_id
-		Brush.put(ci, A_SHINE, 0, j % 3, d * (PIECE * (float(i) + 0.5)) + o * (float((j * 5) % 21) - 10.0), Vector2.RIGHT, Kit.PIC * 1.15, Pal.LIGHT, Brush.FLAT)
+	return run
 
 
 static func _bend(x: float) -> float:
-	return sin(x) * 0.6 + sin(x * 2.3 + 1.0) * 0.4
+	return sin(x) * 0.5 + sin(x * 2.7 + 1.0) * 0.5
 
 
 # ---- a run left and taken up again (Enemy.go_on) ----

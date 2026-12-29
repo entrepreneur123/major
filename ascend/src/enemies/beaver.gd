@@ -100,6 +100,17 @@ func think(dt: float) -> void:
 				set_state(&"idle")
 
 
+## (Logs that have flown are a dam, short as it may be: after them it waits as after a whole one, or whoever strikes it has more of them to walk round.)
+func on_break(was: StringName) -> void:
+	match was:
+		&"heave":
+			_toss_at = maxf(_toss_at, again_at(TOSS_CD))
+		&"throw":
+			_toss_at = again_at(TOSS_CD, 1.0)
+		&"wind":
+			_slap_at = maxf(_slap_at, again_at(SLAP_CD))
+
+
 func _dams() -> int:
 	var n := 0
 	for s in world.snags:

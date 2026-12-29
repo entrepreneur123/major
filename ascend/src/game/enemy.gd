@@ -979,6 +979,20 @@ func firm() -> bool:
 	return leads()
 
 
+## What it was at (`was` = its state) has been broken off: by a stun, by a blow, by something it has to stare at. Whoever begins the same
+## thing again the moment he can blinks at the player with a warning that never comes to anything: a kind waits until again_at().
+func on_break(_was: StringName) -> void:
+	pass
+
+
+## From when it may begin again: `share` of the pause it takes after a whole one, and not before it can move. (1.0 = what it has put in the
+## hero's way already stays there: that counts as a whole one.)
+const BROKEN := 0.5
+
+func again_at(pause: float, share: float = BROKEN) -> float:
+	return maxf(G.t + stun_t, stare_until) + tempo(pause) * share
+
+
 ## A leader is stunned for 0.3 of the time everybody else is.
 func stun(sec: float) -> void:
 	if leads():
@@ -991,9 +1005,15 @@ func stun(sec: float) -> void:
 		firm_until = G.t + FIRM_TIME
 	stun_t = maxf(stun_t, sec)
 	if not is_boss:
-		cancel_telegraphs()
-		release_token()
-		set_state(&"idle")
+		_break_off()
+
+
+func _break_off() -> void:
+	var was := state
+	cancel_telegraphs()
+	release_token()
+	set_state(&"idle")
+	on_break(was)
 
 
 ## It forgets what it was about to do and stands there looking at him, with open eyes: nobody struck it.
@@ -1007,9 +1027,7 @@ func stare(sec: float) -> void:
 		sec *= 0.3
 	stare_until = maxf(stare_until, G.t + sec)
 	if not is_boss:
-		cancel_telegraphs()
-		release_token()
-		set_state(&"idle")
+		_break_off()
 
 
 # --- damage -------------------------------------------------------------------------------------------
@@ -1032,7 +1050,9 @@ func flinch(dur: float = FLINCH_TIME) -> void:
 	_flinch_at = G.t
 	_feint_t = -1.0
 	no_token_until = G.t + lock
+	var was := state
 	set_state(&"idle")
+	on_break(was)
 	on_flinch()
 
 

@@ -6,7 +6,8 @@ extends Enemy
 ##   WHISTLE 0.55 s: he blows his whistle and holds up his roll,
 ##   RUN     to a spot on the hero's way (LEAD seconds ahead of him), and from there
 ##   LAY     round him at a run, tape and cones behind him: a wall (Snag) that is an arc of R px, SWEEP radians long when it is done. It
-##           hurts nobody. It stands STAND seconds; whoever leans on it for HOLD seconds, or strikes it twice, has it down in one piece,
+##           hurts nobody. It stands STAND seconds; whoever leans on it for HOLD seconds, or strikes it twice, has it down in one piece.
+##           He begins where the gap comes to lie in the court, OPEN px of it at least: a ring against the wall has its way out, too,
 ##   and then he stands in the gap he has left, with his baton:
 ##   SWING   a red fan of BATON px, 0.55 s; whoever comes close is struck, taped in or not. After it he is out of breath for 0.9 s.
 ## Whoever just stays in the ring is not safe in it: after COMES seconds in the gap he walks in with the baton.
@@ -24,7 +25,8 @@ const LAY := 335.0               # px/s
 const TO_MAX := 1.2              # s he runs at most before he begins, wherever he is by then
 const STAND := 4.5
 const HOLD := 0.55
-const CONES := 0.63              # radians from one cone to the next
+const CONES := 0.63              # radians from one cone to the next: a piece shorter than this is no fence, it falls when he lets go of it
+const OPEN := 90.0               # px of the gap that lie in the court, in one piece
 const LAY_CD := 6.0              # x Tune.tempo
 const BATON := 88.0
 const HALF_DEG := 50.0
@@ -40,6 +42,7 @@ var _aim: Vector2 = Vector2.RIGHT
 var _c: Vector2 = Vector2.ZERO   # the middle of his ring
 var _turn: float = 1.0           # which way round
 var _wall: Snag = null
+var _out: float = 0.0            # where the middle of the gap is (radians): what of it lies in the court
 
 
 func setup() -> void:
@@ -70,7 +73,7 @@ func think(dt: float) -> void:
 				return
 			if _wall != null and is_instance_valid(_wall) and _wall.up() and world.player.position.distance_to(_c) < R + 30.0:
 				# in the gap, where the hero has to come out
-				var gap := _c + Mx.dir(_wall.a0 + _wall.sweep + (TAU - _wall.sweep) * 0.5) * (R + 12.0)
+				var gap := _c + Mx.dir(_out) * (R + 12.0)
 				if st > COMES and world.player.position.distance_to(_c) < R:
 					intent = &"close"
 					if d > BATON * 0.8:
@@ -92,7 +95,7 @@ func think(dt: float) -> void:
 			# to the place on the ring that lies on the hero's way; a hero who stands is taped in from where he himself stands
 			var p := world.player
 			_c = world.hero_at(LEAD)
-			var a := p.vel.angle() if p.vel.length() > 60.0 else (position - _c).angle()
+			var a := _start(p.vel.angle() if p.vel.length() > 60.0 else (position - _c).angle())
 			var goal := Mx.clamp_to_rect(_c + Mx.dir(a) * R, Cfg.ARENA, Cfg.ARENA_PAD)
 			go((goal - position).limit_length(1.0) * LAY, dt)
 			face_to(goal.x - position.x)
@@ -120,6 +123,32 @@ func _taped() -> bool:
 	return false
 
 
+## The place on the ring nearest to `a` (radians) that he can stand on and from which, one way round or the other, the gap lies in the court.
+func _start(a: float) -> float:
+	for i in 64:                                   # (once round, now to this side of it, now to that)
+		var q := a + 0.1 * float((i + 1) / 2) * (1.0 if i % 2 == 0 else -1.0)
+		if _in_court(q) and maxf(_open(q), _open(q - SWEEP)) >= OPEN:
+			return q
+	return a
+
+
+func _in_court(a: float) -> bool:
+	return Cfg.ARENA.grow(0.5 - Cfg.ARENA_PAD).has_point(_c + Mx.dir(a) * R)
+
+
+## How many px of the gap lie in the court, in one piece, if the tape goes from a0 over `sweep` radians; _out = the middle of that piece.
+func _open(a0: float, sweep: float = SWEEP) -> float:
+	var step := (TAU - sweep) / 16.0
+	var run := 0
+	var best := 0
+	for i in 17:
+		run = run + 1 if _in_court(a0 + sweep + step * float(i)) else 0
+		if run > best:
+			best = run
+			_out = a0 + sweep + step * (float(i) - float(run - 1) * 0.5)
+	return float(maxi(best - 1, 0)) * step * R
+
+
 func _begin() -> void:
 	var v := position - _c
 	if v.length() < 60.0 or _taped():              # (the hero has come to him: there is nothing to go round)
@@ -130,6 +159,8 @@ func _begin() -> void:
 	var a := v.angle()
 	var way := world.player.vel.angle() if world.player.vel.length() > 60.0 else (world.player.position - position).angle() + 1.0
 	_turn = 1.0 if angle_difference(a, way) >= 0.0 else -1.0
+	if _open(a if _turn > 0.0 else a - SWEEP) < OPEN and _open(a - SWEEP if _turn > 0.0 else a) >= OPEN:
+		_turn = -_turn                             # (that way the gap would lie beyond the edge of the court)
 	if not world.fair_snag({"c": _c, "r": R, "a0": a - (0.0 if _turn > 0.0 else SWEEP), "sweep": SWEEP, "half": 6.0}):
 		_lay_at = G.t + 0.6                         # (it would shut him in with what is coming down already)
 		set_state(&"idle")
@@ -164,8 +195,7 @@ func _lay(dt: float) -> void:
 
 func _done() -> void:
 	if _wall != null and is_instance_valid(_wall):
-		_wall.grow = 0.0
-		_wall.redraw()
+		_leave()
 	_lay_at = G.t + tempo(LAY_CD) * (0.7 if affix == &"swift" else 1.0)
 	set_state(&"idle")
 
@@ -192,15 +222,17 @@ func _swung(_landed: bool) -> void:
 	Sfx.play(&"enemy_swing", 0.7, 0.9)
 
 
-## Struck or stunned on the way: what is up stays up, and nobody lays on.
-func on_flinch() -> void:
-	_let_go()
-
-
-func stun(sec: float) -> void:
-	super.stun(sec)
-	if state == &"idle":
-		_let_go()
+## Struck or stunned on the way: what is up stays up for its time, and nobody lays on. (Tape that is out is a fence, short as it may be:
+## after it he waits as after a whole one.)
+func on_break(was: StringName) -> void:
+	match was:
+		&"whistle", &"to":
+			_lay_at = maxf(_lay_at, again_at(LAY_CD))
+		&"lay":
+			_let_go()
+			_lay_at = again_at(LAY_CD, 1.0)
+		&"wind":
+			_hit_at = maxf(_hit_at, again_at(SWING_CD))
 
 
 func on_death(_h: Hit) -> void:
@@ -208,11 +240,21 @@ func on_death(_h: Hit) -> void:
 
 
 func _let_go() -> void:
-	if _wall != null and is_instance_valid(_wall) and _wall.grow != 0.0:
+	if _wall == null or not is_instance_valid(_wall) or _wall.grow == 0.0:
+		return
+	if _wall.sweep < CONES:
+		_wall.go(Vector2.ZERO)
+	else:
 		_wall.add_piece(_wall.tip())
-		_wall.grow = 0.0
-		_wall.redraw()
-		_lay_at = maxf(_lay_at, G.t + tempo(LAY_CD) * 0.5)
+	_leave()
+
+
+## It is as long as it will be, and stands STAND seconds from now.
+func _leave() -> void:
+	_wall.grow = 0.0
+	_wall.until = G.t + STAND
+	_wall.redraw()
+	_open(_wall.a0, _wall.sweep)
 
 
 # ======== LOOK ========
@@ -315,19 +357,38 @@ func draw_body() -> void:
 		Kit.prop(self, A_ROD, 0, 0, hand, Vector2.from_angle(a - 0.35 if act == &"idle" else a), 1.0, false, Kit.shade.lerp(Pal.DANGER, hot))
 
 
-## A cone with the tape to the one before it; the last one, while he still lays, has the tape to his roll on it too.
+## A cone with the tape to the one before it; the last one, while he still lays, has the tape to his roll on it too. What would stand beyond
+## the edge of the court is not there: the tape ends at the edge.
 static func snag_draw(ci: CanvasItem, s: Snag, no: int) -> void:
 	var down := s.gone()
 	var at := s.get_child(no) as Node2D
 	var off := s.give() * (0.5 if no == 0 else 1.0)
 	var up := Vector2(0.0, -20.0 * (1.0 - down))
+	var here := Cfg.ARENA.has_point(at.position)
 	if no > 0:
-		var before := (s.get_child(no - 1) as Node2D).position - at.position
-		_tape(ci, before + up + off, up + off, 1.0 - down)
+		var before := (s.get_child(no - 1) as Node2D).position
+		if here or Cfg.ARENA.has_point(before):
+			_tape(ci, _within(at.position, before) - at.position + up + off, _within(before, at.position) - at.position + up + off, 1.0 - down)
+	if not here:
+		return
 	if s.grow != 0.0 and no == s.get_child_count() - 1:
-		_tape(ci, up, s.tip() - at.position + Vector2(0.0, -30.0), 1.0)
+		_tape(ci, up, _within(at.position, s.tip()) - at.position + Vector2(0.0, -30.0), 1.0)
 	var fall := (s.way.x if absf(s.way.x) > 0.3 else 1.0) * down * 1.5
 	Brush.put(ci, A_CONE, 0, (no + s.seed_id) & 1, off * 0.4, Vector2.from_angle(fall), Kit.PIC * (1.0 - 0.5 * down * down), Kit.GREY_L, Brush.FOE)
+
+
+## `q`, or where the way to it from `p` leaves the court.
+static func _within(p: Vector2, q: Vector2) -> Vector2:
+	var box := Cfg.ARENA
+	if box.has_point(q):
+		return q
+	var v := q - p
+	var u := 1.0
+	if absf(v.x) > 0.01:
+		u = minf(u, ((box.end.x if v.x > 0.0 else box.position.x) - p.x) / v.x)
+	if absf(v.y) > 0.01:
+		u = minf(u, ((box.end.y if v.y > 0.0 else box.position.y) - p.y) / v.y)
+	return p + v * maxf(u, 0.0)
 
 
 static func _tape(ci: CanvasItem, a: Vector2, b: Vector2, k: float) -> void:
@@ -340,7 +401,7 @@ static func _tape(ci: CanvasItem, a: Vector2, b: Vector2, k: float) -> void:
 
 # ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_aim", &"_turn"]
+const KEPT: Array[StringName] = [&"_aim", &"_turn", &"_out"]
 const KEPT_T: Array[StringName] = [&"_lay_at", &"_hit_at"]            # (moments)
 const KEPT_P: Array[StringName] = [&"_c"]            # (places)
 

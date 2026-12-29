@@ -82,6 +82,11 @@ func think(dt: float) -> void:
 				set_state(&"idle")
 
 
+func on_break(was: StringName) -> void:
+	if was == &"trick":
+		_cd_until = maxf(_cd_until, again_at(COOLDOWN))
+
+
 ## One parcel at a time: two of these tricks at once are no trick any more.
 func _another() -> bool:
 	for e in world.enemies:

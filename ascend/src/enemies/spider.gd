@@ -149,13 +149,16 @@ func _let_go() -> void:
 	_web = null
 
 
-func on_flinch() -> void:
+## (A thread that is out is a thread: after it she waits as after a whole one.)
+func on_break(was: StringName) -> void:
 	_let_go()
-
-
-func stun(sec: float) -> void:
-	super.stun(sec)
-	_let_go()
+	match was:
+		&"spin":
+			_spin_at = maxf(_spin_at, again_at(SPIN_CD))
+		&"shoot":
+			_spin_at = again_at(SPIN_CD, 1.0)
+		&"rush", &"wind":
+			_bite_at = maxf(_bite_at, again_at(BITE_CD))
 
 
 func on_death(_h: Hit) -> void:

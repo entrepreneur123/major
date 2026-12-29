@@ -171,6 +171,11 @@ func _walk_his_way(dt: float) -> void:
 		face_to(v.x)
 
 
+func on_break(was: StringName) -> void:
+	if was == &"light" or was == &"copy":
+		_cd_until = maxf(_cd_until, again_at(COOLDOWN))
+
+
 func on_touched() -> void:
 	_laugh_until = G.t + LAUGH
 	pop_squash(0.9, 1.12)
