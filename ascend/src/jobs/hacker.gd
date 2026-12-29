@@ -382,7 +382,7 @@ func _init() -> void:
 	run_style = RUN_H
 	moves = {&"start": [M_START, 0.22], &"stop": [M_STOP, 0.62], &"turn": [M_TURN, 0.30], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.6, "accel": 1.0, "stop": 1.0}
-	awake_gain = {"max_hp": 45.0, "atk": 0.28, "aspd": 0.10}
+	awake_gain = {"max_hp": 40.0, "atk": 0.25, "aspd": 0.10}
 	awake_heal = 0.35
 	awaken_name = "관리자"
 	awaken_title = "해커 각성"
