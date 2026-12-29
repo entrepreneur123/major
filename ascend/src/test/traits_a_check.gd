@@ -93,8 +93,11 @@ func _resume_check(all: Array[Dictionary]) -> void:
 func _state(p: Player) -> String:
 	var d := StatSheet.snapshot(p)
 	var out := "awake=%s traits=%s reach=%.2f/%.2f hooks=" % [p.awakened, p.job.traits_on, p.job.engage_range, p.job.aim_range]
-	for ev: StringName in p._hooks:
-		out += "%s:%d " % [ev, p._hooks[ev].size()]
+	var evs: Array = p._hooks.keys()
+	evs.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))      # (which one was hooked first is not the hero's)
+	for ev: StringName in evs:
+		if not p._hooks[ev].is_empty():          # (what was hooked and taken off again leaves an empty list: nobody is called)
+			out += "%s:%d " % [ev, p._hooks[ev].size()]
 	for k in StatSheet.KEYS:
 		out += "%s=%s " % [k, d[k]]
 	return out
