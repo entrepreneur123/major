@@ -1,14 +1,13 @@
-"""THE PLACES: the hand that draws an arena. Same brush as every effect of the game (brush.py), but on a sheet of real colours: a
-place is a few big shapes with a flat pale tint in them and an ink line round them that swells, thins, runs past its corner and
-does not quite meet the tint.
+"""THE PLACES: the hand that draws an arena. Same brush as every effect of the game (brush.py), but on a sheet of its own: a place is
+a few big shapes, white or black, with an ink line round them that swells, thins, runs past its corner and does not quite meet them.
 
 A Sheet has its origin on the hero's mark (his feet), y grows downward, one unit = one px of the game's 720 px wide canvas.
 Far things have thinner and paler lines than near ones: that is all the depth there is, no blur, no gradient.
 
     s.tint(pts, col)            a flat shape without a line, its edge a little unsteady
     s.pen(pts, w)               one stroke of the brush through the points, over whatever lies there (its dry end lets that show)
-    s.block(pts, col, w)        a thing with corners: its tint, and one stroke for every side, each running a little past its corner
-    s.soft(pts, col, w)         a thing without corners (a bush, a cloth): its tint and one stroke that goes round it
+    s.block(pts, col, w)        a thing with corners: what fills it, and one stroke for every side, each running a little past its corner
+    s.soft(pts, col, w)         a thing without corners (a bush, a cloth): what fills it and one stroke that goes round it
     View                        where a point of the street lies on the sheet (one vanishing point)
 See places.py for the drawings, ../gen_arena.py for what becomes of them."""
 import math
@@ -26,10 +25,6 @@ SIDES = (                                                             # ... and 
 )
 QUICK = [(0, .9), (.12, 1), (.55, .72), (.88, .42), (1, .08)]        # ... one that was flicked off
 SWELL = [(0, .12), (.25, .7), (.55, 1), (.82, .7), (1, .1)]          # ... a mark inside a shape
-
-
-def mix(a, b, k):
-    return tuple(int(round(x + (y - x) * k)) for x, y in zip(a, b))
 
 
 class View:
@@ -130,10 +125,6 @@ class Sheet:
         if press is None:
             press = SIDES[int(s.rng.integers(len(SIDES)))] if l > 60 else EVEN
         s.pen([(a[0] - d[0] * e0, a[1] - d[1] * e0), (b[0] + d[0] * e1, b[1] + d[1] * e1)], w * s.rng.uniform(.9, 1.16), col, press, **kw)
-
-    def wash(s, pts, w, col, dry=.5, tines=3):
-        """A wide, half dry stroke of a tint: a shade, a stain. No line round it."""
-        s.pen(pts, w, col, [(0, .5), (.1, .95), (.6, 1), (.9, .8), (1, .5)], dry=dry, tines=tines, rough=.1, tail=.34)
 
     def block(s, pts, col, w=None, ink=None, skip=(), heavy=(), by=None, amp=1.0):
         """A thing with corners. skip = sides that get no line, heavy = sides drawn with more weight (its underside, its shaded side)."""
