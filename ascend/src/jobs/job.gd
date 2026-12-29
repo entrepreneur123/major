@@ -372,6 +372,11 @@ static func share(px: float) -> String:
 	return "화면 폭의 %d%%" % roundi(px / Cfg.ARENA_W * 100.0)
 
 
+## How wide a round thing of radius `r` is, from one edge to the other: what everybody takes "넓이" for.
+static func span(r: float) -> String:
+	return share(r * 2.0)
+
+
 ## Small numbers in words: "세 번", "네 명".
 static func cnt(n: int) -> String:
 	return ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열"][n] if n <= 10 else str(n)
@@ -404,16 +409,19 @@ func body_fact() -> Dictionary:
 
 
 ## His basic attack: `told` = [what the blow is, its damage to one body: a number or a sum in words, the key], ... · `plus` = what
-## else there is to say. The pace and the damage a second follow from the combo itself.
+## else there is to say. What a "%" is a part of stands first: every blow, skill and trait of the page is told in it. The pace and the
+## damage a second follow from the combo itself, at the attack speed he starts with.
 func blows_fact(title_: String, text: String, told: Array, plus: Array = []) -> Dictionary:
 	var nums: Array = []
 	var sum := 0.0
 	for row: Array in told:
 		nums.append([row[0], pct(row[1]) if row[1] is float else String(row[1])] + row.slice(2))
 		sum += row[1] if row[1] is float else worth(row[1])
-	var t := round_time()
-	nums.append(["%s 번 다 치는 데" % cnt(combo_len), sec(t), "round"])
-	nums.append(["한 적에게 1초에", num(sum * float(base_stats.get("atk", 10.0)) * float(base_stats.get("aspd", 1.0)) / t)])
+	var atk := float(base_stats.get("atk", 10.0))
+	var t := round_time() / float(base_stats.get("aspd", 1.0))
+	nums.push_front(["피해 100%", "공격력만큼, %s" % num(atk)])
+	nums.append(["모두 치는 데", sec(t), "round"])
+	nums.append(["1초 동안 주는 피해", "한 적에게 %d" % roundi(sum * atk / t), "dps"])
 	return fact("평타", title_, text, nums + plus)
 
 

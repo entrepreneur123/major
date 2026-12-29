@@ -46,14 +46,14 @@ const Form := preload("res://src/jobs/mage_form.gd")
 const FORMS: Array[Dictionary] = [
 	{
 		"id": &"fire", "name": "불의 마법사", "title": "불", "script": "res://src/jobs/mage_fire.gd",
-		"tagline": "마법이 터지며 번지고, 맞은 적은 계속 탄다.",
+		"tagline": "마력탄이 터지며 번지고, 맞은 적은 계속 탄다.",
 		"lines": ["평타가 터지며 주변까지 태운다", "화상: 5번까지 쌓이는 지속 피해", "스킬 · 불덩이: 더 넓게 떨어지고 불을 붙인다"],
 		"icon": &"mage_fire", "accent": Pal.MAGE_FIRE, "tags": "넓게 / 오래 태우기",
 	},
 	{
 		"id": &"ice", "name": "얼음의 마법사", "title": "얼음", "script": "res://src/jobs/mage_ice.gd",
 		"tagline": "맞을수록 느려지다 얼어붙고, 언 적은 깨진다.",
-		"lines": ["평타가 서리를 쌓는다. 쌓일수록 느려진다", "서리 4번이면 얼어붙는다. 언 적은 더 아프게 맞고, 죽으면 깨져 주변을 친다", "스킬 · 얼음 기둥: 범위 안을 전부 얼린다"],
+		"lines": ["평타가 서리를 쌓는다. 쌓일수록 느려진다", "서리 4번이면 얼어붙는다. 언 적은 더 아프게 맞고, 쓰러지면 깨져 주변을 친다", "스킬 · 얼음 기둥: 범위 안을 전부 얼린다"],
 		"icon": &"mage_ice", "accent": Pal.MAGE_ICE, "tags": "얼리기 / 안전",
 	},
 	{
@@ -518,7 +518,7 @@ func facts() -> Array[Dictionary]:
 		fact("특성", "메아리", "평타가 적을 맞힌 수를 센다. 다 차면 마력탄이 한 발 더 나가 그 적을 쫓아간다.",
 			[["메아리까지", "%d번 맞히기" % ECHO_EVERY, "t_every"], ["메아리의 피해", pct(ECHO_MULT), "t_echo"]]),
 		fact("스킬", skill_label, "적이 가장 많이 모인 곳에 떨어져, 넓게 터지며 밀어낸다.",
-			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["터지는 넓이", share(SK_R)], ["닿는 거리", share(SK_RANGE)]]),
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["터지는 넓이", span(SK_R)], ["닿는 거리", share(SK_RANGE)]]),
 	]
 	for f in FORMS:
 		var form: RefCounted = load(f.script).new()
@@ -1035,12 +1035,12 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"split", "name": "세 갈래 마법", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
-			"desc": "세 번째 마법이 세 갈래로 나간다",
-			"detail": "작은 마법은 한 발에 공격력 %s 피해다(얼음은 %s, 번개는 %s). 가장 가까운 다른 적을 하나씩 노리고, 없으면 같은 적에게 간다. 평타로 친다." % [pct(B_MULT[0] * TR_SPLIT), pct(B_MULT[0] * TR_SPLIT * _share(1)), pct(B_MULT[0] * TR_SPLIT * _share(2))],
+			"desc": "세 번째 마력탄이 세 갈래로 나간다",
+			"detail": "작은 마력탄은 한 발에 공격력 %s 피해다(얼음은 %s, 번개는 %s). 가장 가까운 다른 적을 하나씩 노리고, 없으면 같은 적에게 간다. 평타로 친다." % [pct(B_MULT[0] * TR_SPLIT), pct(B_MULT[0] * TR_SPLIT * _share(1)), pct(B_MULT[0] * TR_SPLIT * _share(2))],
 		},
 		{
 			"id": &"hop", "name": "이어서 맞히기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "적을 쓰러뜨린 마법이 다음 적에게 간다",
+			"desc": "적을 쓰러뜨린 마력탄이 다음 적에게 간다",
 			"detail": "화면 폭의 2/5쯤 안의 가장 가까운 적에게 같은 피해로 간다. 또 쓰러뜨리면 몇 번이든 이어진다. 메아리와 세 갈래 마법도 된다.",
 		},
 		{

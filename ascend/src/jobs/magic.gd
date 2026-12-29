@@ -565,12 +565,12 @@ func facts() -> Array[Dictionary]:
 		blows_fact("카드 던지기", "카드가 적을 쫓아간다. 한 장, 한 장, 그리고 한꺼번에 여러 장. 무늬마다 하는 일이 다르다.",
 			[["첫째", B_MULT[0]], ["둘째", B_MULT[1]], ["셋째", "%s × %d" % [pct(B_MULT[2]), B3_N]]], [["닿는 거리", share(RANGE)]]),
 		fact("특성", "카드 뽑기", "카드의 무늬는 던질 때마다 저절로 정해진다.",
-			[["다이아몬드", "피해 +" + pct(DIA_UP), "t_dia"], ["하트", sec(HEART_T) + " 멈춤", "t_heart"], ["클로버", "둘레에 " + pct(CLUB_MULT), "t_club"], ["스페이드", "모두 꿰뚫음"]]),
+			[["다이아몬드", "피해 +" + pct(DIA_UP), "t_dia"], ["하트", sec(HEART_T) + " 기절", "t_heart"], ["클로버", "둘레에 " + pct(CLUB_MULT), "t_club"], ["스페이드", "모두 꿰뚫음"]]),
 		fact("스킬", skill_label, "모자를 두드리면 셋 가운데 하나가 나온다. 무엇이 나올지는 모른다.",
-			[["비둘기 %d마리" % BIRD_N, "한 마리에 " + pct(BIRD_MULT)], ["큰 토끼", "%s, %s 멈춤" % [pct(RAB_MULT), sec(RAB_STUN)]], ["둘레에 폭죽", pct(PAPER_MULT) + ", 밀어냄"], ["쿨타임", sec(skill_cd), "cd"]]),
+			[["비둘기 %d마리" % BIRD_N, "한 마리에 " + pct(BIRD_MULT)], ["큰 토끼", "%s, %s 기절" % [pct(RAB_MULT), sec(RAB_STUN)]], ["둘레에 폭죽", pct(PAPER_MULT) + ", 밀어냄"], ["쿨타임", sec(skill_cd), "cd"]]),
 		fact("각성", awaken_name, "모자가 높아져 서로 다른 마술이 둘씩 나온다. 세 번째 평타가 카드 다섯 장을 던진다.",
 			gain_nums(awake_gain, awake_heal) + [["셋째 평타", "%s × %d" % [pct(B_MULT[2]), AW_N]]]),
-		fact("강점", "", "멀리서 무엇이든 조금씩 다 한다. 꿰뚫고, 멈추고, 터뜨리고, 밀어낸다."),
+		fact("강점", "", "멀리서 무엇이든 조금씩 다 한다. 꿰뚫고, 기절시키고, 터뜨리고, 밀어낸다."),
 		fact("약점", "", "필요할 때 필요한 것이 나온다는 보장이 없다. 몸도 약하다."),
 	]
 
@@ -1083,17 +1083,17 @@ func _cine_end(_p: Player, _interrupted: bool) -> void:
 func traits() -> Array[Dictionary]:
 	return [
 		{"id": &"twice", "name": "똑같은 카드", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "같은 무늬가 이어지면 효과가 두 배", "detail": "앞 카드와 무늬가 같으면 다이아몬드는 피해 +%s, 하트는 %s 멈춤, 클로버는 공격력 %s가 된다. 스페이드는 화면 끝에서 되돌아오며 또 맞힌다." % [pct(DIA_UP * 2.0), sec(HEART_T * 2.0), pct(CLUB_MULT * 2.0)]},
+			"desc": "같은 무늬가 이어지면 효과가 두 배", "detail": "앞 카드와 무늬가 같으면 다이아몬드는 피해 +%s, 하트는 %s 기절, 클로버는 공격력 %s가 된다. 스페이드는 화면 끝에서 되돌아오며 또 맞힌다." % [pct(DIA_UP * 2.0), sec(HEART_T * 2.0), pct(CLUB_MULT * 2.0)]},
 		{"id": &"line", "name": "줄줄이 스페이드", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "스페이드가 뚫을 때마다 %s 세진다" % pct(TR_LINE), "detail": "늘어나는 몫은 처음 피해의 %s다. 둘째 적은 %s, 셋째 적은 %s 피해를 받고, 그 뒤로도 뚫는 만큼 계속 는다." % [pct(TR_LINE), pct(1.0 + TR_LINE), pct(1.0 + TR_LINE * 2.0)]},
 		{"id": &"club", "name": "커다란 클로버", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "클로버가 더 넓게 터진다. %s" % pct(TR_CLUB_MULT), "detail": "클로버가 맞은 적 둘레로 터지는 거리가 화면 폭의 1/7쯤에서 1/5쯤으로 늘어나고, 피해도 공격력 %s에서 %s로 오른다. 네 무늬 카드의 폭발도 넓어진다." % [pct(CLUB_MULT), pct(TR_CLUB_MULT)]},
 		{"id": &"heart", "name": "하트는 둘에게", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "하트가 옆 적까지 %s 멈춘다" % sec(TR_HEART), "detail": "하트에 맞은 적과, 그 적에게서 화면 폭의 1/5쯤 안의 가장 가까운 적이 %s 대신 %s 멈춘다. 네 무늬 카드도 된다." % [sec(HEART_T), sec(TR_HEART)]},
+			"desc": "하트가 옆 적까지 %s 기절시킨다" % sec(TR_HEART), "detail": "하트에 맞은 적과, 그 적에게서 화면 폭의 1/5쯤 안의 가장 가까운 적이 %s 대신 %s 기절한다. 네 무늬 카드도 된다." % [sec(HEART_T), sec(TR_HEART)]},
 		{"id": &"four", "name": "네 무늬 카드", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "스킬 뒤 카드 %s 장은 네 효과를 낸다" % cnt(TR_FOUR), "detail": "꿰뚫고 지나가며, 맞은 적마다 피해가 %s 늘고 %s 멈춘다. 둘레로 터지는 피해는 공격력 %s다. 다음 스테이지에도 남는다." % [pct(DIA_UP), sec(HEART_T), pct(CLUB_MULT)]},
+			"desc": "스킬 뒤 카드 %s 장은 네 효과를 낸다" % cnt(TR_FOUR), "detail": "꿰뚫고 지나가며, 맞은 적마다 피해가 %s 늘고 %s 기절한다. 둘레로 터지는 피해는 공격력 %s다. 다음 스테이지에도 남는다." % [pct(DIA_UP), sec(HEART_T), pct(CLUB_MULT)]},
 		{"id": &"more", "name": "가득 찬 모자", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "비둘기 +%s마리, 토끼는 두 번 뛴다" % str(TR_BIRDS), "detail": "비둘기는 모두 %s마리다. 토끼는 적이 많은 곳으로 한 번 더 뛰어, 처음과 똑같이 멈추게 한다. 폭죽은 %s 더 멀리까지 터진다." % [str(BIRD_N + TR_BIRDS), pct(TR_PAPER - 1.0)]},
+			"desc": "비둘기 +%s마리, 토끼는 두 번 뛴다" % str(TR_BIRDS), "detail": "비둘기는 모두 %s마리다. 토끼는 적이 많은 곳으로 한 번 더 뛰어, 처음과 똑같이 기절시킨다. 폭죽은 %s 더 멀리까지 터진다." % [str(BIRD_N + TR_BIRDS), pct(TR_PAPER - 1.0)]},
 		{"id": &"hide", "name": "모자 밑에 숨기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "스킬 뒤 모자를 뒤집어써 %s 무적" % sec(TR_HIDE_T), "detail": "스킬이 끝나며 날아온 모자가 커져서 온몸을 덮는다. 덮고 있는 %s 동안은 무엇에 맞아도 다치지 않고, 움직이고 카드를 던지는 것은 그대로다." % sec(TR_HIDE_T)},
 		{"id": &"seven", "name": "일곱 번째 카드", "group": "공", "build": "평타", "rarity": Rarity.RARE,
@@ -1107,7 +1107,7 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"face", "kind": "trait", "name": "카드 뽑기", "desc": "평타를 %s번 맞힐 때마다 카드 효과 하나" % str(LEG_FACE_N),
-			"detail": "셋 중 하나가 나온다. 둘레 화면 폭의 1/7쯤까지 공격력 %s 피해, 그 평타 피해 +%s, %s 멈춤이다. 스테이지가 바뀌어도 이어서 센다." % [pct(CLUB_MULT), pct(DIA_UP), sec(HEART_T)],
+			"detail": "셋 중 하나가 나온다. 둘레 화면 폭의 1/7쯤까지 공격력 %s 피해, 그 평타 피해 +%s, %s 기절이다. 스테이지가 바뀌어도 이어서 센다." % [pct(CLUB_MULT), pct(DIA_UP), sec(HEART_T)],
 			"apply": func(p: Player) -> void: _legacy(p, &"face"),
 		},
 		{
@@ -1117,7 +1117,7 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"rabbit", "kind": "skill", "name": "토끼 꺼내기", "desc": "큰 토끼가 적 위로 떨어진다. %s, 쿨타임 %s" % [pct(LEG_SK_MULT), sec(LEG_SK_CD)],
-			"detail": "적이 가장 많은 곳(정예는 2명, 보스는 4명으로 친다)에 떨어져, 화면 폭의 1/5쯤 안의 적을 %s 멈추고 밀어낸다." % sec(RAB_STUN),
+			"detail": "적이 가장 많은 곳(정예는 2명, 보스는 4명으로 친다)에 떨어져, 화면 폭의 1/5쯤 안의 적을 %s 기절시키고 밀어낸다." % sec(RAB_STUN),
 			"apply": func(p: Player) -> void: _legacy(p, &"rabbit"),
 		},
 	]

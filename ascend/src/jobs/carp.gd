@@ -624,7 +624,7 @@ func facts() -> Array[Dictionary]:
 		fact("스킬", skill_label, "못 발사대를 뚝딱 세운다. 스스로 가까운 적에게 못을 쏜다. 그동안 나는 따로 움직인다.",
 			[["못 하나", pct(GUN_MULT), "t_nail"], ["쏘는 간격", sec(GUN_EVERY)], ["버티는 시간", sec(GUN_T), "t_gun"], ["못이 닿는 거리", share(GUN_RANGE)], ["쿨타임", sec(skill_cd), "cd"]]),
 		fact("각성", awaken_name, "망치가 길어지고, 발사대를 두 대까지 세운다. 다 지으면 둘레의 적을 친다.",
-			gain_nums(awake_gain, awake_heal) + [["망치가 닿는 거리", num(AWAKE_REACH) + "배"], ["지으며 치는 피해", pct(WAKE_MULT)], ["그 넓이", share(WAKE_R)]]),
+			gain_nums(awake_gain, awake_heal) + [["망치가 닿는 거리", num(AWAKE_REACH) + "배"], ["지으며 치는 피해", pct(WAKE_MULT)], ["그 넓이", span(WAKE_R)]]),
 		fact("강점", "", "발사대가 쉬지 않고 쏜다. 내가 도망 다니는 동안에도 싸움이 이어진다."),
 		fact("약점", "", "발사대가 없으면 평범하다. 발사대에서 멀어지면 고쳐 쓸 수도 없다."),
 	]

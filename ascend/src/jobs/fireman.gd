@@ -565,7 +565,7 @@ func facts() -> Array[Dictionary]:
 		fact("스킬", skill_label, "굵은 물줄기를 길게 쏘며 천천히 돌린다. 닿은 적을 밀고, 닿은 탄을 지운다.",
 			[["계속 맞은 적에게", "%s × %d" % [pct(SK_MULT), SK_TICKS], "skill"], ["쿨타임", sec(skill_cd), "cd"], ["쏘는 시간", sec((SK_OFF - SK_ON) * SK_DUR)], ["닿는 거리", share(SK_LEN)]]),
 		fact("각성", awaken_name, "두 줄로 쏴서 물줄기가 굵어지고, 물대포가 끝나면 둘레로 물이 터진다.",
-			gain_nums(awake_gain, awake_heal) + [["물줄기의 굵기", num(AWAKE_WIDE) + "배"], ["터지는 물", pct(RING_MULT)], ["터지는 넓이", share(RING_R)]]),
+			gain_nums(awake_gain, awake_heal) + [["물줄기의 굵기", num(AWAKE_WIDE) + "배"], ["터지는 물", pct(RING_MULT)], ["터지는 넓이", span(RING_R)]]),
 		fact("강점", "", "적이 다가오지 못하게 한다. 밀고 적시고 탄까지 지워서 안전하게 싸운다."),
 		fact("약점", "", "물이 닿는 만큼만 아프다. 밀어낸 적이 흩어져서 한꺼번에 끝내기 어렵다."),
 	]

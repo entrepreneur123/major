@@ -110,7 +110,7 @@ func setup(base_stance: PackedFloat32Array) -> void:
 
 func facts() -> Array:
 	return [["평타가 터지면 둘레에", "그 피해의 " + Job.pct(SPLASH)], ["화상 하나에", "%s마다 %s" % [Job.sec(BURN_TICK), Job.pct(BURN_MULT)]], ["화상", "%d개까지, %s" % [BURN_MAX, Job.sec(BURN_DUR)]],
-		["스킬 · " + skill_label, "%s, 화상 %d개" % [Job.pct(SK_MULT), SK_BURN]], ["터지는 넓이", Job.share(SK_R)]]
+		["스킬 · " + skill_label, "%s, 화상 %d개" % [Job.pct(SK_MULT), SK_BURN]], ["터지는 넓이", Job.span(SK_R)]]
 
 
 # ---- 화상 (burn) ---------------------------------------------------------------------------------------------------
