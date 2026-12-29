@@ -1709,7 +1709,7 @@ func _revive() -> void:
 		if not e.dead:
 			e.stun(REVIVE_STUN)
 	if round_show != null:
-		round_show.death_done()
+		round_show.death_undone()
 	phase = Phase.FIGHT
 	_phase_t = 0.0
 	stage_time = minf(stage_time, ROUND_LIMIT - REVIVE_TIME)

@@ -396,6 +396,14 @@ func death_done() -> void:
 		_redraw()
 
 
+## He stands up again (revived): the grey ground goes too, the fight goes on where it was, on white.
+func death_undone() -> void:
+	death_done()
+	_grey_k = 0.0
+	if _sheet != null:
+		_sheet.visible = false
+
+
 func tick(rdt: float) -> void:
 	if _beat == Beat.NONE and _go_t < 0.0 and _tick_t < 0.0:
 		return

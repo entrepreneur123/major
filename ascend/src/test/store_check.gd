@@ -991,6 +991,7 @@ func _see_ad(take: bool) -> void:
 func _stands(where: String) -> void:
 	var p := G.player
 	_say(G.ui.screen == null and not p.dead and G.dir.phase == Director.Phase.FIGHT and not G.world.paused, where + ": he fights again")
+	_say(G.dir.round_show.ground() == Pal.LIGHT, where + ": on white (it was grey while he lay there)")
 	_say(absf(p.hp / p.max_hp - Director.REVIVE_HP) < 0.01, "%s: with half his health (%.2f)" % [where, p.hp / p.max_hp])
 	_say(not p.input_locked, where + ": the thumb has him again")
 	_say(G.dir.stage_time <= Director.ROUND_LIMIT - Director.REVIVE_TIME + 0.1, where + ": the clock leaves him his time")
@@ -1028,6 +1029,7 @@ func _revive() -> void:
 		await _kill()
 		_is(await _page_up(), "revive_screen", where + ": he is asked")
 		_say(not Save.has_run(), where + ": while he is asked nothing is saved")
+		_say(G.dir.round_show.ground() != Pal.LIGHT, where + ": he lies on grey")
 		var before := G.t
 		await _wait(5.0)
 		_say(G.ui.screen != null and is_equal_approx(before, G.t), where + ": it waits as long as he likes, and the fight stands still")
