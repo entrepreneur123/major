@@ -169,7 +169,7 @@ func _main() -> void:
 		await _pic("crown", 24)
 		G.ui.close_screen()
 	await _codex(1, "foes", "foe", foe)
-	await _codex(0, "jobs", "job", JobDB.playable().find(StringName(String(G.args.get("sc-job", "knight")))))
+	await _codex(0, "jobs", "job", JobDB.by_grade().find(StringName(String(G.args.get("sc-job", "knight")))))      # (the order of its list)
 	await _codex(2, "cards", "card", 0)
 	if _want("skins"):
 		G.ui.open_skins()

@@ -426,7 +426,7 @@ func facts() -> Array[Dictionary]:
 			[["첫째", B_MULT[0], "b1"], ["둘째", B_MULT[1], "b2"], ["돌며 베기", pct(B_MULT[2]) + " × 2", "b3"], ["뚫고 베기", B_MULT[3], "b4"]],
 			[["뚫고 가는 거리", share(ISSEN_CAP)], ["뚫는 순간 무적", sec(ISSEN_IFRAMES)]]),
 		fact("특성", "표식", "평타가 적에게 표식을 새긴다. 치명타는 한 번에 2개다. 다 모이면 터져서 둘레의 적도 다친다.",
-			[["터지는 표식", "%d개" % MARK_NEED, "t_marks"], ["터지는 피해", pct(POP_MULT), "t_pop"], ["둘레의 적", pct(POP_MULT * POP_NEAR)], ["터지는 넓이", share(POP_R)], ["표식이 남는 시간", sec(MARK_DUR)]]),
+			[["터지는 표식", "%d개" % MARK_NEED, "t_marks"], ["터지는 피해", pct(POP_MULT), "t_pop"], ["둘레의 적", pct(POP_MULT * POP_NEAR)], ["터지는 넓이", span(POP_R)], ["표식이 남는 시간", sec(MARK_DUR)]]),
 		fact("스킬", skill_label, "사라져서 가까운 적들을 차례로 베고, 끝에 벤 만큼 한꺼번에 터뜨린다. 그동안 맞지 않는다.",
 			[["혼자 있는 적에게", "%s × 6 + %s × 6" % [pct(SK_CUT), pct(SK_BOOM_PER_CUT)], "skill"], ["쿨타임", sec(skill_cd), "cd"], ["무적", sec(SK_DUR), "inv"], ["찾는 거리", share(SK_POOL)], ["벨 적이 없었으면", "쿨타임 " + sec(SK_CD_MISS)]]),
 		fact("각성", awaken_name, "평타마다 그림자가 따라 벤다. 스킬이 아홉 번 베고, 끝나면 발이 빨라진다.",

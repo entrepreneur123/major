@@ -483,6 +483,11 @@ func _car_action(act_id: StringName, legs: int) -> Dictionary:
 	}
 
 
+## Seconds of the drive `a` in which nothing touches him.
+static func _car_safe(a: Dictionary) -> float:
+	return (float(a.iframes[1]) - float(a.iframes[0])) * float(a.dur)
+
+
 # --- contract ------------------------------------------------------------------------------------------------
 
 func equip(p: Player) -> void:
@@ -652,14 +657,14 @@ func facts() -> Array[Dictionary]:
 		body_fact(),
 		blows_fact("타이어 세 번", "타이어로 두 번 치고, 세 번째는 앞으로 굴린다. 굴린 타이어는 돌아오면서 또 친다.",
 			[["첫째", MULT[0], "b1"], ["둘째", MULT[1], "b2"], ["굴리기, 돌아올 때", "%s + %s" % [pct(MULT[2]), pct(MULT[2] * BACK)], "b3"]], [["닿는 거리", share(REACH[0])], ["구르는 거리", share(ROLL_LEN)]]),
-		fact("특성", "속도 붙이기", "달릴수록 기어가 올라 발과 주먹이 함께 세진다. 멈춰 서 있거나 맞으면 내려간다.",
+		fact("특성", "속도 붙이기", "달릴수록 기어가 올라 발이 빨라지고 피해가 커진다. 멈춰 서 있거나 맞으면 내려간다.",
 			[["기어", "%d단까지" % GEAR_TOP, "t_top"], ["1단 오르는 데", "%s 달리기" % sec(GEAR_UP), "t_up"], ["1단마다 피해", "+" + pct(GEAR_DMG), "t_dmg"], ["1단마다 이동 속도", "+" + pct(GEAR_MOVE), "t_move"], ["멈추면", "%s 뒤부터 %s마다 1단씩" % [sec(GEAR_HOLD), sec(GEAR_DOWN)]], ["맞으면", "1단 내려감"]]),
 		fact("스킬", skill_label, "차를 불러 타고 들이받는다. 차 안에서는 맞지 않고, 내리면 기어가 끝까지 찬다.",
-			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["달리는 거리", share(SK_LEN)]]),
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["차 안에서 무적", sec(_car_safe(_act_car)), "inv"], ["달리는 거리", share(SK_LEN)]]),
 		fact("각성", awaken_name, "타이어가 커지고, 경주용 차가 갔다가 돌아온다.",
-			gain_nums(awake_gain, awake_heal) + [["굴리기, 돌아올 때", "%s × 2" % pct(MULT[2]), "a_b3"], ["차, 갈 때와 올 때", "%s × 2" % pct(SK2_MULT), "a_skill"]]),
+			gain_nums(awake_gain, awake_heal) + [["굴리기, 돌아올 때", "%s × 2" % pct(MULT[2]), "a_b3"], ["차, 갈 때와 올 때", "%s × 2" % pct(SK2_MULT), "a_skill"], ["차 안에서 무적", sec(_car_safe(_act_car2)), "a_inv"]]),
 		fact("강점", "", "멈추지 않고 달리면 점점 빠르고 세진다. 피하면서 싸울수록 좋다."),
-		fact("약점", "", "막히거나 맞으면 기어가 내려가 평범해진다. 스킬을 자주 못 쓴다."),
+		fact("약점", "", "막히거나 맞으면 기어가 내려가 평범해진다. 타이어를 굴리면 돌아올 때까지 못 친다."),
 	]
 
 

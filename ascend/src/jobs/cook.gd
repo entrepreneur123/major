@@ -1031,7 +1031,7 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"spread", "name": "옮겨붙는 불", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "불붙은 적이 죽으면 %s 명에게 크게 옮는다" % cnt(TR_SPREAD),
+			"desc": "불붙은 적이 쓰러지면 %s 명에게 크게 옮는다" % cnt(TR_SPREAD),
 			"detail": "화면 폭의 1/3쯤 안의 가장 가까운 적에게 옮는다. 옮은 불은 %s 동안 공격력 %s 피해로, 팬이 붙인 불의 %s배다. 무엇으로 쓰러뜨려도 옮고, 옮은 불도 또 옮는다." % [sec(BURN_TICKS * BURN_EVERY), pct(BURN_TICKS * BURN_MULT * TR_SPREAD_K), num(TR_SPREAD_K)],
 		},
 		{

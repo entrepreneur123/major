@@ -14,10 +14,16 @@ extends Node
 ##                       room, over the page counter or over another tile; an entry on no list page or
 ##                       on two; an entry whose page does not come back to the list page that holds it;
 ##                       ‹ › on a page not visiting every entry once.
+##                       Then the finger: a sweep turns the list's page and opens nothing, a tap opens the tile under it when it
+##                       leaves, a sideways sweep over a page goes to the next one; the list is where it was left when the codex is
+##                       opened again. On a job's page: every limit, augment and handed-down ability of his is told, and a job
+##                       whose quest is done says so and names no price. Ends with `CHECK_SUM codex_walk ok=N fail=N` and quits.
 ## Add --shots=DIR --shot-at=1.5 to look at it (rendered run).
 
 var _frames: int = 0
 var _done: bool = false
+var _ok: int = 0
+var _bad: int = 0
 
 
 func _ready() -> void:
@@ -31,10 +37,12 @@ func _process(_delta: float) -> void:
 	if _frames < 3 or G.ui == null:
 		return
 	_done = true
+	Acct.d = Acct._clean({})                  # (a new account: the starting jobs are his ...)
 	var tab := clampi(int(G.args.get("codex-tab", "2")), 0, 2)
 	G.ui.open_codex()
-	if G.ui.screen == null or int(G.ui.screen.get(&"_tab")) != 0 or not String((G.ui.screen.get(&"_b_tabs") as Array)[0].label).begins_with("직업"):
-		print("CODEX_WALK FAIL: the codex does not open on the jobs")
+	var his := JobDB.playable().filter(func(id: StringName) -> bool: return Chars.open(id)).size()
+	_say("opens on the jobs", G.ui.screen != null and int(G.ui.screen.get(&"_tab")) == 0
+		and String((G.ui.screen.get(&"_b_tabs") as Array)[0].label) == "직업 %d/%d" % [his, JobDB.playable().size()])
 	G.ui.close_screen()
 	G.ui.open_codex(tab)
 	var s: Node = G.ui.screen
@@ -68,12 +76,133 @@ func _process(_delta: float) -> void:
 			print("CODEX_WALK tab=%d kind=%d canvas=%s n=%d open=%d per=%d pages=%d %s" % [
 				tab, f, s.call(&"canvas"), int(s.call(&"_list_n")), int(s.call(&"_count")), int(s.get(&"_per")),
 				int(s.get(&"_pages")), "ok" if why == "" else "FAIL: " + why])
+			_ok += int(why == "")
+			_bad += int(why != "")
+		_fingers(s, tab)
+		if tab == 0:
+			_won()
+		_again(tab)
+		print("CHECK_SUM codex_walk tab=%d ok=%d fail=%d" % [tab, _ok, _bad])
+		get_tree().quit()
+		return
 	if G.args.has("codex-page"):
 		(s.get(&"_lpage") as Array)[tab] = int(G.args.get("codex-page", "0"))
 		s.call(&"layout")
 	if G.args.has("codex-open"):
 		s.call(&"_open_page", clampi(int(G.args.get("codex-open", "0")), 0, maxi(int(s.call(&"_count")) - 1, 0)))
 	(s as CanvasItem).queue_redraw()
+
+
+func _say(what: String, ok: bool, got: String = "") -> void:
+	_ok += int(ok)
+	_bad += int(not ok)
+	if not ok:
+		print("CODEX_WALK FAIL: %s%s" % [what, "" if got == "" else " (%s)" % got])
+
+
+## A finger that comes down at `from`, goes to `to` in eight steps and leaves.
+func _sweep(s: Node, from: Vector2, to: Vector2) -> void:
+	s.set(&"lock_until", 0.0)
+	s.call(&"touch", 2, from, true)
+	for i in 8:
+		s.call(&"drag", 2, from.lerp(to, float(i + 1) / 8.0))
+	s.call(&"touch", 2, to, false)
+
+
+func _fingers(s: Node, tab: int) -> void:
+	s.call(&"_open_page", -1)                 # (the walk may have stopped on one)
+	if tab == 2:
+		s.set(&"_filter", CodexCards.ALL)
+		s.call(&"_refilter")
+	var lpage: Array = s.get(&"_lpage")
+	lpage[tab] = 0
+	s.call(&"layout")
+	var pages := int(s.get(&"_pages"))
+	var tile: Rect2 = (s.get(&"_tiles") as Array)[1]
+	var c := tile.get_center()
+	var at := func() -> String: return "list page %d, entry %d" % [int(lpage[tab]), int(s.get(&"_page"))]
+	if pages > 1:
+		for to: Vector2 in [Vector2(-220.0, 10.0), Vector2(10.0, -220.0)]:
+			_sweep(s, c, c + to)
+			_say("a sweep on turns the list", int(lpage[tab]) == 1 and int(s.get(&"_page")) == -1, at.call())
+			_sweep(s, c, c - to)
+			_say("a sweep back turns it back", int(lpage[tab]) == 0 and int(s.get(&"_page")) == -1, at.call())
+		_sweep(s, c, c + Vector2(220.0, 0.0))
+		_say("before the first list page there is none", int(lpage[tab]) == 0 and int(s.get(&"_page")) == -1, at.call())
+	_sweep(s, c, c + Vector2(50.0, 0.0))
+	_say("half a sweep does nothing", int(lpage[tab]) == 0 and int(s.get(&"_page")) == -1, at.call())
+	s.call(&"touch", 2, c, true)
+	_say("a tile waits for the finger to leave", int(s.get(&"_page")) == -1, at.call())
+	s.call(&"drag", 2, c + Vector2(8.0, 6.0))
+	s.call(&"touch", 2, c + Vector2(8.0, 6.0), false)
+	_say("a tap opens the tile under it", int(s.get(&"_page")) == 1, at.call())
+	var sheet: DragSheet = s.get(&"_sheet")
+	var m := sheet.position + sheet.size * 0.5
+	_sweep(s, m, m + Vector2(-240.0, 20.0))
+	_say("a sweep over a page goes to the next one", int(s.get(&"_page")) == 2, at.call())
+	_sweep(s, m, m + Vector2(240.0, 20.0))
+	_say("... and back", int(s.get(&"_page")) == 1, at.call())
+	_sweep(s, m, m + Vector2(30.0, -240.0))
+	_say("a finger that drags the words up stays on the page", int(s.get(&"_page")) == 1, at.call())
+	s.call(&"_open_page", -1)
+
+
+## A job whose quest is done: no lock, no price, a way to him. One that is his has no such button, a locked one has.
+func _won() -> void:
+	Acct.add_stat("kill", 1000000)
+	Acct.add_stat("boss", 0)
+	G.ui.close_screen()
+	G.ui.open_codex()
+	var s: Node = G.ui.screen
+	s.call(&"fill")
+	var jobs: Array = s.get(&"_jobs")
+	var n := 0
+	for i in jobs.size():
+		s.call(&"_open_page", i)
+		var kinds := ""
+		var said := ""
+		for row: Dictionary in s.get(&"_rows"):
+			kinds += String(row.k) + " "
+			said += String(row.get("s", "")) + " "
+		var id: StringName = jobs[i]
+		var get_b: UiKit.Btn = s.get(&"_b_get")
+		n += int(Chars.waiting(id))
+		_say("%s: a lock, a mark or neither" % id, kinds.contains("lock ") == (not Chars.open(id) and not Chars.waiting(id))
+			and kinds.contains("ready ") == Chars.waiting(id) and get_b.shown == not Chars.open(id), kinds)
+		if Chars.waiting(id):
+			_say("%s is won: no price" % id, not said.contains(Chars.price_word(id)), said)
+	_say("somebody's quest is done", n > 0)
+
+
+## Closed and opened again: the list stands where it was left, and without a wish for a tab it is the jobs'.
+func _again(tab: int) -> void:
+	var s: Node = G.ui.screen
+	(s.get(&"_lpage") as Array)[tab] = 1
+	s.call(&"_open_page", -1)
+	s.call(&"layout")
+	var was: Array = (s.get(&"_lpage") as Array).duplicate()
+	s.call(&"back")
+	G.ui.open_codex()
+	_say("opened again: the jobs, and every list where it was", int(G.ui.screen.get(&"_tab")) == 0 and G.ui.screen.get(&"_lpage") == was, str(G.ui.screen.get(&"_lpage"), was))
+
+
+## What is not told of job `id` on his page ("" = everything is).
+func _untold(id: StringName, rows: Array) -> String:
+	var said := ""
+	for row: Dictionary in rows:
+		if String(row.k) in ["text", "head", "pair"]:
+			said += String(row.s)
+	said = said.replace(" ", "")
+	var job := JobDB.proto(id)
+	var due: Array[String] = CardLimits.of("job:%s" % id) + CardLimits.of("awaken:%s" % id)
+	for form: Dictionary in job.awaken_forms():
+		due += CardLimits.of("awaken:%s:%s" % [id, form.id])
+	for c: Dictionary in job.traits() + job.legacies():
+		due.append("%s: %s" % [c.name, c.desc])
+	for d in due:
+		if not said.contains(d.replace(" ", "")):
+			return d
+	return ""
 
 
 func _add_traits(s: Node) -> void:
@@ -202,6 +331,9 @@ func _walk(s: Node, tab: int) -> String:
 			for row0: Dictionary in s.get(&"_rows"):
 				if row0.k == "facts":
 					told = (row0.rows as Array).size()
+					var gap := _untold((s.get(&"_jobs") as Array)[at], row0.rows)
+					if gap != "":
+						return "entry %d's page does not tell: %s" % [at, gap]
 			if told < 30:
 				return "entry %d's page tells %d facts" % [at, told]
 		var bad := _drags(s)
@@ -210,6 +342,8 @@ func _walk(s: Node, tab: int) -> String:
 		for row: Dictionary in s.get(&"_rows"):
 			if String(row.get("s", "")).ends_with("…"):
 				return "entry %d's page cuts a line short: %s" % [at, String(row.s)]
+			if tab != 0 and String(row.get("s", "")).trim_suffix(".").ends_with("니다"):
+				return "entry %d's page changes its tone: %s" % [at, String(row.s)]
 		s.call(&"_open_page", -1)
 		var first2 := int(s.get(&"_first"))
 		if at < first2 or at >= first2 + (s.get(&"_tiles") as Array).size():

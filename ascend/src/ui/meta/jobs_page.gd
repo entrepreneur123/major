@@ -28,8 +28,8 @@ const LEAN := {&"fisher": -30.0, &"medic": -12.0, &"cook": -8.0}      # on his t
 const LIFT := {&"chain": 12.0}           # on his tile: his ball hangs lower than his feet, and his name stands under it
 const SMALLER := {&"fisher": 0.8}        # on the stage: his rod reaches far over his head when he swings it back
 
-## Everything a job can do, in words and numbers: laid out and drawn by the same hand as in the codex (Job.facts).
-const FACTS := "res://src/ui/job_facts.gd"
+## Everything there is to say of a job, in words and numbers: laid out and drawn by the same hand as in the codex.
+const JobFacts := preload("res://src/ui/job_facts.gd")
 ## Two of them ask for an enemy before they give their skill's move away: the move itself.
 const SKILL_OF := {&"hacker": &"_act_quit", &"magic": &"_act_hat"}
 
@@ -145,7 +145,7 @@ func layout() -> void:
 	_tile_w = (w - GAP * float(COLS - 1)) / float(COLS)
 	_said.clear()
 	for id in _ids:
-		_said.append(UiKit.lines_of(Chars.quest_text(id), UiKit.T_CAP, _tile_w - 20.0, false, 2))
+		_said.append(UiKit.lines_of(Chars.quest_text(id), UiKit.T_CAP, _tile_w - 20.0, false, 3))
 	var n := ceili(float(_ids.size()) / float(COLS))
 	_list.lay(Rect2(x, top, w, bottom - BTN - 20.0 - top), float(n) * (TILE_H + GAP) - GAP)
 	if not list:
@@ -206,11 +206,6 @@ func _lines(y: float, s: String, width: float, col: Color, x_off: float = 0.0) -
 	return y
 
 
-func _head(y: float, s: String, icon: StringName = &"", accent: Color = UiKit.INK) -> float:
-	_add("head", y, {"s": s, "icon": icon, "accent": accent})
-	return y + LINE_H + 4.0
-
-
 ## Everything about `id`; returns how tall it is.
 func _write(id: StringName, inner: float) -> float:
 	_rows.clear()
@@ -219,27 +214,12 @@ func _write(id: StringName, inner: float) -> float:
 	_add("name", y, {"s": job.name, "rarity": JobDB.rarity(id)})
 	y += UiKit.T_NAME + 12.0
 	y = _lines(y, job.tagline, inner, UiKit.TEXT2) + 12.0
-	if ResourceLoader.exists(FACTS):
-		var told: Dictionary = (load(FACTS) as GDScript).call(&"lay", job, inner)
-		_add("facts", y, {"rows": told.rows})
-		y += float(told.tall) + 12.0
-	else:
-		y = _head(y, "능력", job.skill_icon, CardArt.accent_of(id))
-		for s in job.card_lines():
-			y = _lines(y, s, inner, UiKit.TEXT2)
-		y += 12.0
-		if job.awaken_name != "":
-			y = _head(y, "각성 · %s" % job.awaken_name, SkillIcons.awake_of(job.skill_icon), CardArt.accent_of(id))
-			for s in job.awaken_lines():
-				y = _lines(y, s, inner, UiKit.TEXT2)
-			y += 12.0
-	if not job.traits().is_empty():
-		y = _head(y, "이 직업만 고르는 증강")
-		for e: Dictionary in job.traits():
-			y = _lines(y, "%s: %s" % [e.name, e.desc], inner, UiKit.TEXT2)
-		y += 12.0
+	var told := JobFacts.lay(job, inner)
+	_add("facts", y, {"rows": told.rows})
+	y += float(told.tall) + 12.0
 	# how far he was got
-	y = _head(y, "기록")
+	_add("head", y, {"s": "기록"})
+	y += LINE_H + 4.0
 	var been := false
 	for n in range(1, Land.COUNT + 1):
 		var far := Save.job_reached(n, id)
@@ -266,9 +246,9 @@ func _meet() -> void:
 	if G.player == null:
 		return
 	for i in clampi(_hero.combo_len, 0, 6):
-		_learn(_hero.basic(G.player, i), "기본 공격", REST if i == 0 else 0.04)
+		_learn(_hero.basic(G.player, i), "평타", REST if i == 0 else 0.04)
 	var act: Variant = _hero.get(SKILL_OF[id]) if SKILL_OF.has(id) else _hero.skill(G.player)
-	_learn(act if act is Dictionary else {}, "스킬", REST)
+	_learn(act if act is Dictionary else {}, "스킬 · %s" % _hero.skill_label, REST)
 
 
 func _learn(act: Dictionary, say: String, rest: float) -> void:
@@ -527,6 +507,7 @@ func _draw_page() -> void:
 	var grade := JobDB.rarity(id)
 	UiKit.tile(self, _stage_r, Rarity.tint(grade, 0.08), UiKit.RADIUS)
 	Rarity.frame(self, _stage_r, grade, UiKit.LINE + 0.5, UiKit.RADIUS)
+	_sheet.draw_edges(self)
 	_sheet.draw_bar(self)
 	if _need_h > 0.0:
 		var x := _col.x
@@ -559,8 +540,9 @@ func _draw_tile(ci: CanvasItem, r: Rect2, id: StringName, said: PackedStringArra
 		UiKit.lock(ci, Vector2(r.end.x - 26.0, r.position.y + 26.0), 1.0, UiKit.INK)
 	if not JobDB.known(id):
 		return                              # (on its way: see tick)
-	var feet := r.position.y + (204.0 if st == HIS else 170.0)
-	CardArt.figure(ci, id, Vector2(cx + float(LEAN.get(id, 0.0)), feet - float(LIFT.get(id, 0.0))), 1.24 if st == HIS else 1.06, 0.0)
+	var tight := st == QUEST and said.size() > 2          # a quest told in three lines: he makes room for the third
+	var feet := r.position.y + (204.0 if st == HIS else 146.0 if tight else 170.0)
+	CardArt.figure(ci, id, Vector2(cx + float(LEAN.get(id, 0.0)), feet - float(LIFT.get(id, 0.0))), 1.24 if st == HIS else 0.9 if tight else 1.06, 0.0)
 	UiKit.text(ci, cx, feet + 20.0, JobDB.name_of(id), UiKit.T_BODY, UiKit.INK, false, UiKit.C)
 	var y := feet + 58.0
 	match st:
@@ -604,11 +586,9 @@ func _draw_words(ci: CanvasItem) -> void:
 			"text":
 				UiKit.text(ci, x + float(row.x), y, String(row.s), UiKit.T_CAP, row.col, false)
 			"facts":
-				(load(FACTS) as GDScript).call(&"draw", ci, row.rows, x, y, right - x)
+				JobFacts.draw(ci, row.rows, x, y, right - x)
 			"head":
 				UiKit.text(ci, x, y, String(row.s), UiKit.T_CAP, UiKit.INK, true)
-				if StringName(row.icon) != &"":
-					SkillIcons.draw(ci, StringName(row.icon), Rect2(right - 44.0, y - 10.0, 44.0, 44.0), row.accent)
 			"num":
 				UiKit.text(ci, x, y, String(row.s), UiKit.T_CAP, UiKit.TEXT2, false)
 				UiKit.text(ci, right, y, String(row.v), UiKit.T_CAP, UiKit.INK, false, UiKit.R)

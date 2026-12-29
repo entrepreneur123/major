@@ -561,14 +561,14 @@ func facts() -> Array[Dictionary]:
 		fact("스킬", skill_label, "바이러스에 걸린 적을 모두 멈춰 세우고 친다. 많이 쌓인 적일수록 아프다. 걸린 적이 없으면 가까운 %s 명." % cnt(SK_FEW),
 			[["기본 피해", pct(SK_MULT), "skill"], ["바이러스 하나마다", "+" + pct(SK_PER)], ["멈추는 시간", sec(SK_STOP)], ["쿨타임", sec(skill_cd), "cd"]]),
 		fact("각성", awaken_name, "화면이 하나 더 열려 커서가 하나씩 더 나간다. 멈춘 채 쓰러진 적은 터진다.",
-			gain_nums(awake_gain, awake_heal) + [["둘째 화면의 커서", pct(AW_SIDE)], ["멈추는 시간", sec(AW_STOP)], ["터지는 피해", pct(AW_BURST)], ["터지는 넓이", share(AW_BURST_R)]]),
+			gain_nums(awake_gain, awake_heal) + [["더 나가는 커서", "평타의 " + pct(AW_SIDE)], ["멈추는 시간", sec(AW_STOP)], ["터지는 피해", pct(AW_BURST)], ["터지는 넓이", span(AW_BURST_R)]]),
 		fact("강점", "", "화면에 흩어진 적을 한꺼번에 멈춘다. 적이 많을수록 바이러스가 빨리 퍼진다."),
 		fact("약점", "", "몸이 약하다. 적이 하나뿐이면 옮길 곳이 없고, 처음 몇 초는 힘이 안 난다."),
 	]
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 커서를 쏜다. 세 번째는 두 번 누르기", "특성 · 바이러스: 하나당 피해 +%s, 죽으면 옮는다" % pct(V_DMG), "스킬 · 강제 종료: 감염된 적을 모두 멈춘다"]
+	return ["평타: 커서를 쏜다. 세 번째는 두 번 누르기", "특성 · 바이러스: 하나당 피해 +%s, 쓰러지면 옮는다" % pct(V_DMG), "스킬 · 강제 종료: 바이러스에 걸린 적을 모두 멈춘다"]
 
 
 func awaken_lines() -> Array[String]:
@@ -1044,7 +1044,7 @@ func traits() -> Array[Dictionary]:
 		{"id": &"double", "name": "두 배로 심기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "두 번 누르기가 바이러스를 %s개씩 심는다" % str(TR_DOUBLE), "detail": "세 번째 평타의 커서 둘이 각각 %s개씩, 그때 열리는 창도 둘레의 적에게 %s개씩 심는다." % [str(TR_DOUBLE), str(TR_DOUBLE)]},
 		{"id": &"weak", "name": "힘 빠진 적", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "감염된 적이 주는 피해가 %s 준다" % pct(TR_WEAK), "detail": "보스도 약해지고, 이미 준비하던 공격도 약해진다."},
+			"desc": "바이러스에 걸린 적이 주는 피해가 %s 준다" % pct(TR_WEAK), "detail": "보스도 약해지고, 이미 준비하던 공격도 약해진다."},
 		{"id": &"haste", "name": "옮으면 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "바이러스가 옮을 때마다 스킬 쿨타임 -%s" % sec(TR_CD), "detail": "바이러스를 받은 적 한 명마다 센다. 두 명이면 %s, 특성 '셋에게 옮기기'가 있으면 %s까지 준다." % [sec(TR_CD * V_JUMP), sec(TR_CD * TR_JUMP)]},
 		{"id": &"bounce", "name": "튕기는 커서", "group": "공", "build": "평타", "rarity": Rarity.RARE,

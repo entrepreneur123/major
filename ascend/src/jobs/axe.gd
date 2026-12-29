@@ -608,11 +608,11 @@ func facts() -> Array[Dictionary]:
 		fact("특성", "처형", "맞고 체력이 조금 남은 적은 그 자리에서 쓰러진다. 정예와 보스는 안 된다.",
 			[["쓰러뜨리는 체력", pct(LINE_AT) + " 이하", "t_line"], ["처형한 뒤 다음 평타", "피해 +" + pct(HOT), "t_hot"]]),
 		fact("스킬", skill_label, "뛰어올라 도끼로 땅을 찍는다. 둥글게 맞은 적이 모두 기절한다.",
-			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["처형하면", "쿨타임 -" + sec(SK_BACK)], ["찍는 넓이", share(SK_R)], ["기절", sec(SK_STUN)]]),
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["처형하면", "쿨타임 -" + sec(SK_BACK)], ["찍는 넓이", span(SK_R)], ["기절", sec(SK_STUN)]]),
 		fact("각성", awaken_name, "도끼날이 둘이 되어 휘두르기가 되돌아오며 또 벤다. 스킬은 앞으로 가며 세 번 찍는다.",
 			gain_nums(awake_gain, awake_heal) + [["쓰러뜨리는 체력", pct(LINE_AWAKE) + " 이하", "t_line2"], ["넓게 휘두르기", "%s + %s" % [pct(MULT[1]), pct(BACK_MULT)], "a_b2"], ["스킬 세 번", "한 번에 " + pct(SK3_MULT)]]),
-		fact("강점", "", "약해진 적을 바로 끝낸다. 체력이 많은 적일수록 마지막 몫을 크게 아낀다."),
-		fact("약점", "", "손이 가장 느리다. 한 번 헛치면 그동안 맞는다."),
+		fact("강점", "", "약해진 적을 바로 쓰러뜨린다. 체력이 많은 적일수록 덜 때려도 된다."),
+		fact("약점", "", "손이 느리다. 한 번 헛치면 그동안 맞는다."),
 	]
 
 

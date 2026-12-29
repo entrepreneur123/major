@@ -1538,17 +1538,17 @@ func on_trait(p: Player, trait_id: StringName) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"wonsim", "kind": "trait", "name": "원심력", "desc": "연속 타격마다 피해 +%s. 최대 +%s." % [pct(LEG_MOM_STEP), pct(LEG_MOM_STEP * LEG_MOM_MAX)],
+			"id": &"wonsim", "kind": "trait", "name": "원심력", "desc": "연속 타격마다 피해 +%s, 최대 +%s" % [pct(LEG_MOM_STEP), pct(LEG_MOM_STEP * LEG_MOM_MAX)],
 			"detail": "적을 하나 칠 때마다 쌓이고, 여럿을 치면 그 수만큼 쌓인다. 평타, 스킬, 유산 스킬, 달리며 베기를 센다. 맞아도 줄지 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"wonsim"),
 		},
 		{
-			"id": &"sweep", "kind": "basic", "name": "사슬 휩쓸기", "desc": "평타 4번마다 사슬이 주변을 쓴다. %s." % pct(LEG_SWEEP_MULT),
+			"id": &"sweep", "kind": "basic", "name": "사슬 휩쓸기", "desc": "평타 4번마다 사슬이 주변을 쓴다. %s" % pct(LEG_SWEEP_MULT),
 			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 화면 폭의 1/5쯤 안의 적이 맞고, 바깥쪽 3분의 1쯤에서 맞으면 피해가 %s배다." % num(TIP_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"sweep"),
 		},
 		{
-			"id": &"storm", "kind": "skill", "name": "쇠사슬 폭풍", "desc": "끌어모아 내려찍기 %s + 띄우기. 쿨타임 %s." % [pct(LEG_STORM_MULT), sec(LEG_STORM_CD)],
+			"id": &"storm", "kind": "skill", "name": "쇠사슬 폭풍", "desc": "끌어모아 내려찍기 %s + 띄우기. 쿨타임 %s" % [pct(LEG_STORM_MULT), sec(LEG_STORM_CD)],
 			"detail": "화면 폭의 1/3쯤 안의 적을 끌어오며 25%%씩 세 번, 끝에 내려찍어 %s를 준다." % pct(LEG_STORM_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"storm"),
 		},

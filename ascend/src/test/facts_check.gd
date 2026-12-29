@@ -15,7 +15,10 @@ const AT_SKILL := {"chain": 100.0, "mage": 200.0, "archer": 200.0, "medic": 150.
 	"cook": 80.0, "boxer": 60.0, "fireman": 120.0, "driver": 160.0}
 
 ## What a strength or a weakness calls the most of all jobs: [what, +1 the most / -1 the least], one for every "가장" in the two lines.
-const MOST := {"ninja": [["move", 1.0], ["max_hp", -1.0]], "axe": [["blow", 1.0]]}
+const MOST := {"ninja": [["move", 1.0], ["max_hp", -1.0]]}
+## The radius behind every row that tells how wide something round is ("... 넓이"), in the order of the page: it says twice that.
+const WIDE := {"axe": ["SK_R"], "carp": ["WAKE_R"], "fireman": ["RING_R"], "fisher": ["FISH_R", "NET_R", "AW_FISH_R"], "hacker": ["AW_BURST_R"],
+	"mage": ["SK_R", "mage_fire:SK_R", "mage_ice:SK_R"], "medic": ["SK_R", "POISON_R"], "ninja": ["POP_R"], "pirate": ["YUPOK_R", "KEG_R"]}
 ## Numbers the lines of the limits (CardLimits, typed there) repeat: row -> [the script that holds them, the constants whose percentage
 ## must stand in that row].
 const LIMIT_NUMS := {
@@ -24,6 +27,9 @@ const LIMIT_NUMS := {
 	"awaken:mage:fire": ["mage_fire", "SK_MULT", "SPLASH"], "awaken:mage:ice": ["mage_ice", "SK_MULT", "BOLT_MULT"], "awaken:mage:bolt": ["mage_bolt", "BOLT_MULT", "JUMP_FALL"],
 }
 
+var _loose: PackedStringArray = []        # rows with a number nobody measures
+var _blows := 0.0                         # what the blows of one round came to, in attacks
+var _took := 0.0                          # ... and the seconds it took
 var number := RegEx.create_from_string("[0-9]+(\\.[0-9]+)?")
 
 
@@ -53,9 +59,15 @@ func _facts() -> void:
 			yes("facts", "%s | %s" % [n[0], n[1]], String(n[0]).length() <= 14 and String(n[1]).length() <= 26 and latin.search(String(n[0]) + String(n[1])) == null)
 			if n.size() > 2:
 				await _claim(k, n)
+			elif number.search(String(n[1])) != null:
+				_loose.append("%s %s" % [n[0], n[1]])
 	for k in KINDS:
 		yes("facts", "says something of: " + k, seen.has(k))
+	print("FACTS_UNMEASURED %s %d: %s" % [job_id(), _loose.size(), " · ".join(_loose)])
 	_most(j)
+	_wide(j)
+	_firm_lines()
+	await _firm_rule()
 	for key: String in LIMIT_NUMS:
 		if key.begins_with("awaken:%s" % job_id()):
 			var row: Array = LIMIT_NUMS[key]
@@ -74,23 +86,74 @@ func _most(j: Job) -> void:
 	var claims: Array = MOST.get(job_id(), [])
 	yes("facts", "calls itself the most %d times, %d of them looked up" % [said, claims.size()], said == claims.size())
 	for c: Array in claims:
-		var mine := _measure(j, String(c[0]))
+		var mine := float(j.base_stats[c[0]])
 		for id in JobDB.PLAYABLE:
 			if String(id) != job_id():
-				var other := _measure(JobDB.create(id), String(c[0]))
+				var other := float(JobDB.create(id).base_stats[c[0]])
 				yes("facts", "%s: %.3f against %.3f of %s" % [c[0], mine, other, id], (mine - other) * float(c[1]) > 0.0)
 
 
-## A job's own stat, or the seconds one of its blows takes ("blow").
-func _measure(j: Job, what: String) -> float:
-	if what != "blow":
-		return float(j.base_stats[what])
-	var c: Dictionary = j.get_script().get_script_constant_map()
-	var sum := 0.0
-	var d: Array = c.get("DUR", c.get("B_DUR", c.get("S_DUR", c.get("B_LEN", []))))
-	for x: float in d:
-		sum += x / (60.0 if c.has("B_LEN") else 1.0)
-	return sum / float(maxi(d.size(), 1)) / float(j.base_stats.aspd)
+func _wide(j: Job) -> void:
+	var want: Array = WIDE.get(job_id(), [])
+	var n := 0
+	for row: Dictionary in j.facts():
+		for num: Array in row.nums:
+			if not (String(num[0]).ends_with("넓이") and String(num[1]).begins_with("화면 폭")):
+				continue
+			if n < want.size():
+				var at := String(want[n]).split(":")
+				var r := float((load("res://src/jobs/%s.gd" % (at[0] if at.size() > 1 else job_id())) as GDScript).get_script_constant_map()[at[-1]])
+				check("facts", "%s %s: %s, from edge to edge" % [row.name, num[0], num[1]], _first(String(num[1])), r * 2.0 / Cfg.ARENA_W, 0.006)
+			n += 1
+	check("facts", "rows that say how wide", float(want.size()), float(n))
+
+
+## Whatever tells for how long 큰형님, 씨름꾼 or a boss is stunned also says how often that can break off what they are about to do, and
+## says it in the one line CardLimits has for it.
+func _firm_lines() -> void:
+	var timed := RegEx.create_from_string("(보스|큰형님|씨름꾼)[^\"]*(초|절반|배)[^\"]*(기절|멈춘다|멈추고|묶인다|언다)|보스는 0[.0-9]+초만")
+	for key: String in CardLimits.TEXT:
+		var its := key.split(":")
+		if its.size() < 2 or its[1] != job_id() or its[0] in ["stat", "prism"]:
+			continue
+		var typed := false
+		var stuns := false
+		for s: String in CardLimits.TEXT[key]:
+			typed = typed or s.contains("한 번만 끊긴다")
+			stuns = stuns or timed.search(s) != null
+		var said := CardLimits.of(key).any(func(s: String) -> bool: return s.contains(CardLimits.FIRM_LINE))
+		yes("facts", "%s: %s" % [key, "stuns the strong ones, and says how often" if stuns else "no word typed about it"], not typed and (said or not stuns))
+
+
+## ... and it is so: 큰형님 is about to strike, and what this job stuns with breaks that off once, not twice in a row. (The home run does
+## not lift 큰형님: there it is the leader of a boss round.)
+func _firm_rule() -> void:
+	var key := "job:%s" % job_id()
+	if not (key in CardLimits.STUNS or key in CardLimits.STUNS_NO_BOSS):
+		return
+	fresh()
+	hold_hero = true
+	var boss := job_id() == &"batter"
+	var e := post(HOME + Vector2(float(AT.get(job_id(), p.engage_reach() * 0.75)), 0.0), &"grunt" if boss else &"brute")
+	e.is_champ = boss
+	var by_skill := false
+	for n in 2:
+		e.warn_circle(e.position, 40.0, 60.0, 1.0)
+		for i in JobDB.create(p.job.id).combo_len:
+			if e.warning() and not by_skill and (n == 0 or G.t < e.firm_until - 1.5):
+				if job_id() == &"magic":
+					_next(MagicLook.HEART)
+				await swing(i)
+				await run(0.3)
+		if e.warning() and (n == 0 or by_skill):
+			by_skill = true
+			p.cd_skill.reset()
+			await cast()
+			await finish()
+			await run(0.8)
+		yes("facts", "%s about to strike, %s: %s" % ["a boss" if boss else "큰형님", "the skill" if by_skill else "blow after blow",
+			"it comes to nothing" if n == 0 else "it stays, %.1f s after the first" % (Enemy.FIRM_TIME - e.firm_until + G.t)],
+			e.warning() == (n == 1) and (n == 0 or G.t < e.firm_until))
 
 
 ## One value that says it can be measured.
@@ -126,9 +189,14 @@ func _claim(kind: String, n: Array) -> void:
 			want = Job.worth(said)
 			tol = 0.03                    # (a trait that grows from blow to blow has put its few percent on the later ones)
 			got = await _blow(int(what.right(1)) - 1, awake)
+			_blows += 0.0 if awake else got
 		"round":
 			got = await _round()
+			_took = got
 			tol = 0.05
+		"dps":                            # (the magician's cards do something else every time: his blows are not measured one by one)
+			got = _blows * p.stats.get_stat(&"atk") / _took if _blows > 0.0 else want
+			tol = 0.06
 		"skill":
 			want = Job.worth(said)
 			tol = 0.03
@@ -188,9 +256,10 @@ func _skill(awake: bool) -> float:
 	return _sum(e, &"skill")
 
 
-## Seconds a round of the combo takes at attack speed 1 (what makes him faster on the way is taken out again).
+## Seconds a round of the combo takes (what makes him faster on the way is taken out again).
 func _round() -> float:
 	fresh()
+	var own := p.stats.get_stat(&"aspd")
 	hold_hero = true
 	post(HOME + Vector2(float(AT.get(job_id(), p.engage_reach() * 0.75)), 0.0))
 	auto()
@@ -211,7 +280,7 @@ func _round() -> float:
 			if G.args.has("kit-say"):
 				print("ROUND %d %s t=%.3f dur=%.3f aspd=%.2f sum=%.3f" % [n, p.act.get("id"), G.t, p.act_dur, p.stats.get_stat(&"aspd"), sum])
 		if n >= 1 and n <= turns * p.job.combo_len:
-			sum += (G.t - was) * p.stats.get_stat(&"aspd")
+			sum += (G.t - was) * p.stats.get_stat(&"aspd") / own
 		was = G.t
 	return sum / float(turns)
 
@@ -589,16 +658,21 @@ func _carp_t_mend() -> float:
 	return await _stands(true) - await _stands(false)
 
 
-## The next card is this one, thrown at a body with another one beside it.
+## The next card is this one.
+func _next(f: int) -> void:
+	for n in range(1, 4000):
+		if Magic._face_of(p.job.get(&"_seed"), n) == f:
+			p.job.call(&"_set_dealt", float(n))
+			return
+
+
+## ... thrown at a body with another one beside it.
 func _face(f: int) -> void:
 	fresh()
 	hold_hero = true
 	post(HOME + Vector2(180.0, 0.0))
 	post(HOME + Vector2(210.0, 40.0))
-	for n in range(1, 4000):
-		if Magic._face_of(p.job.get(&"_seed"), n) == f:
-			p.job.call(&"_set_dealt", float(n))
-			break
+	_next(f)
 	await swing(0)
 	await run(0.8)
 
