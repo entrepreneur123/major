@@ -1,7 +1,8 @@
 extends Node
 ## Dev tool: one picture of every screen of the game, in one short run (the lettering, the panels, what runs out of its room).
 ##   RES=1080x2400 run.sh 300 --gfx -- --nosave --fixed --play --bot --botui --invincible --stage=12 --job=knight --seed=3 --tool=screens --sc-dir=DIR
-##   --sc-only=LIST    title,title2,title2_shut,title3,settings,terms,crown,skins,foes,foe,jobs,job,cards,card,face,fight,clear,hand,hand_page,pause,page,awaken,result,result_end
+##   --sc-only=LIST    title,title2,title2_shut,title3,settings,terms,crown,skins,foes,foe,jobs,job,cards,card,face,fight,clear,hand,hand_page,pause,page,awaken,result,result_end,
+##                     p_jobs,p_job,p_quests,p_quests1,p_quests2,p_shop,p_chars,p_gems,p_season,p_rank,p_account,p_slots
 ##   --sc-foe=KIND --sc-job=ID    whose page of the codex (default brute, knight)
 
 var _dir := ""
@@ -171,6 +172,15 @@ func _main() -> void:
 	await _codex(1, "foes", "foe", foe)
 	await _codex(0, "jobs", "job", JobDB.by_grade().find(StringName(String(G.args.get("sc-job", "knight")))))      # (the order of its list)
 	await _codex(2, "cards", "card", 0)
+	# (the pages of the account: whose they are is what the save says; --nosave = a new player's)
+	for p: Array in [["p_jobs", &"jobs", {}], ["p_job", &"jobs", {"id": StringName(String(G.args.get("sc-job", "medic")))}], ["p_quests", &"quests", {}], ["p_quests1", &"quests", {"tab": 1}],
+			["p_quests2", &"quests", {"tab": 2}], ["p_shop", &"shop", {}], ["p_chars", &"shop", {"tab": &"chars"}], ["p_gems", &"shop", {"tab": &"gems"}], ["p_season", &"season", {}],
+			["p_rank", &"rank", {}], ["p_account", &"account", {}], ["p_slots", &"slots", {}]]:
+		if _want(p[0]):
+			G.ui.open_page(p[1], p[2])
+			await _wait(0.9)
+			await _pic(p[0], 24)
+			G.ui.close_screen()
 	if _want("skins"):
 		G.ui.open_skins()
 		await _wait(1.0)

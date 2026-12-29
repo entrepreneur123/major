@@ -1739,7 +1739,7 @@ func set_stage(n: int) -> void:
 	heat = Land.heat_at(n)
 	backdrop.queue_redraw()
 	arena.queue_redraw()
-	ground.lay(Land.cur if n > 0 else 0, n > 0 and Cfg.is_boss_stage(n))
+	ground.lay(Land.cur if n > 0 else 0)
 
 
 ## Everything on the ground that changes: information only. Drawn by the Fx ground layer every frame.

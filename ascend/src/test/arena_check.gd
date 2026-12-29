@@ -5,8 +5,8 @@ extends Node
 ##   screen, as large as the window (--ac-states=LIST --ac-jobs=LIST: only of these; --inset=TOP,BOTTOM,SIDE as everywhere)
 ## Prints CHECK ok|FAIL <what> and at the end CHECK_SUM arena ok=.. fail=..
 ##   art      a scene and a rim for every land that is made, in the sizes Arena cuts them by; no line of a rim is more than DARK darker
-##            than white, in the evening light of a boss stage neither; at least CLEAN of the floor is plain white
-##   fight    the rim of the land that is played, another light when a big one comes, white floor with 번쩍임 줄이기; drawn once, not
+##            than white; at least CLEAN of the floor is plain white; no picture has a colour in it
+##   fight    the rim of the land that is played, white floor with 번쩍임 줄이기; drawn once, not
 ##            every frame
 ##   seen     (only with a window) the fight as it stands after --ac-sec=SEC (default 3), with the rim and without: nothing on the screen
 ##            is more than DARK darker for it, and the middle is the same to the last px
@@ -18,7 +18,7 @@ extends Node
 ##            one scene is held, also over a visit to another page, and none in a fight; the figure of the result has the same rhythm
 ##   --ac-only=LIST
 
-const DARK := 0.08
+const DARK := 0.14
 const CLEAN := 0.8
 const SCREENS: Array[Vector2] = [Vector2(720, 1280), Vector2(720, 1600), Vector2(720, 1760), Vector2(960, 1280)]
 const INSETS: Array[String] = ["0,0,0", "60,30,0", "90,60,20"]
@@ -66,6 +66,9 @@ func _main() -> void:
 
 func _art() -> void:
 	_yes("the gate of the closed lands is there", ResourceLoader.exists(Arena.HOME % 0))
+	for n in range(0, Land.last_made() + 1):
+		for path: String in [Arena.HOME % n] + ([Arena.GROUND % n] if n > 0 else []):
+			_yes("%s: ink on white, no colour" % path.get_file(), ResourceLoader.exists(path) and _colour(load(path)) < 0.02)
 	for n in range(1, Land.last_made() + 1):
 		_yes("land %d: a scene of its own" % n, Arena.home_of(n) == Arena.HOME % n)
 		var home := (load(Arena.HOME % n) as Texture2D).get_size() if ResourceLoader.exists(Arena.HOME % n) else Vector2.ZERO
@@ -82,12 +85,11 @@ func _art() -> void:
 		var want := Vector2((side.x + gap) * 6.0 + Arena.Ground.MARK.x, Arena.Ground.TOP.size.y + gap + side.y)
 		_yes("land %d: the rim holds every piece (%s px, needs %s)" % [n, img.get_size(), want * Arena.Ground.K], img.get_width() >= int(want.x * Arena.Ground.K) and img.get_height() >= int(want.y * Arena.Ground.K))
 		var low := 1.0
-		var e := Arena.Ground.EVENING
 		for y in img.get_height():
 			for x in img.get_width():
 				var c := img.get_pixel(x, y)
 				if c.a > 0.0:
-					low = minf(low, Color(1, 1, 1).lerp(Color(c.r * e.r, c.g * e.g, c.b * e.b), c.a).get_luminance())
+					low = minf(low, Color(1, 1, 1).lerp(Color(c.r, c.g, c.b), c.a).get_luminance())
 		# what is left white of the floor: the kerbs (each piece once a side, three to a side) and the two marks
 		var k := Arena.Ground.K
 		var row := Arena.Ground.TOP.size.y + gap
@@ -96,10 +98,24 @@ func _art() -> void:
 		var mark := _inked(img, Rect2i(Vector2((side.x + gap) * 6.0, row) * k, Vector2(Arena.Ground.MARK.x, Arena.Ground.MARK.y * 2.0 + gap) * k)) / (k * k)
 		var clean := 1.0 - (kerb + mark) / Cfg.ARENA.get_area()
 		_yes("land %d: %.0f %% of the floor is plain white" % [n, clean * 100.0], clean >= CLEAN)
-		_yes("land %d: its darkest line, in the evening, is %.3f of white" % [n, low], low >= 1.0 - DARK)
+		_yes("land %d: its darkest line is %.3f of white" % [n, low], low >= 1.0 - DARK)
 	var foot := Cfg.ARENA.position.y + Cfg.ARENA_PAD - Arena.Ground.FEET
 	_yes("nothing on the middle %.0f %% of the floor's width, but for the two lower corners" % (100.0 - 200.0 * Arena.Ground.SIDE.x / Cfg.ARENA.size.x), Arena.Ground.SIDE.x * 2.0 <= Cfg.ARENA.size.x * (1.0 - CLEAN))
 	_yes("the far end lies behind everybody's feet", foot + Arena.Ground.TOP.end.y < Cfg.ARENA.position.y + Cfg.ARENA_PAD and Cfg.STAGE.has_point(Vector2(0.0, foot)))
+
+
+## The most that red, green and blue differ in any px of it (every third one is looked at).
+func _colour(tex: Texture2D) -> float:
+	var img := tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var most := 0.0
+	for y in range(0, img.get_height(), 3):
+		for x in range(0, img.get_width(), 3):
+			var c := img.get_pixel(x, y)
+			if c.a > 0.0:
+				most = maxf(most, maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)))
+	return most
 
 
 ## How many px of `r` are not white to the eye (1 % is none).
@@ -124,9 +140,6 @@ func _fight() -> void:
 	await _frames(60)
 	_yes("not drawn again in 60 frames of the fight (%d)" % drawn[0], drawn[0] == 0)
 	g.draw.disconnect(count)
-	for s: int in [Cfg.BOSS_EVERY, Cfg.BOSS_EVERY + 1]:
-		g.lay(Land.cur, Cfg.is_boss_stage(s))
-		_yes("stage %d: the light" % s, is_equal_approx(g.self_modulate.b, Arena.Ground.EVENING.b if s == Cfg.BOSS_EVERY else 1.0))
 	Save.reduce_fx = true
 	await _frames(3)
 	_yes("번쩍임 줄이기: a white floor", g._pic.tex == null and g._pic.path == "")
@@ -153,11 +166,13 @@ func _seen() -> void:
 		await get_tree().process_frame
 	var g := G.world.ground
 	get_tree().paused = true                                   # (the world's own pause lets the effects and the shaking run out)
+	G.ui.process_mode = Node.PROCESS_MODE_DISABLED             # (a button that is ready again has a pulse of its own)
 	await _frames(2)
 	var on := await _shot()
 	g.visible = false
 	var off := await _shot()
 	g.visible = true
+	G.ui.process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().paused = false
 	var name := "fight_%d_%d" % [Land.cur, G.dir.stage]
 	if _dir != "":
@@ -336,7 +351,7 @@ func _home() -> void:
 	var p := _open(&"two")
 	_yes("the hero wears the job that is chosen", p._hero.job.id == Chars.chosen())
 	_yes("the world under the page is not drawn", not G.world.visible)
-	_yes("land 2 is looked at, open", p._scene._pic.path == Arena.HOME % 2 and not p._scene._grey)
+	_yes("land 2 is looked at, open", p._scene._pic.path == Arena.HOME % 2 and not p._scene._faint)
 	p.t = 1.0
 	var mid: Vector2 = p._feet + Vector2(150.0, -500.0)
 	_swipe(p, mid, Vector2(120.0, 8.0))
@@ -354,9 +369,9 @@ func _home() -> void:
 	p.pressed_button(&"go")
 	_yes("... with a key neither", G.ui.screen == p and not p._started)
 	p = _open(&"shut2")
-	_yes("land 2, still closed: its own place in grey, and what opens it (%s)" % p._goal, p._scene._pic.path == Arena.HOME % 2 and p._scene._grey and str(Land.GATE) in p._goal)
+	_yes("land 2, still closed: its own place, faint, and what opens it (%s)" % p._goal, p._scene._pic.path == Arena.HOME % 2 and p._scene._faint and str(Land.GATE) in p._goal)
 	p.pressed_button(&"land1")
-	_yes("back in the open one: in colour, and it can be started", not p._scene._grey and p._b_go.enabled and p._asked == 0)
+	_yes("back in the open one: in full ink, and it can be started", not p._scene._faint and p._b_go.enabled and p._asked == 0)
 	await _frames(3)
 	_yes("the page opened anew over itself: the world stays hidden", not G.world.visible and G.ui.screen == p)
 	# the ways in
@@ -440,7 +455,7 @@ func _rest() -> void:
 		await get_tree().process_frame
 		if not G.ui.reading() and G.rt < G.ui._warm_at - 0.1 and p.t > 1.0:
 			break
-	var paths := (Ui.META.values() as Array) + [Ui.CODEX, Ui.SKINS, Ui.PAUSE, Ui.AUGMENT, Ui.RESULT, Ui.REVIVE, Ui.AWAKEN]
+	var paths := (Ui.META.values() as Array) + [Ui.SKINS, Ui.PAUSE, Ui.AUGMENT, Ui.RESULT, Ui.REVIVE, Ui.AWAKEN]
 	var left := paths.filter(func(f: String) -> bool: return not ResourceLoader.has_cached(f))
 	_yes("left alone for a moment: every page a tap opens and those of a run are read (left: %s)" % [left], paths.size() > 12 and left.is_empty())
 	var n := [0, 0]

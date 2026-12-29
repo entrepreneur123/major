@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """gen_arena.py [land ...]     draws the places of the lands: the scene of the home screen and the rim of the ground in a fight.
 
-    tools/fx/places.py  ->  assets/arena/home<land>.png      the whole place in colour (home0: the gate of every land that is not made yet)
+    tools/fx/places.py  ->  assets/arena/home<land>.png      the whole place, ink on white (home0: the gate of every land that is not made yet)
                             assets/arena/ground<land>.png    its pieces for the fight: far end, both sides, two marks
 Where the pieces lie in ground<land>.png stands in src/game/arena.gd (Ground), in world px times K_GROUND, in the order they are laid
 here: the far end on top, under it the left side and the right side in three lengths each, then the two marks.

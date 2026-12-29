@@ -1,5 +1,5 @@
 extends UiScreen
-## Home. The hero stands in the land he fights in next: the whole place in colour (Arena.Scene), he large in the middle of it, in the
+## Home. The hero stands in the land he fights in next: the whole place, ink on white (Arena.Scene), he large in the middle of it, in the
 ## hat and with the weapon of the job that is chosen (HomeHero). Round him lies what a player wants before a run, the small and
 ## seldom things above, everything else where the thumb rests:
 ##
@@ -15,7 +15,7 @@ extends UiScreen
 ##      -----------------------------------------------     than one: the page of the slots asks which
 ##       퀘스트  상점  시즌  랭킹  꾸미기  도감               the pages, one picture each
 ##
-## A CLOSED LAND can be looked at too: grey, or the one gate of all the lands that are not made yet. No new run starts there.
+## A CLOSED LAND can be looked at too: faint, or the one gate of all the lands that are not made yet. No new run starts there.
 ## Without a saved run the two buttons are one, 시작, or, in a land that was finished once, the two places it may be started at.
 ## 설정 is a small sheet over the page (소리, 진동, 번쩍임 줄이기, 절전, the two skill buttons' order, and the way to AppInfo).
 ## Android back closes a sheet; on the page itself it says so first, and a second one leaves the app.
@@ -45,7 +45,7 @@ const SEG_GAP := 10.0
 const SWIPE := 64.0              # a finger that goes so far to the side over the place turns to the next land
 const ROW_H := UiKit.TOUCH       # a switch's row in 설정 (no lower: the one above would take its touches)
 const PAD := 28.0
-const MUTED := 0.66              # small print on the coloured ground: ink, but less of it
+const MUTED := 0.66              # small print on the ground of the place: ink, but less of it
 const LEAVE := "한 번 더 누르면 게임을 끝냅니다"
 const LEAVE_T := 2.0             # s: so soon after the first back the second one is meant
 
