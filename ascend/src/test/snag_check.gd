@@ -2,13 +2,16 @@ extends Node
 ## Dev tool: WHAT STANDS IN HIS WAY AND WHAT HURTS BY TOUCH, on the real world: Snag, Enemy.thorn_*, and the eight kinds that live by them.
 ##   run.sh 200 --headless -- --play --nosave --fixed --seed=1 --stage=5 --job=chain --tool=snag_check [--sc=fox,web] [--sc-all]
 ## Prints CHECK ok|FAIL <row> | <what>   and at the end   CHECK_SUM snag ok=.. fail=..
-##   wall    he stops at it, leans on it and it falls after `hold` seconds of pushing; let go it forgets; three swings bring it down
+##   wall    he stops at it, leans on it and it falls after `hold` seconds of pushing; let go it forgets; three swings bring it down, however
+##           slowly they come and wherever on it they land
+##   blow    whatever his job, his own blows at somebody behind it bring it down at the second or the third (what the 도감 says)
 ##   web     he walks at SLOW of his pace in it and tears it by walking, not by standing
 ##   wet     on a wet floor he starts and stops late, and nothing else
 ##   touch   what hurts by touch hurts once every THORN_GAP seconds at most, holds nobody, and never more than THORNS_MOST are about
 ##   law     Escape knows all of it: a wall takes ways out, a body that burns takes ways out, a ring with something coming down in it is refused
 ##   save    what stands there is there again, as far gone as it was
 ##   big     every one of them as a 두목 (1.5 times as big) and as a 강철 elite: it goes through its whole routine, and what burns of it grows with it
+##   break   stunned in the middle of its work it does not begin again at once, and what it has put down it does not put down again sooner
 ##   still   who only stands there is hurt by each of them, and who sticks to one does not keep it from what it does
 ##   and each kind by its name: that it does what its text in the 도감 says, with the numbers that stand there
 
@@ -43,7 +46,7 @@ func _main() -> void:
 	var only := String(G.args.get("sc", ""))
 	for row: Array in [["wall", _wall], ["web", _web], ["wet", _wet], ["touch", _touch], ["law", _law], ["save", _save], ["drum", _drum],
 			["mop", _mop], ["copycat", _copycat], ["tape", _tape], ["porcupine", _porcupine], ["beaver", _beaver], ["spider", _spider], ["fox", _fox],
-			["still", _still], ["big", _big]]:
+			["break", _break], ["still", _still], ["big", _big], ["blow", _blow]]:
 		if only != "" and not String(row[0]) in only.split(","):
 			continue
 		await _clean()
@@ -144,6 +147,28 @@ func _wall() -> void:
 		_w.strike_circle(Vector2(0.0, 90.0), 60.0, Hit.make(&"basic", 1.0))
 		await _go(0.6)
 	_yes("wall", "one that holds .8 s falls at the third swing (%d)" % n, n == 3)
+	await _clean()
+	s = _bar(60.0, 0.55)
+	_w.strike_circle(Vector2(0.0, 90.0), 60.0, Hit.make(&"basic", 1.0))
+	await _go(4.0)
+	var once := _stands(s)
+	_w.strike_circle(Vector2(0.0, 90.0), 60.0, Hit.make(&"basic", 1.0))
+	_yes("wall", "what a blow has done stays: the second, 4 s later, brings one that holds .55 s down", once and not _stands(s))
+	await _clean()
+	s = _bar(60.0, 0.55)
+	var one := Hit.make(&"basic", 1.0)
+	one.swing_id = 7
+	for i in 4:
+		_w.strike_circle(Vector2(0.0, 90.0), 60.0, one)
+		await _go(0.15)
+	_yes("wall", "one swing is one blow, however often it strikes on its way (%.1f)" % s.beaten, _stands(s) and is_equal_approx(s.beaten, Snag.BLOW))
+	var missed := 0
+	for i in 40:
+		await _clean()
+		s = Snag.put(_w, {"kind": Snag.WALL, "by": &"tape", "c": Vector2.ZERO, "r": 130.0, "a0": 0.4, "sweep": 4.7, "half": 6.0, "hold": 0.1}, 60.0, PackedVector2Array([Vector2.ZERO]))
+		_w.strike_circle(Mx.dir(0.4 + 4.7 * float(i) / 39.0) * 122.0, 16.0, Hit.make(&"basic", 1.0))
+		missed += 1 if _stands(s) else 0
+	_yes("wall", "a small swing finds a ring wherever it lands on it (%d of 40 did not)" % missed, missed == 0)
 	await _clean()
 	s = _bar(1.0)
 	t = await _until(func() -> bool: return _w.snags.is_empty(), 3.0)
@@ -264,7 +289,8 @@ func _law() -> void:
 
 func _save() -> void:
 	var a := _bar(9.0, 0.8)
-	a.leant = 0.3
+	a.leant = 0.5
+	a.beaten = 0.3
 	var b := Snag.put(_w, {"kind": Snag.WALL, "by": &"tape", "c": Vector2(40.0, 90.0), "r": 130.0, "a0": 1.0, "sweep": 3.0, "half": 6.0, "hold": 0.5}, 4.0, PackedVector2Array([Vector2(40.0, 220.0)]))
 	var c := Snag.put(_w, {"kind": Snag.WEB, "by": &"spider", "a": Vector2(-90.0, 0.0), "b": Vector2(200.0, 80.0), "half": 8.0, "hold": 0.6}, 6.0, PackedVector2Array([Vector2.ZERO]))
 	var was := [a, b, c].map(_told)
@@ -276,7 +302,7 @@ func _save() -> void:
 
 
 func _told(s: Snag) -> String:
-	return "%d %s %.1v %.1v %.1v %.1f %.2f %.2f %.1f %.2f left %.1f leant %.1f pieces %d" % [s.kind, s.by, s.a, s.b, s.c, s.r, s.a0, s.sweep, s.half, s.hold, s.until - G.t, s.leant, s.get_child_count()]
+	return "%d %s %.1v %.1v %.1v %.1f %.2f %.2f %.1f %.2f left %.1f leant %.1f beaten %.1f pieces %d" % [s.kind, s.by, s.a, s.b, s.c, s.r, s.a0, s.sweep, s.half, s.hold, s.until - G.t, s.leant, s.beaten, s.get_child_count()]
 
 
 # ---- the kinds ----
@@ -308,6 +334,7 @@ func _mop() -> void:
 	await _until(func() -> bool: return e.state != &"mop", 4.0)
 	var wet := _w.snags.filter(func(s: Snag) -> bool: return s.kind == Snag.WET)
 	_yes("mop", "a wet stroke lies there, %.0f px long" % (0.0 if wet.is_empty() else (wet[0].b - wet[0].a).length()), wet.size() == 1 and (wet[0].b - wet[0].a).length() > 120.0)
+	_yes("mop", "its edge lies under its water, that under its lights: strokes that cross are one floor", not wet.is_empty() and wet[0].get_children().map(func(c: Node2D) -> int: return c.z_index) == [-2, -1, 0])
 	_p.position = e.position + Vector2(-60.0, 0.0)
 	t = await _until(func() -> bool: return e.state == &"wind", 8.0, func() -> void: _p.position = e.position + Vector2(-60.0, 0.0) if e.state == &"idle" else _p.position)
 	_yes("mop", "who stands in her way gets the mop", t < 8.0)
@@ -365,6 +392,40 @@ func _tape() -> void:
 	e.set("_hit_at", 0.0)
 	t = await _until(func() -> bool: return e.state == &"wind", 4.4)
 	_yes("tape", "who stays in the next one is fetched while it stands (%.1f s)" % t, t < 4.4 and not mark.is_empty() and _stands(mark[0]))
+	# struck from his hands: a piece shorter than from cone to cone is no fence, a longer one stands as long as a whole ring does
+	for sweep: float in [0.3, 2.0]:
+		await _clean()
+		e = _one(&"tape", Vector2(0.0, -120.0))
+		await _until(func() -> bool: return not mark.is_empty() and mark[0].sweep >= sweep, 9.0)
+		e.stun(0.5)
+		var stub := mark[0]
+		var long := stub.sweep
+		t = await _until(func() -> bool: return not _stands(stub), 9.0)
+		var wanted: float = 0.0 if sweep < 0.6 else 4.5
+		_yes("tape", "torn from his hands after %.1f radians it stands for %.1f s, wanted %.1f" % [long, t, wanted], absf(t - wanted) < 0.1)
+	# wherever the hero stands, there is a way out of the ring in the court
+	var box := Cfg.ARENA.grow(-Cfg.ARENA_PAD)
+	await _clean()
+	e = _one(&"tape", Vector2(0.0, -120.0))
+	var shut := 0
+	for i in 81:
+		e.set("_c", box.position + box.size * Vector2(float(i % 9), float(i / 9)) / 8.0)
+		for k in 24:
+			var a: float = e.call("_start", TAU * float(k) / 24.0)
+			shut += 0 if e.call("_in_court", a) and maxf(e.call("_open", a), e.call("_open", a - 4.7)) > 80.0 else 1
+	_yes("tape", "81 places in the court, 24 ways to come at him: %d without 80 px of the gap in it" % shut, shut == 0)
+	for u: Vector2 in [Vector2(0.0, 0.5), Vector2.DOWN]:
+		for from: Vector2 in [Vector2.ZERO, Vector2(200.0, -150.0)]:
+			await _clean()
+			_p.position = box.position + box.size * u
+			e = _one(&"tape", _p.position + from)
+			e.set("_hit_at", INF)
+			t = await _until(laid, 14.0, func() -> void: _p.position = box.position + box.size * u)
+			var n := 0
+			if not mark.is_empty():
+				for i in 100:
+					n += 1 if box.grow(1.0).has_point(mark[0].c + Mx.dir(mark[0].a0 + mark[0].sweep + (TAU - mark[0].sweep) * (float(i) + 0.5) / 100.0) * mark[0].r) else 0
+			_yes("tape", "he stands at %.1v of the court, the man %.0f px off: %d %% of the gap lie in it" % [u, from.length(), n], n > 38)
 
 
 func _porcupine() -> void:
@@ -487,6 +548,51 @@ func _fox() -> void:
 				_p.position = spot
 				await _go(2.5)
 				_yes("fox", "dead before, its parcel does not go off", tele.cancelled and not tele.fired and _p.hp >= hp)
+
+
+## BROKEN OFF: whoever is stunned in the middle of his work does not begin it again the moment he can: half of the pause he takes after a
+## whole one is the least. What is already on the ground counts as a whole one. (kind, what it is at, how long it lets it be at it, its pause, whole)
+const BROKEN := [[&"drum", &"stoke", 0.3, &"COOLDOWN", false], [&"copycat", &"light", 0.3, &"COOLDOWN", false], [&"porcupine", &"bristle", 0.2, &"COOLDOWN", false],
+	[&"fox", &"trick", 0.3, &"COOLDOWN", false], [&"tape", &"whistle", 0.2, &"LAY_CD", false], [&"beaver", &"heave", 0.2, &"TOSS_CD", false], [&"spider", &"spin", 0.2, &"SPIN_CD", false],
+	[&"tape", &"lay", 0.4, &"LAY_CD", true], [&"beaver", &"throw", 0.4, &"TOSS_CD", true], [&"spider", &"shoot", 0.1, &"SPIN_CD", true], [&"mop", &"mop", 0.3, &"MOP_CD", true]]
+
+func _break() -> void:
+	for row: Array in BROKEN:
+		await _clean()
+		_stick(Vector2.ZERO)
+		var e := _one(row[0], Vector2(0.0, -110.0))
+		e.set("_hit_at", INF)                  # (only this)
+		e.set("_slap_at", INF)
+		e.set("_bite_at", INF)
+		e.set("_shove_at", INF)
+		var t := await _until(func() -> bool: return e.state == row[1], 9.0)
+		await _go(row[2])
+		var there: bool = e.state == row[1]
+		e.stun(0.5)
+		var pause := e.tempo(float((e.get_script() as Script).get_script_constant_map()[row[3]])) * (1.0 if row[4] else Enemy.BROKEN) + 0.5
+		var before: Array[StringName] = [&"whistle", &"heave", &"spin", row[1]]
+		t = await _until(func() -> bool: return e.state in before, 16.0)
+		_yes("break", "%s stunned at its %s begins again after %.1f s, not before %.1f" % [row[0], row[1], t, pause], there and t > pause - 0.05 and t < 16.0)
+
+
+## WHAT THE 도감 SAYS IN BLOWS IS TRUE FOR EVERY JOB: one who strikes, one who shoots, one who throws: somebody stands behind the wall, he
+## fights him with nothing but his plain blows.
+func _blow() -> void:
+	for id in JobDB.playable():
+		_p.set_job(JobDB.create(id))
+		for want: Array in [[0.55, 2], [0.8, 3]]:
+			await _clean()
+			var s := _bar(60.0, want[0])
+			_at(0.0, 81.0)
+			var foe := _one(&"slime", Vector2(0.0, 30.0))
+			var from := _p.swing_id
+			var n := [0]
+			await _until(func() -> bool: return not _stands(s), 9.0, func() -> void:
+				_p.position = Vector2(0.0, 81.0)
+				foe.position = Vector2(0.0, 30.0)
+				foe.stun_t = 1.0
+				n[0] = _p.swing_id - from)
+			_yes("blow", "%s: what holds %.2f s falls at blow %d, wanted %d" % [id, want[0], n[0], want[1]], not _stands(s) and n[0] == want[1])
 
 
 ## STANDING THERE IS NO WAY TO LIVE: whoever does not go is hurt by each of them before long; and who sticks to one (50 px beside it, wherever

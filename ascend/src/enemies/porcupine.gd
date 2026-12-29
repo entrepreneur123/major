@@ -169,6 +169,11 @@ func _next() -> void:
 	Sfx.play(&"sheathe", 0.35, 0.7)
 
 
+func on_break(was: StringName) -> void:
+	if was in [&"bristle", &"aim", &"back"]:
+		_cd_until = maxf(_cd_until, again_at(COOLDOWN))
+
+
 func on_touched() -> void:
 	pop_squash(1.1, 0.92)
 	G.fx.ink_burst(thorn_spot() + Vector2(0.0, -24.0), 5, Pal.DANGER, 200.0, 5.0, 0.25)
