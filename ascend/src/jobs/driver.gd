@@ -80,7 +80,7 @@ const TR_REFUND := 2.0
 const LEG_TOP := 3
 const LEG_EVERY := 5
 const LEG_ROLL_MULT := 0.9
-const LEG_SK_MULT := 3.0
+const LEG_SK_MULT := 4.0
 const LEG_SK_CD := 13.0
 
 const BODY0 := {"torso": 4.0, "spine": 3.0, "head": 0.0, "legF": 20.0, "kneeF": 6.0, "legB": -19.0, "kneeB": 6.0, "twist": 0.0}
