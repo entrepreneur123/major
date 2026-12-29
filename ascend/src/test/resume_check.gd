@@ -332,6 +332,12 @@ func _even() -> void:
 	Feel._multi_n = 0
 	Feel._shave_t = -9.0
 	_w._stop_pool = World.STOP_BUDGET
+	# what the enemies read of his running begins anew after a return (his thumb is off the glass then): who only waits for him to
+	# stand still sees it a few steps sooner
+	_w.hero_v = Vector2.ZERO
+	_w.hero_w = 0.0
+	_w._w_now = 0.0
+	_w._w_long = 0.0
 
 
 func _seen_again() -> void:
