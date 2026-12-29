@@ -1630,7 +1630,7 @@ func hand_in() -> void:
 	if not Save.saved().any(func(n: int) -> bool: return String(Save.slot_run(n).get("rid", "")) == String(res.rid)):
 		Quests.run_over(res)
 		Net.run_over(res)
-		Save.news.append("지난 판은 %s %s. 기록은 남아 있습니다" % [Land.label(int(res.land)),
+		Save.news.append("지난 게임은 %s %s. 기록은 남아 있습니다" % [Land.label(int(res.land)),
 			"마지막 스테이지까지 깼습니다" if bool(res.won) else "스테이지 %d에서 끝났습니다" % int(res.stage)])
 	Save.flush()
 

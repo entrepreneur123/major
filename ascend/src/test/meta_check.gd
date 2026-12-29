@@ -1540,8 +1540,8 @@ func _what_is_left(rid: String) -> Array:
 func _mc_over() -> void:
 	G.args["revive"] = ""
 	Save.news.clear()
-	const FELL: Array[String] = ["지난 판은 랜드 1 스테이지 7에서 끝났습니다. 기록은 남아 있습니다"]
-	const DONE: Array[String] = ["지난 판은 랜드 1 마지막 스테이지까지 깼습니다. 기록은 남아 있습니다"]
+	const FELL: Array[String] = ["지난 게임은 랜드 1 스테이지 7에서 끝났습니다. 기록은 남아 있습니다"]
+	const DONE: Array[String] = ["지난 게임은 랜드 1 마지막 스테이지까지 깼습니다. 기록은 남아 있습니다"]
 	# (these runs begin at stage 7 and win nothing: the week's jobs stay at 0 until a stage is won, see the last one)
 	# killed on the page that asks
 	var rid := await _stands_in(7)
