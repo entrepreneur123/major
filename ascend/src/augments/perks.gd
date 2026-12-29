@@ -40,7 +40,7 @@ class_name Perks
 ## The most a rule can add up to, however many copies are taken (about three 영웅 copies).
 const CAPS := {
 	&"fx_opener": 1.60, &"fx_stand": 0.50, &"fx_revenge": 1.40,
-	&"fx_near": 0.80, &"fx_far": 0.85, &"fx_rest": 6.40, &"fx_run": 0.60, &"fx_still": 1.10, &"fx_bunch": 1.30, &"fx_last": 2.00,
+	&"fx_near": 0.80, &"fx_far": 0.85, &"fx_rest": 6.40, &"fx_run": 0.60, &"fx_still": 1.10, &"fx_bunch": 2.10, &"fx_last": 2.00,
 	&"fx_streak": 0.70, &"fx_fifth": 3.60, &"fx_after": 1.40, &"fx_long": 0.16, &"fx_weak": 1.00, &"fx_extra": 1.60, &"fx_windup": 2.80,
 	&"fx_mark": 1.00,
 	&"fx_shell": 0.24, &"fx_cover": 0.45,
@@ -85,7 +85,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"weak", "name": "약해진 적", "group": "공", "build": "치명", "weight": 8.0, "glyph": "약",
 		"mods": [[&"fx_weak", 0.35, 0.50, 0.70]], "lines": ["체력이 절반 아래인 적에게 치명타 확률 +{0}%"], "perk": &"weak"},
 	{"id": &"bunch", "name": "몰아 잡기", "group": "공", "build": "", "weight": 8.0, "glyph": "몰",
-		"mods": [[&"fx_bunch", 0.25, 0.36, 0.52]], "lines": ["셋 이상 모여 있는 적에게 피해 +{0}%"], "perk": &"bunch"},
+		"mods": [[&"fx_bunch", 0.42, 0.60, 0.84]], "lines": ["셋 이상 모여 있는 적에게 피해 +{0}%"], "perk": &"bunch"},
 	{"id": &"last", "name": "남은 적 잡기", "group": "공", "build": "강적", "weight": 8.0, "glyph": "끝",
 		"mods": [[&"fx_last", 0.38, 0.55, 0.80]], "lines": ["적이 셋 이하로 남으면 피해 +{0}%"], "perk": &"last"},
 	{"id": &"windup", "name": "먼저 때리기", "group": "공", "build": "", "weight": 8.0, "glyph": "먼",
