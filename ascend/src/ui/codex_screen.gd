@@ -107,8 +107,8 @@ var _b_list: UiKit.Btn
 var _b_get: UiKit.Btn                  # a locked job's page: to where it is got
 
 
-func setup(tab: int = JOB) -> void:
-	_tab = clampi(tab, JOB, AUG)
+func setup(args: Dictionary = {}) -> void:
+	_tab = clampi(int(args.get("tab", JOB)), JOB, AUG)
 	_filter = _left[0]
 	_lpage.assign(_left[1])
 	for kind: StringName in EnemyDB.DATA:
@@ -156,6 +156,8 @@ func setup(tab: int = JOB) -> void:
 	_b_next = add_button(&"next", "›")
 	_b_get = add_button(&"get", "")
 	_sheet = DragSheet.make(self, _draw_words)
+	if _tab == JOB:
+		_page = _jobs.find(StringName(args.get("job", &"")))
 	_sync()
 
 
@@ -628,7 +630,7 @@ func pressed_button(id: StringName) -> void:
 	match id:
 		&"close":
 			_leave()
-			ui.open_title()
+			ui.leave_page()
 			return
 		&"tab0", &"tab1", &"tab2":
 			_tab = int(String(id).substr(3))
@@ -679,8 +681,13 @@ func back() -> bool:
 		_open_page(-1)
 	else:
 		_leave()
-		ui.open_title()
+		ui.leave_page()
 	return true
+
+
+## Where the player is, for the way back from a page that was opened from here (UI.leave_page).
+func place() -> Dictionary:
+	return {"tab": _tab, "job": _jobs[_page] if _tab == JOB and _page >= 0 else &""}
 
 
 ## Next time every tab is where it is now.

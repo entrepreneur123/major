@@ -1083,7 +1083,8 @@ func _mc_pages() -> void:
 	for tab in 4:
 		await _press(StringName("tab%d" % tab))
 		_sound_page("quests, tab %d" % tab)
-		_yes("quests, tab %d: every text has its room" % tab, pg._rows.size() > 0 and pg._rows.all(func(q: Dictionary) -> bool: return UiKit.tw(q.text, q.fs, false) <= pg._text_w(q) + 1.0))
+		var tight: Array = pg._rows.filter(func(q: Dictionary) -> bool: return UiKit.tw(q.text, q.fs, false) > pg._text_w(q) + 1.0).map(func(q: Dictionary) -> String: return q.text)
+		_yes("quests, tab %d: every text has its room %s" % [tab, tight], pg._rows.size() > 0 and tight.is_empty())
 	Acct.add_stat("boss", int(Chars.QUEST[&"pirate"].of))
 	G.ui.open_page(&"quests", {"tab": 2})
 	await _wait()

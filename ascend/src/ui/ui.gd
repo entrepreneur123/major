@@ -23,11 +23,11 @@ const AWAKEN := "res://src/ui/awaken_screen.gd"
 const TITLE := "res://src/ui/title_screen.gd"
 const PAUSE := "res://src/ui/pause_screen.gd"
 const RESULT := "res://src/ui/result_screen.gd"
-const CODEX := "res://src/ui/codex_screen.gd"
 const SKINS := "res://src/ui/skin_screen.gd"
 ## The pages of the account (open_page): each a UiScreen whose setup(args: Dictionary) is called before it is shown.
 const META := {
 	&"skins": SKINS,
+	&"codex": "res://src/ui/codex_screen.gd",             # args: {"tab": 0 | 1 | 2, "job"}
 	&"jobs": "res://src/ui/meta/jobs_page.gd",           # the characters: read about them, unlock, choose. args: {"id"}
 	&"quests": "res://src/ui/meta/quests_page.gd",
 	&"shop": "res://src/ui/meta/shop_page.gd",           # args: {"tab": &"offers" | &"chars" | &"gems"}
@@ -304,12 +304,7 @@ func save_and_quit() -> void:
 
 
 func open_codex(tab: int = 0) -> void:
-	var s := _open(CODEX)
-	if s == null:
-		return
-	G.world.paused = true                # (it covers the court whole)
-	s.call("setup", tab)
-	show_screen(s)
+	open_page(&"codex", {"tab": tab})
 
 
 func open_skins() -> void:
@@ -602,7 +597,7 @@ func reading() -> bool:
 ## of the other lands that the codex looks into: read when it is wanted, each stood still for as long as that took. No run waits for
 ## these (when_read): what is left then is read as soon as his first cards lie on the table (_warm).
 func _read_pages() -> bool:
-	const PAGES: Array[String] = [META[&"jobs"], META[&"shop"], META[&"quests"], AUGMENT, CODEX, SKINS, META[&"slots"], META[&"season"],
+	const PAGES: Array[String] = [META[&"jobs"], META[&"shop"], META[&"quests"], AUGMENT, META[&"codex"], SKINS, META[&"slots"], META[&"season"],
 		META[&"account"], META[&"rank"], PAUSE, RESULT, REVIVE, AWAKEN]
 	var more := _pages.size() < PAGES.size()
 	if more:

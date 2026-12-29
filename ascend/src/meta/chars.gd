@@ -19,12 +19,12 @@ const FIRST := &"knight"
 ## job -> its quest: what is counted, how many, and the words. "best": it is the highest value, not the sum.
 ## How long they take follows from what was measured (the table in Quests): a 희귀 one about an hour of play, an 영웅 one 4 to 6; all of
 ## them count from the first run on, side by side. Each can be done with the four free jobs. Two ask how good he is and not how long
-## he plays: carp wants land 1 to its end once, tamer land 2, which three jobs at stage 30 open (Land.GATE).
+## he plays: carp wants stage 30 of land 1 once, tamer stage 10 of land 2, which three jobs at stage 30 open (Land.GATE).
 const QUEST := {
 	&"archer": {"ev": "clean", "of": 30, "text": "스테이지 5부터, 한 대도 맞지 않고 30번 깨기"},
 	&"pirate": {"ev": "boss", "of": 20, "text": "보스 스테이지 20번 깨기"},
-	&"medic": {"ev": "low", "of": 12, "text": "체력 30% 아래로 스테이지 12번 깨기"},
-	&"fireman": {"ev": "fast", "of": 20, "text": "스테이지 5부터, 20초 안에 20번 깨기"},
+	&"medic": {"ev": "low", "of": 12, "text": "체력이 30%보다 적을 때 스테이지 12번 깨기"},
+	&"fireman": {"ev": "fast", "of": 20, "text": "스테이지 5부터, 20초 안에 깬 스테이지 20개"},
 	&"fisher": {"ev": "kill", "of": 3500, "text": "적 3,500마리 잡기"},
 	&"ninja": {"ev": "clean", "of": 150, "text": "스테이지 5부터, 한 대도 맞지 않고 150번 깨기"},
 	&"mage": {"ev": "prism", "of": 30, "text": "프리즘 증강 30장 고르기"},
@@ -122,11 +122,11 @@ static func claim(id: StringName) -> bool:
 	return true
 
 
-## How one gets it, in a line: "퀘스트 · 보스 스테이지 25번 깨기 (3 / 25)", "상점에서만 삽니다 · 보석 900".
+## How one gets it, in a line: "퀘스트 · 보스 스테이지 25번 깨기 (3 / 25)", "상점에서만 살 수 있다 · 보석 900".
 static func quest_line(id: StringName) -> String:
 	if open(id):
 		return ""
 	if has_quest(id):
 		var at := quest_at(id)
 		return "%s (%s / %s)" % [quest_text(id), TallyRows.num(at[0]), TallyRows.num(at[1])]
-	return "상점에서만 삽니다 · %s" % price_word(id)
+	return "상점에서만 살 수 있다 · %s" % price_word(id)

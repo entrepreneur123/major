@@ -172,6 +172,18 @@ func _won() -> void:
 		if Chars.waiting(id):
 			_say("%s is won: no price" % id, not said.contains(Chars.price_word(id)), said)
 	_say("somebody's quest is done", n > 0)
+	# to where he is got, and back to his page
+	var shut: int = jobs.find_custom(func(id: StringName) -> bool: return not Chars.open(id) and not Chars.waiting(id))
+	s.call(&"_open_page", shut)
+	s.call(&"pressed_button", &"get")
+	_say("a locked job's page leads to the jobs", String(G.ui.get(&"_page")) == "jobs")
+	G.ui.leave_page()
+	_say("... and from there back to it", String(G.ui.get(&"_page")) == "codex" and int(G.ui.screen.get(&"_page")) == shut, str(G.ui.get(&"_page")))
+	G.ui.screen.call(&"back")
+	_say("... to the list", int(G.ui.screen.get(&"_page")) == -1)
+	G.ui.screen.call(&"back")
+	_say("... and home", G.ui.get(&"_page") == &"" and G.ui.get(&"_at_home"))
+	G.ui.open_codex()
 
 
 ## Closed and opened again: the list stands where it was left, and without a wish for a tab it is the jobs'.

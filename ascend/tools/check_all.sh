@@ -46,7 +46,9 @@ export -f one
     echo "cards_$j --tool=cards_check --stage=5 --job=$j"
     echo "prisms_$j --tool=prisms_check --stage=5 --job=$j"
     echo "combo_$j --tool=jobs_check --fixed --seed=1 --stage=5 --job=$j --jc=combo --jc-jobs=$j"
+    echo "facts_$j --tool=facts_check --fixed --fast=4 --seed=1 --stage=5 --job=$j"
   done
+  for t in 0 1 2; do echo "codex_$t --tool=codex_probe --fixed --codex-met --codex-tab=$t --codex-walk"; done
   echo "formations --tool=hp_table"
   for r in table save from13 gate end; do echo "own_land_$r --tool=land_check --fixed --fast=8 --seed=1 --stage=2 --job=chain --dc-only=$r"; done
   # the account: what it keeps and pays, its pages, the shop, the server's side (with a stand-in for the server)
