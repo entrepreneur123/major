@@ -377,7 +377,7 @@ func _init() -> void:
 	run_style = RUN_F
 	moves = {&"start": [M_START, 0.27], &"stop": [M_STOP, 0.5], &"turn": [M_TURN, 0.33], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.5, "accel": 0.8, "stop": 1.1}
-	awake_gain = {"max_hp": 75.0, "atk": 0.33, "aspd": 0.14}
+	awake_gain = {"max_hp": 80.0, "atk": 0.38, "aspd": 0.14}
 	awaken_name = "소방대장"
 	awaken_title = "소방관 각성"
 	awaken_tagline = "두 줄로 쏴서 물줄기가 굵어지고, 물대포 끝에 둘레로 물이 터진다."

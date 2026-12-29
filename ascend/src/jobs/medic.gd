@@ -334,7 +334,7 @@ func _init() -> void:
 	run_style = RUN_M
 	moves = {&"start": [M_START, 0.2], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.26], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.75, "accel": 1.2, "stop": 1.2}
-	awake_gain = {"max_hp": 65.0, "atk": 0.25, "aspd": 0.10}
+	awake_gain = {"max_hp": 80.0, "atk": 0.32, "aspd": 0.10}
 	awaken_name = "구급대장"
 	awaken_title = "메딕 각성"
 	awaken_tagline = "주사기가 두 개가 되고, 약병을 세 개 던진다."

@@ -20,8 +20,8 @@ extends Job
 const Look := preload("res://src/jobs/knight_look.gd")
 
 # --- the shield (trait) ---
-const BLOCK_CD := 6.0
-const BLOCK_CD_AWAKE := 4.5
+const BLOCK_CD := 7.5
+const BLOCK_CD_AWAKE := 5.5
 const BLOCK_GRACE := 0.3          # the beat after a stopped hit (half of what a taken hit gives)
 const BONUS := 0.5                # the first blow after a stopped hit
 const BONUS_KEEP := 4.0

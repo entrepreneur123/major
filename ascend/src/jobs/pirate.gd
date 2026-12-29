@@ -24,7 +24,7 @@ const POWDER_MAX := 5
 const POWDER_DUR := 6.0
 const B_MULT: Array[float] = [0.9, 0.9, 1.2, 1.0]        # three cuts and the bullet ...
 const BLAST_MULT := 0.6              # ... and what bursts where the bullet ends
-const WAVE_MULT := 0.5               # awakened: the slam runs on along the ground
+const WAVE_MULT := 0.4               # awakened: the slam runs on along the ground
 const IGNITE_MULT := 0.2             # one 화약 that catches fire
 const BIG_MULT := 1.5                # five of them at once
 const YUPOK_R := 80.0
@@ -393,7 +393,7 @@ func _init() -> void:
 	run_style = RUN_P
 	moves = {&"start": [M_START, 0.3], &"stop": [M_STOP, 0.66], &"turn": [M_TURN, 0.36], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.6, "accel": 0.95, "stop": 0.85}
-	awake_gain = {"max_hp": 37.5, "atk": 0.20, "aspd": 0.10, "area": 0.15}
+	awake_gain = {"max_hp": 37.5, "atk": 0.15, "aspd": 0.10, "area": 0.15}
 	awake_heal = 0.3
 	awaken_name = "유령선장"
 	awaken_title = "해적 각성"            # small label over the name (job.gd convention: "닌자 각성")

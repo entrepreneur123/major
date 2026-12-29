@@ -330,7 +330,7 @@ func _init() -> void:
 	tags = "원거리 / 넓게 / 약한 몸"
 	tagline = "멀리서 쏜다. 붙으면 약하다."
 	glyph = "마"
-	base_stats = {"max_hp": 92.0, "atk": 10.0, "aspd": 1.0, "move": 250.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 88.0, "atk": 9.2, "aspd": 1.0, "move": 250.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}
 	skill_label = "마력 폭발"
 	skill_icon = &"mage_blast"
 	skill_cd = 9.0

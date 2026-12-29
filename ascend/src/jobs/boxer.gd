@@ -320,7 +320,7 @@ func _init() -> void:
 	tags = "근접 / 빠름 / 튼튼함"
 	tagline = "바로 앞에 붙어서 쉬지 않고 때린다."
 	glyph = "권"
-	base_stats = {"max_hp": 144.0, "atk": 9.0, "aspd": 1.15, "move": 268.0, "def": 0.3, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 164.0, "atk": 9.7, "aspd": 1.15, "move": 268.0, "def": 0.38, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "주먹 소나기"
 	skill_icon = &"boxer_rain"
 	skill_cd = 9.0
