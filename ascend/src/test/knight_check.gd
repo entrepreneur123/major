@@ -192,7 +192,7 @@ func _base() -> void:
 	check("base", "a ready shield stops the whole blow (lost hp)", 0.0, struck())
 	check("base", "the next blow lands in full", full, struck())
 	fresh()
-	check("base", "seconds until it stops one again", 6.0, await wait_of_shield(), 0.02)
+	check("base", "seconds until it stops one again", K.BLOCK_CD, await wait_of_shield(), 0.02)
 	fresh()
 	pins[dummy(HOME + Vector2(70.0, 0.0))] = HOME + Vector2(70.0, 0.0)
 	hold_hero = true
@@ -221,7 +221,7 @@ func _base() -> void:
 
 func _awake() -> void:
 	fresh([], true)
-	check("awake", "seconds until the shield stops one again", 4.5, await wait_of_shield(), 0.02)
+	check("awake", "seconds until the shield stops one again", K.BLOCK_CD_AWAKE, await wait_of_shield(), 0.02)
 	fresh([], true)
 	hold_hero = true
 	var near := HOME + Vector2(80.0, 0.0)
@@ -261,7 +261,7 @@ func _quick() -> void:
 	fresh(["quick"])
 	check("quick", "with it", K.BLOCK_CD - K.TR_QUICK, await wait_of_shield(), 0.02)
 	fresh()
-	check("quick", "without it", 6.0, await wait_of_shield(), 0.02)
+	check("quick", "without it", K.BLOCK_CD, await wait_of_shield(), 0.02)
 	fresh(["quick"], true)
 	check("quick", "with it, awakened", K.BLOCK_CD_AWAKE - K.TR_QUICK, await wait_of_shield(), 0.02)
 
