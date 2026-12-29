@@ -164,6 +164,14 @@ func hold(pic: Control) -> void:
 	_face.add_child(pic)
 
 
+## A sheet of words that goes on under its edge: a thin line there, or the cut line of writing looks like a fault.
+func draw_edges(ci: CanvasItem) -> void:
+	if x < x_max - 1.0:
+		UiKit.rule(ci, position.x, position.x + size.x, position.y + size.y + 2.0, UiKit.FAINT, 2.0)
+	if x > 1.0:
+		UiKit.rule(ci, position.x, position.x + size.x, position.y - 2.0, UiKit.FAINT, 2.0)
+
+
 ## Beside a sheet that goes on: where he is in it.
 func draw_bar(ci: CanvasItem) -> void:
 	if x_max > 0.0:

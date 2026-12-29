@@ -3,7 +3,7 @@ extends UiScreen
 ## home screen. The jobs come first: they are what a player looks up.
 ##
 ##     도감
-##     [ 직업 18/60 ][ 적 9/14 ][ 증강 43 ]
+##     [ 직업 5/18 ][ 적 9/14 ][ 증강 43 ]       how many of them are his, how many he has met
 ##     ╭────╮╭────╮╭────╮╭────╮      a tile per enemy, in the order they first appear: the game's own
 ##     │ fig ││ fig ││ ?  ││ ?  │      figure and its name — or "?" and the round it is first met in
 ##     ╰────╯╰────╯╰────╯╰────╯      (an enemy enters the codex when it is met: Save.meet_enemy)
@@ -13,18 +13,20 @@ extends UiScreen
 ## A tile opens the PAGE of that entry (the list makes way for it; ‹ › step through the entries):
 ##   an enemy   its figure large, where it stands in a formation, the round it appears from, its
 ##              health / damage / speed against the rest of the roster, how it attacks and what is peculiar to it (EnemyDB.HOW)
-##   a job      the hero in that job (idling), its grade, whether it is owned and how it is got, then everything it can do in
-##              numbers (Job.facts(), laid out by job_facts.gd), its limits, and what it hands down as a second job. A job
-##              that is still locked shows all of it too: one wants what one can read
+##   a job      the hero in that job (idling), its grade, whether it is owned and how it is got, then everything there is to say
+##              of it (job_facts.gd, the same words as on the page of the jobs). A job that is still locked shows all of it too: one
+##              wants what one can read, and a button leads to where one gets it
 ##
 ##   a card     its picture, the grades it comes in with each grade's numbers, how it is met, and
 ##              the long text when it has one. The cards can be narrowed by kind (강화 / 프리즘 /
 ##              유산 / 전용); a kind with no card yet has no chip.
 ##
-## The job tab also says how far the roster is: the jobs that exist, then the next one in line as a
-## closed tile, then how many are still to come (JobDB.JOB_GOAL).
+## The job tab also says how far the roster is: the jobs that exist, then the next ones in line as closed tiles; how many more
+## the game is to have (JobDB.JOB_GOAL) stands beside the grades, not on a tile, which would be alone on a list page of its own.
 ## A list that does not fit one screen is PAGED: ‹ › stand beside 닫기 and "2 / 5" above them. The
-## same code holds 3 jobs or 60, 29 cards or 300.
+## same code holds 3 jobs or 60, 29 cards or 300. A finger that sweeps over the list turns its pages too, one that sweeps sideways
+## over an open page goes to the next entry; a tile opens when the finger leaves it, so a sweep that begins on one opens nothing.
+## It always opens on the jobs; each tab is on the list page it was left on, as long as the game runs.
 ## Android back: page → list → home.
 
 const GAP := 10.0
@@ -37,22 +39,25 @@ const CHIP_H := 56.0               # the kind chips over the cards
 const PAGER_H := 42.0              # the "2 / 5" line of a paged list
 const PAGE_PAD := 24.0
 const LINE_H := 31.0               # a line of small print on a page
+const TAP := 24.0                  # px a finger may slip and still mean the tile it came down on
+const SWEEP := 80.0                # ... and from here on it has swept over the page
 ## How tall an enemy's DRAWING stands, in body heights, when what it carries rises over its head
 ## (Enemy.body_h is the body alone: what the fight measures). An enemy script can say its own with
 ## `var codex_tall: float`, its row in EnemyDB "tall". Without either the figure is fitted by its body, and its tile clips
 ## whatever stands taller, so it never runs over its neighbours.
 const ROLE := {&"front": "전열", &"ranged": "원거리", &"special": "특수"}
+## What is true of everybody with that role, whatever he does (EnemyDB, "role"): how he comes out of the formation.
 const ROLE_NOTE := {
-	&"front": "진형 앞줄에서 먼저 다가옵니다",
-	&"ranged": "자리를 지키며 멀리서 쏩니다",
-	&"special": "늦게 움직이고 제 방식으로 덮칩니다",
+	&"front": "앞줄부터 차례로 다가온다",
+	&"ranged": "제자리 가까이에 머물며 멀리서 공격한다",
+	&"special": "조금 늦게, 하나씩 따로 움직인다",
 }
 
 const JobFacts := preload("res://src/ui/job_facts.gd")
 
 enum { JOB, ENEMY, AUG }
 
-## One line of a page: {"k": "name" | "head" | "text" | "body" | "dot" | "bar" | "grade" | "lock" | "facts", ...} placed at "y".
+## One line of a page: {"k": "name" | "head" | "text" | "body" | "dot" | "bar" | "grade" | "lock" | "ready" | "facts", ...} placed at "y".
 var _tab: int = JOB
 var _page: int = -1                    # index into the tab's entries; -1 = the list
 var _col := Vector2(32.0, 656.0)
@@ -65,6 +70,7 @@ var _figs: Array[Enemy] = []           # a preview per kind (null while it is no
 var _due: Array[int] = []              # those met whose figure is still to come (indices into _kinds)
 var _jobs: Array[StringName] = []
 var _owned: Array[bool] = []           # ... and whether each of them is his
+var _won: Array[StringName] = []       # those whose quest is done: they only have to be fetched
 var _tiles: Array[Rect2] = []          # the list's tiles (enemy or job tab)
 var _tile_name_w: PackedFloat32Array = PackedFloat32Array()
 var _tile_fs := PackedInt32Array()     # card tiles: the size their name fits at
@@ -74,7 +80,10 @@ var _max: Vector3 = Vector3.ONE        # the roster's highest hp / dmg / speed (
 var _rows: Array[Dictionary] = []      # the open page, laid out
 var _sheet: DragSheet = null           # ... on a sheet the finger drags when it is longer than the room for it
 var _touch: int = 0                    # the finger that is touching just now
+var _finger: int = -1                  # the one that came down on the list or the page ...
+var _from := Vector2.ZERO              # ... and where
 var _stage_r := Rect2()                # the page's picture
+var _looks: Array[Array] = []          # ... of a job: as he starts, and every awakening of his [form, what stands under it]
 var _big: Enemy = null                 # the page's enemy figure
 var _legend_at := Vector2.ZERO
 var _count_seen: int = 0
@@ -84,6 +93,7 @@ var _shown: Array[int] = []            # the cards the kind chip lets through (i
 var _card_n := PackedInt32Array()      # how many cards each kind has
 var _filter: int = CodexCards.ALL
 var _lpage: Array[int] = [0, 0, 0]     # the list page each tab is on
+static var _left: Array = [CodexCards.ALL, [0, 0, 0]]      # ... and the chip and the pages it was left on last time
 var _per: int = 1                      # tiles a list page holds
 var _first: int = 0                    # the entry the page's first tile shows
 var _pages: int = 1
@@ -94,10 +104,13 @@ var _b_close: UiKit.Btn
 var _b_prev: UiKit.Btn
 var _b_next: UiKit.Btn
 var _b_list: UiKit.Btn
+var _b_get: UiKit.Btn                  # a locked job's page: to where it is got
 
 
 func setup(tab: int = JOB) -> void:
 	_tab = clampi(tab, JOB, AUG)
+	_filter = _left[0]
+	_lpage.assign(_left[1])
 	for kind: StringName in EnemyDB.DATA:
 		var at0 := EnemyDB.first_met(kind)
 		if at0 == Vector2i.ZERO or not EnemyDB.exists(kind):
@@ -119,12 +132,11 @@ func setup(tab: int = JOB) -> void:
 	_jobs = JobDB.by_grade()
 	for jid in _jobs:
 		_owned.append(JobFacts.owned(jid))
+		if JobFacts.waiting(jid):
+			_won.append(jid)
 	for u: Dictionary in JobDB.UPCOMING:
 		_extra.append({"name": String(u.name), "rarity": int(u.rarity), "note": "준비 중"})
-	var rest := JobDB.JOB_GOAL - _jobs.size() - _extra.size()
-	if rest > 0:
-		_extra.append({"name": "+%d" % rest, "rarity": -1, "note": "앞으로 추가"})
-	_b_tabs.append(add_button(&"tab0", "직업 %d/%d" % [_jobs.size(), JobDB.JOB_GOAL]))
+	_b_tabs.append(add_button(&"tab0", "직업 %d/%d" % [_owned.count(true), _jobs.size()]))
 	_b_tabs.append(add_button(&"tab1", "적 %d/%d" % [_count_seen, _kinds.size()]))
 	_cards = CodexCards.common()
 	_wait = JobDB.playable()
@@ -142,6 +154,7 @@ func setup(tab: int = JOB) -> void:
 	_b_prev = add_button(&"prev", "‹")
 	_b_list = add_button(&"list", "목록")
 	_b_next = add_button(&"next", "›")
+	_b_get = add_button(&"get", "")
 	_sheet = DragSheet.make(self, _draw_words)
 	_sync()
 
@@ -245,6 +258,7 @@ func _sync() -> void:
 		_b_filters[f].shown = list and _tab == AUG and _card_n[f] > 0
 	_b_close.shown = list
 	_b_list.shown = not list
+	_b_get.shown = not list and _tab == JOB and not _owned[_page]
 	_b_prev.shown = not list or _pages > 1
 	_b_next.shown = _b_prev.shown
 	live = not list and _tab == JOB            # the hero idles on a job's page
@@ -383,12 +397,12 @@ func _add_lines(y: float, s: String, width: float, col: Color, x_off: float = 0.
 	return y
 
 
-## 한도: where a card or a job ends, one line each behind a dot.
-func _add_limits(y: float, limits: Array[String], width: float, head: String = "한도") -> float:
+## 한도: where a card ends, one line each behind a dot.
+func _add_limits(y: float, limits: Array[String], width: float) -> float:
 	if limits.is_empty():
 		return y
 	y += 8.0
-	_add("head", y, {"s": head})
+	_add("head", y, {"s": "한도"})
 	y += LINE_H + 2.0
 	for s: String in limits:
 		_add("dot", y, {})
@@ -397,7 +411,7 @@ func _add_limits(y: float, limits: Array[String], width: float, head: String = "
 
 
 ## How a leader takes a stun (Enemy.stun, FIRM_TIME); 큰형님 and 씨름꾼 say it of themselves.
-const AS_BOSS := "보스로 나오면 기절이 짧고, 공격 준비는 6초에 한 번만 끊깁니다"
+const AS_BOSS := "보스로 나오면 기절이 짧고, 공격 준비는 6초에 한 번만 끊긴다"
 const FIRM: Array[StringName] = [&"brute", &"sumo"]
 
 
@@ -432,7 +446,7 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 		y += 38.0
 		_add("bar", y, {"label": "이동 속도", "v": float(d.speed), "max": _max.z})
 		y += 38.0 + 6.0
-		y = _add_lines(y, "처음 나올 때의 수치. 스테이지가 오르거나 보스로 나오면 더 강합니다", inner, UiKit.GREY)
+		y = _add_lines(y, "처음 나올 때의 수치. 스테이지가 오르거나 보스로 나오면 더 강하다", inner, UiKit.GREY)
 		y += 16.0
 		var how: Dictionary = EnemyDB.HOW.get(kind, {})
 		y = _add_told(y, "공격 방식", String(how.get("attack", "")), inner)
@@ -475,6 +489,15 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 	else:
 		var jid := _jobs[_page]
 		var job := JobDB.proto(jid)
+		if not _owned[_page]:
+			_b_get.set_label("받으러 가기" if jid in _won else "얻으러 가기")
+			_b_get.rect = Rect2(x, bottom - UiKit.BTN_H, w, UiKit.BTN_H)
+			bottom -= UiKit.BTN_H + 14.0
+		_looks.assign([[&"", "기본"]])
+		for form: Dictionary in job.awaken_forms():
+			_looks.append([form.id, form.title])
+		if _looks.size() == 1 and job.awaken_name != "":
+			_looks.append([&"", "각성"])
 		_add("name", y, {"s": job.name, "rarity": JobDB.rarity(jid)})
 		y += UiKit.T_NAME + 12.0
 		_add("text", y, {"s": "%s · %s" % [job.title, job.tags], "col": UiKit.GREY, "x": 0.0})
@@ -482,23 +505,12 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 		y = _add_lines(y, job.tagline, inner, UiKit.TEXT2)
 		var how := JobFacts.how_got(jid)
 		if how != "":
-			_add("lock", y, {})
+			_add("ready" if jid in _won else "lock", y, {})
 			y = _add_lines(y, how, inner, UiKit.INK, 26.0)
 		y += 12.0
 		var facts := JobFacts.lay(job, inner)
 		_add("facts", y, {"rows": facts.rows, "w": inner})
 		y += float(facts.tall)
-		y = _add_limits(y, CardLimits.of("job:%s" % jid), inner)
-		y = _add_limits(y, CardLimits.of("awaken:%s" % jid), inner, "각성의 한도")
-		for form: Dictionary in job.awaken_forms():
-			y = _add_limits(y, CardLimits.of("awaken:%s:%s" % [jid, form.id]), inner, "%s의 한도" % form.title)
-		y += 14.0
-		var left: Array[Dictionary] = job.legacies()
-		if not left.is_empty():
-			_add("head", y, {"s": "부 직업으로 물려주는 것"})
-			y += LINE_H + 2.0
-			for e: Dictionary in left:
-				y = _add_lines(y, "%s: %s" % [String(e.get("name", "")), String(e.get("desc", ""))], inner, UiKit.TEXT2)
 	# the picture takes what the words leave; words that are too long for that are dragged up under it
 	var room := bottom - top - 14.0
 	var words := y + 12.0
@@ -554,10 +566,27 @@ func tick(dt: float) -> void:
 
 func touch(index: int, pos: Vector2, pressed: bool) -> void:
 	_touch = index
-	if _sheet.holds(index) and not pressed:
-		_sheet.let_go(pos)
+	if index == _finger and not pressed:
+		_finger = -1
+		if _sheet.holds(index):
+			_sheet.let_go(pos)
+		_lift(pos)
 		return
 	super.touch(index, pos, pressed)
+
+
+## The finger that came down at _from has left the screen at `pos`: a tap, or a sweep to what comes next.
+func _lift(pos: Vector2) -> void:
+	var d := pos - _from
+	var list := _page < 0
+	if list and d.length() < TAP:
+		_tap_tile(_from)
+	elif absf(d.x) >= SWEEP and absf(d.x) > absf(d.y) * 2.0 or list and absf(d.y) >= SWEEP:
+		var dir := -1 if (d.x if absf(d.x) > absf(d.y) else d.y) > 0.0 else 1
+		if not list or _lpage[_tab] + dir == clampi(_lpage[_tab] + dir, 0, _pages - 1):      # (a list ends where it ends: only ‹ › go round)
+			Sfx.play(&"ui_tap", 0.6)
+			_step(dir)
+			touch_anim(0.25)
 
 
 func drag(index: int, pos: Vector2) -> void:
@@ -570,12 +599,19 @@ func drag(index: int, pos: Vector2) -> void:
 func release_all() -> void:
 	super.release_all()
 	_sheet.drop()
+	_finger = -1
 
 
 func tapped(pos: Vector2) -> void:
+	if _finger >= 0:
+		return
+	_finger = _touch
+	_from = pos
 	if _page >= 0:
 		_sheet.grab(_touch, pos)
-		return
+
+
+func _tap_tile(pos: Vector2) -> void:
 	for i in _tiles.size():
 		if not _tiles[i].has_point(pos):
 			continue
@@ -591,6 +627,7 @@ func tapped(pos: Vector2) -> void:
 func pressed_button(id: StringName) -> void:
 	match id:
 		&"close":
+			_leave()
 			ui.open_title()
 			return
 		&"tab0", &"tab1", &"tab2":
@@ -598,6 +635,10 @@ func pressed_button(id: StringName) -> void:
 			layout()
 		&"list":
 			_open_page(-1)
+		&"get":
+			_leave()
+			ui.open_page(&"jobs", {"id": _jobs[_page], "take": _jobs[_page] in _won})
+			return
 		&"prev", &"next":
 			_step(-1 if id == &"prev" else 1)
 		_:
@@ -637,8 +678,14 @@ func back() -> bool:
 	if _page >= 0:
 		_open_page(-1)
 	else:
+		_leave()
 		ui.open_title()
 	return true
+
+
+## Next time every tab is where it is now.
+func _leave() -> void:
+	_left = [_filter, _lpage.duplicate()]
 
 
 # --- drawing -----------------------------------------------------------------------------------------------
@@ -679,7 +726,7 @@ func _draw_crowns() -> void:
 	Brush.put(self, Enemy.A_RANK, 0, 0, Vector2(_col.x + 20.0, y + 13.0), Vector2.RIGHT, 13.0, Pal.ELITE)
 	UiKit.text(self, _col.x + 48.0, y, "왕관을 쓴 적", UiKit.T_BODY, UiKit.INK, true)
 	y += UiKit.T_BODY + 14.0
-	UiKit.text(self, _col.x + 4.0, y, "더 크고 단단하고 셉니다. 그리고 넷 중 하나를 더 합니다.", UiKit.T_CAP, UiKit.TEXT2, false)
+	UiKit.text(self, _col.x + 4.0, y, "더 크고 단단하고 세다. 그리고 넷 중 하나를 더 한다.", UiKit.T_CAP, UiKit.TEXT2, false)
 	var fs := UiKit.T_CAP                  # one size for the four of them: the one the longest fits at
 	for id: StringName in EnemyDB.CROWN:
 		fs = UiKit.fit("· " + String(EnemyDB.CROWN[id]), fs, _col.y * 0.5 - 12.0, false, 17)
@@ -715,6 +762,9 @@ func _draw_jobs() -> void:
 	for g in Rarity.COUNT:
 		lx += Rarity.chip_w(g, 20) + 10.0
 		Rarity.chip(self, lx - 10.0, _legend_at.y, g, 20, true)
+	var rest := JobDB.JOB_GOAL - _jobs.size()
+	if rest > 0:
+		UiKit.text(self, _col.x + _col.y - 4.0, _legend_at.y + 3.0, "앞으로 %d개 더" % rest, UiKit.T_CAP, UiKit.GREY, false, UiKit.R)
 	for i in _tiles.size():
 		var r := _tiles[i]
 		var at := _first + i
@@ -731,19 +781,19 @@ func _draw_jobs() -> void:
 			UiKit.text(self, r.get_center().x, r.end.y - 72.0, JobDB.name_of(jid), UiKit.T_BODY, UiKit.INK, false, UiKit.C)
 			var cw := Rarity.chip_w(grade, 18)
 			Rarity.chip(self, r.get_center().x + cw * 0.5, r.end.y - 38.0, grade, 18, true)
-			if not _owned[at]:
+			if jid in _won:
+				UiKit.check(self, Vector2(r.position.x + 26.0, r.position.y + 24.0), 11.0, UiKit.DONE)
+			elif not _owned[at]:
 				UiKit.lock(self, Vector2(r.position.x + 28.0, r.position.y + 28.0), 1.3, UiKit.INK)
 			elif Save.job_seen(jid):
 				UiKit.check(self, Vector2(r.position.x + 26.0, r.position.y + 24.0), 11.0, UiKit.INK)
 		else:
 			var e: Dictionary = _extra[at - _jobs.size()]
 			UiKit.tile(self, r, UiKit.SOFT, UiKit.RADIUS_S)
-			var closed := int(e.rarity) >= 0
-			UiKit.text(self, r.get_center().x, r.get_center().y - 62.0, "?" if closed else String(e.name), 56 if closed else UiKit.T_NAME, UiKit.FAINT if closed else UiKit.GREY, false, UiKit.C)
-			if closed:
-				UiKit.text(self, r.get_center().x, r.end.y - 104.0, String(e.name), UiKit.T_BODY, UiKit.TEXT2, false, UiKit.C)
-				var cw2 := Rarity.chip_w(int(e.rarity), 18)
-				Rarity.chip(self, r.get_center().x + cw2 * 0.5, r.end.y - 70.0, int(e.rarity), 18, true)
+			UiKit.text(self, r.get_center().x, r.get_center().y - 62.0, "?", 56, UiKit.FAINT, false, UiKit.C)
+			UiKit.text(self, r.get_center().x, r.end.y - 104.0, String(e.name), UiKit.T_BODY, UiKit.TEXT2, false, UiKit.C)
+			var cw2 := Rarity.chip_w(int(e.rarity), 18)
+			Rarity.chip(self, r.get_center().x + cw2 * 0.5, r.end.y - 70.0, int(e.rarity), 18, true)
 			UiKit.text(self, r.get_center().x, r.end.y - 36.0, String(e.note), UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
 
 
@@ -767,18 +817,13 @@ func _draw_page() -> void:
 		Rarity.frame(self, _stage_r, grade, UiKit.LINE + 0.5, UiKit.RADIUS)
 		var jid := _jobs[_page]
 		# awakened, with what it wears on its head, a figure is about 140 px at scale 1
-		var s := clampf((_stage_r.size.y - 84.0) / 140.0, 0.8, 2.4)
-		var feet := Vector2(_stage_r.get_center().x, _stage_r.end.y - 72.0)
-		var job := JobDB.proto(jid)
-		if job != null and job.awaken_name != "":
-			# as he starts, and as he is once awakened
-			var dx := minf(_stage_r.size.x * 0.24, 170.0)
-			CardArt.figure(self, jid, feet - Vector2(dx, 0.0), s, t)
-			CardArt.figure(self, jid, feet + Vector2(dx, 0.0), s, t + 0.4, true)
-			UiKit.text(self, feet.x - dx, _stage_r.end.y - 32.0, "기본", UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
-			UiKit.text(self, feet.x + dx, _stage_r.end.y - 32.0, "각성", UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
-		else:
-			CardArt.figure(self, jid, feet, s, t)
+		var dx := minf(_stage_r.size.x * 0.96 / float(_looks.size()), 340.0)
+		var s := clampf((_stage_r.size.y - 84.0) / 140.0, 0.8, minf(2.4, dx / 90.0))
+		for i in _looks.size():
+			var feet := Vector2(_stage_r.get_center().x + dx * (float(i) - float(_looks.size() - 1) * 0.5), _stage_r.end.y - 72.0)
+			CardArt.figure(self, jid, feet, s, t + 0.4 * float(i), i > 0, 1.0, _looks[i][0])
+			UiKit.text(self, feet.x, _stage_r.end.y - 32.0, String(_looks[i][1]), UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
+	_sheet.draw_edges(self)
 	_sheet.draw_bar(self)
 
 
@@ -813,8 +858,6 @@ func _draw_words(ci: CanvasItem) -> void:
 				Rarity.chip(ci, x, y + 3.0, int(row.g), 20)
 			"head":
 				UiKit.text(ci, x, y, String(row.s), UiKit.T_CAP, UiKit.INK, true)
-				if row.has("icon") and StringName(row.icon) != &"":
-					SkillIcons.draw(ci, StringName(row.icon), Rect2(right - 44.0, y - 12.0, 44.0, 44.0), row.accent)
 			"bar":
 				UiKit.text(ci, x, y + 2.0, String(row.label), UiKit.T_CAP, UiKit.GREY, false)
 				var bx := x + 130.0
@@ -826,3 +869,5 @@ func _draw_words(ci: CanvasItem) -> void:
 				JobFacts.draw(ci, row.rows, x, y, float(row.w))
 			"lock":
 				UiKit.lock(ci, Vector2(x + 9.0, y + 11.0), 0.9, UiKit.INK)
+			"ready":
+				UiKit.check(ci, Vector2(x + 10.0, y + 12.0), 9.0, UiKit.DONE)

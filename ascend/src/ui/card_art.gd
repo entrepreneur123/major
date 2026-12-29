@@ -210,8 +210,8 @@ static func paint(ci: CanvasItem, id: StringName, at: Vector2, size: float, acce
 
 ## The hero idling in a job's hat and weapon, feet at `at`, `s` = scale (1 = the size he has in the
 ## fight at zoom 1). Drawn through the rig and the job's own draw hooks, so it is the game's figure.
-static func figure(ci: CanvasItem, job_id: StringName, at: Vector2, s: float, t: float = 0.0, awakened: bool = false, facing: float = 1.0) -> void:
-	var f := fig_of(job_id, awakened)
+static func figure(ci: CanvasItem, job_id: StringName, at: Vector2, s: float, t: float = 0.0, awakened: bool = false, facing: float = 1.0, form: StringName = &"") -> void:
+	var f := fig_of(job_id, awakened, form)
 	if f == null:
 		return
 	Rig.idle(f.pose, f.job.stance, t)
@@ -220,11 +220,10 @@ static func figure(ci: CanvasItem, job_id: StringName, at: Vector2, s: float, t:
 
 
 ## The cached job instance (and its pose buffers) the figure of `job_id` is drawn with.
-static func fig_of(job_id: StringName, awakened: bool = false) -> Fig:
-	# A job whose awakening is a choice (Job.awaken_forms) is shown in the form the hero took, and in
-	# its first form where nobody has chosen (the codex).
-	var form := &""
-	if awakened and G.player != null and is_instance_valid(G.player) and G.player.job != null and G.player.job.id == job_id:
+static func fig_of(job_id: StringName, awakened: bool = false, form: StringName = &"") -> Fig:
+	# A job whose awakening is a choice (Job.awaken_forms) is shown in the form that is asked for (the codex shows them all), else in
+	# the one the hero took, and in its first where nobody has chosen.
+	if awakened and form == &"" and G.player != null and is_instance_valid(G.player) and G.player.job != null and G.player.job.id == job_id:
 		form = G.player.job.awaken_form
 	var key := String(job_id) + ("+" + String(form) if awakened else "")
 	if _figs.has(key):
