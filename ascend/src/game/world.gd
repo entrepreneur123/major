@@ -1092,23 +1092,39 @@ func graze(along: Vector2) -> void:
 	player.emit1(&"graze", along)
 
 
-## A warning that still aims, on him or `lead` seconds ahead of him on his way.
-func _point(t: Telegraph, lead: float) -> void:
+## A warning that still aims, on him or `lead` seconds ahead of him on his way. One that lies ahead of him goes where he will be at a pace
+## the eye can follow, however sharply he turns: a line swings (SWING rad/s), a circle slides (SLIDE px/s). Only one that goes with him
+## is always right on him.
+const SWING := 6.0
+const SLIDE := 1200.0
+
+func _point(t: Telegraph, dt: float) -> void:
 	var fool := lure_for(t.owner)
-	var aim_at := (hero_met(t.pos, lead, t.lead_v) if lead > 0.0 else player.position) if fool == null else fool.position
+	var led := fool == null and t.lead > 0.0 and t.back <= 0.0
+	var at := fool.position if fool != null else hero_met(t.pos, t.lead, t.lead_v) if led else player.position
+	var share := minf(1.0, dt / t.back) if t.back > 0.0 else 1.0        # (on its way back onto him it is there just in time)
 	if t.track_mode == 1:
-		t.pos = aim_at
-	else:
-		var v := aim_at - t.pos
-		if v.length() > 1.0:
-			t.dir = v.normalized()
+		t.pos = t.pos.move_toward(at, SLIDE * dt) if led and t.t > dt else t.pos.lerp(at, share)
+		return
+	var v := at - t.pos
+	if v.length() > 1.0:
+		var turn := t.dir.angle_to(v) * share
+		if led and t.t > dt:                                            # (it begins where it belongs)
+			turn = clampf(turn, -SWING * dt, SWING * dt)
+		t.dir = t.dir.rotated(turn).normalized() if led or t.back > 0.0 else v.normalized()
 
 
-## Its aim has come to rest. AHEAD of him it may only stay if he can still walk out of it from here (the law); if not it falls back on him.
+## Its aim comes to rest. AHEAD of him it may only stay if he can still walk out of it from here (the law). If not it goes back onto him,
+## in full view: for BACK seconds its clock waits, and then it lies still for as long as any other.
+const BACK := 0.16
+
 func _lock(t: Telegraph) -> void:
 	t.lead = 0.0
-	if not _fair(false):
-		_point(t, 0.0)
+	if _fair(false):
+		return
+	t.back = BACK
+	if t.owner != null and is_instance_valid(t.owner) and t.owner.armor_until > G.t:
+		t.owner.armor_until += BACK
 
 
 func _tick_telegraphs(dt: float) -> void:
@@ -1126,10 +1142,14 @@ func _tick_telegraphs(dt: float) -> void:
 		if t.follow != null and is_instance_valid(t.follow):
 			t.pos = t.follow.position + t.follow_offset
 		if t.track_mode != 0:
-			if t.t < t.track_until:
-				_point(t, t.lead)
-			elif t.lead > 0.0:
+			if t.lead > 0.0 and t.t >= t.track_until:
 				_lock(t)
+			if t.back > 0.0:
+				t.t = t.track_until - 0.001      # (it still aims, for whoever asks)
+				_point(t, dt)
+				t.back -= dt
+			elif t.t < t.track_until:
+				_point(t, dt)
 		if not t.ticked and t.dur - t.t <= 0.08:
 			t.ticked = true
 			if not t.silent:

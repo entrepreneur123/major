@@ -47,7 +47,7 @@ const SAFE := 0.05                      # seconds of the WORLD in which nothing 
 ## kind's states or the methods its attacks call are renamed: a body in a state nobody knows any more would stand there for good.
 const AIR := 1
 const WARN: Array[StringName] = [&"shape", &"r", &"hole", &"dir", &"half", &"length", &"width", &"dur", &"t", &"by", &"amount", &"knock", &"heavy",
-	&"follow_offset", &"track_until", &"track_mode", &"lead", &"lead_v", &"boom", &"silent", &"ticked"]
+	&"follow_offset", &"track_until", &"track_mode", &"lead", &"lead_v", &"back", &"boom", &"silent", &"ticked"]
 const SHOT: Array[StringName] = [&"vel", &"radius", &"height", &"max_range", &"travelled", &"pierce", &"amount", &"knock", &"style", &"col", &"age",
 	&"hit_any", &"_shaved", &"spin", &"lob", &"lob_dur", &"lob_h"]
 const RING: Array[String] = ["r", "r_max", "speed", "width", "amount", "knock", "heavy", "done"]

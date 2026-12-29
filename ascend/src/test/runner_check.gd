@@ -11,9 +11,11 @@ extends Node
 ##   --rn=aim      how far off World.hero_at is, half a second, one and one and a half ahead (px, the middle one of all and the worst tenth)
 ##   --rn=leave    OUT AND IN AGAIN: he stands there; then he leaves in the middle of every wind-up and is back before the blow; then he is
 ##                 back only after it; then he goes in and out all the time. No warning may be taken back for that, and nobody may have to start all over: as many blows as before
+##   --rn=calm     HOW IT LOOKS that they head him off: in real rounds nobody turns to and fro on his way (quick turns, per body and second), and
+##                 a warning that aims ahead of him swings, it never jumps (the most it moved in one step), and lies still before it goes off
 ##   --rn=look     pictures (--gfx, --rn-out=DIR): six moments of a round (--rn-lands, --rn-at) or of a squad (--rn-only) against a runner,
 ##                 --rn-at-t=8 seconds in, one every --rn-gap=15 steps
-##   --rn=check    what must stay true of all this (CHECK_SUM): --rn=law (what the first rounds teach, how his way is read), --rn=reach (every
+##   --rn=check    what must stay true of all this (CHECK_SUM): --rn=law (what the first rounds teach, how his way is read, and calm), --rn=reach (every
 ##                 kind gets at somebody who just runs, and at one who reads the warnings far less), --rn=rounds (just running is the end of him)
 ##   --rn-from=0 --rn-n=10   only some of the kinds, for splitting the long ones
 ##   --rn-speed=250,300,350   --rn-how=circle,walls,line,pack,bot   --rn-sec=40
@@ -430,6 +432,7 @@ func _rn_law() -> void:
 				off.append(said[i - 60].distance_to(_p.position))
 		off.sort()
 		_yes("law", "%s at %.0f px/s: a second ahead they are %.0f px off (at most %.0f)" % [row[0], row[1], off[off.size() / 2], row[2]], off[off.size() / 2] <= float(row[2]))
+	await _rn_calm()
 
 
 const NEARER: Array[StringName] = [&"drum", &"copycat", &"porcupine", &"tape", &"beaver", &"spider"]
@@ -453,6 +456,76 @@ func _rn_reach() -> void:
 	var least := 1.5 if _kinds().any(func(k: StringName) -> bool: return k in NEARER) else 2.0
 	_yes("reach", "who runs is hit by %d of %d, who reads the warnings by %d of %d: 1 / %.1f as often at most" % [ran[0], ran[1], read[0], read[1], least],
 		least * float(read[0]) / maxf(float(read[1]), 1.0) <= float(ran[0]) / maxf(float(ran[1]), 1.0))
+
+
+const QUICK := 0.25                 # seconds: whoever turns round again within that turns to and fro
+const QUICK_MOST := 0.12            # so many of those per second a kind may make (when they turned to wherever they walked: shield .66, grunt .30)
+const LIES_STILL := {&"slinger": 0.2, &"sniper": 0.65, &"mole": 0.5}      # seconds from its lock to the blow, as their scripts and texts have it
+
+
+func _rn_calm() -> void:
+	var by := {}                        # kind -> [seconds of its bodies, quick turns]
+	var led := {}                       # kind -> [warnings that aimed ahead, the most one moved in a step (degrees or px), the shortest it lay still, ... that went back onto him]
+	var backs := 0
+	# (the last word: every now and then the read of his pace is gone, as it is when he comes back into a run he left)
+	for row: Array in [[1, 9, "walls", 0], [1, 14, "line", 0], [1, 29, "circle", 40], [1, 40, "walls", 0], [1, 44, "line", 0], [2, 34, "walls", 50], [2, 14, "circle", 0]]:
+		await _open(row[0], row[1])
+		_p.job.combo_len = 0
+		_p.cd_skill.start(1.0e6)
+		_begin(row[2], 300.0)
+		var face := {}                  # instance id -> [facing, when it last turned]
+		var aim := {}                   # Telegraph -> [dir, pos, since when it has lain still, whether it went back]
+		var frames := 0
+		while _t < float(G.args.get("rn-sec", "30")):
+			_run(true)
+			_p.input_locked = false
+			frames += 1
+			if int(row[3]) > 0 and frames % int(row[3]) == 0:
+				_w.hero_v = Vector2.ZERO
+				_w.hero_w = 0.0
+			if frames % 240 == 0:
+				await get_tree().process_frame
+			for e in _w.enemies:
+				if e.dead or e.posted or e.state == &"spawn":
+					continue
+				var r: Array = by.get_or_add(e.kind, [0.0, 0])
+				r[0] += G.dt
+				var a: Array = face.get_or_add(e.get_instance_id(), [e.facing, -9.0])
+				if int(a[0]) != e.facing:
+					r[1] += 1 if G.t - float(a[1]) < QUICK else 0
+					a[0] = e.facing
+					a[1] = G.t
+			for t in _w.telegraphs:
+				if t.cancelled or (t.lead <= 0.0 and not aim.has(t)):
+					continue
+				if not aim.has(t):
+					aim[t] = [t.dir, t.pos, G.t, false]
+					var n: Array = led.get_or_add(t.by, [0, 0.0, INF, 0])
+					n[0] += 1
+				var a: Array = aim[t]
+				var r: Array = led[t.by]
+				var moved := rad_to_deg(absf((a[0] as Vector2).angle_to(t.dir))) if t.track_mode == 2 else t.pos.distance_to(a[1])
+				if not t.fired and moved > 0.01:
+					r[1] = maxf(r[1], moved)
+					a[2] = G.t
+				if t.back > 0.0 and not a[3]:
+					a[3] = true
+					r[3] += 1
+				if t.fired:
+					r[2] = minf(r[2], G.t - float(a[2]))
+					aim.erase(t)
+				else:
+					a[0] = t.dir
+					a[1] = t.pos
+	for k: StringName in by:
+		if float(by[k][0]) >= 30.0:
+			_yes("calm %s" % k, "%.2f times a second it turns round and back again at once (%.2f at most)" % [by[k][1] / by[k][0], QUICK_MOST], by[k][1] / by[k][0] <= QUICK_MOST)
+	for k: StringName in LIES_STILL:
+		var r: Array = led.get(k, [0, 0.0, 0.0, 0])
+		backs += int(r[3])
+		_yes("calm %s" % k, "%d warnings ahead of him, %d of them went back onto him: %.0f %s in one step at most, still for %.2f s at least"
+			% [r[0], r[3], r[1], "px" if k == &"mole" else "degrees", r[2]], r[0] >= 5 and r[1] <= (60.0 if k == &"mole" else 17.0) and r[2] >= LIES_STILL[k] - 0.035)
+	_yes("calm", "%d of them had to go back onto him (3 at least, or this has not looked at them)" % backs, backs >= 3)
 
 
 ## Rounds, as they stand, against somebody who runs a circle and strikes nobody: they are the end of him long before the time is up,

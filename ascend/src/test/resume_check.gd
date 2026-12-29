@@ -9,7 +9,8 @@ extends Node
 ##                something in the air, with warnings on the floor (these at once and a step later: what he was doing himself begins
 ##                anew in one of them) and when all of that is over (then also half a second later);
 ##                five leaves in a row give nothing
-##   --rc=between left in the clear beat, on the card screen, in the awakening, at the face-off: the next fight begins the same
+##   --rc=between left in the clear beat, on the card screen, in the awakening, at the face-off: the next fight begins the same;
+##                and while a group walks in from outside: it walks on at the pace it had
 ##   --rc=pause   the button, a call that comes in and the back key at every kind of moment: nothing moves, everything goes on
 ##   --rc=old     runs saved before the lands (no word of all this in them) and broken ones load
 ##   --rc=foes    every kind of enemy (--rc-from, --rc-n: a part of them): left in the middle of its attack, while it recovers from
@@ -18,6 +19,7 @@ extends Node
 ##   --rc=winds   EVERY ATTACK of every kind (--rc-from, --rc-n, --rc-kinds as above), left halfway through its wind-up, on its way down a
 ##                lane, with a stone in the air: it goes on from there. The hero stands still and takes it, once in the fight that was
 ##                never left, once in the one taken up again: the same blows, the same hits, at the same moments (BLOW_TOL)
+##                (and once he leaves RUNNING, a warning ahead of him: it swings over to where he then stands, it does not jump)
 ##   --rc=twice   the same in a second process, as the phone does it; a killed app loses AUTOSAVE seconds at most
 ## Prints CHECK ok|FAIL <case> | <what> (only the FAILs without --rc-all) and at the end CHECK_SUM resume ok=.. fail=..
 
@@ -170,7 +172,7 @@ const OWN: Dictionary = {
 	&"shaman": "_bend _duck _grip_x _hand _look_at _swing _tall _wob",
 	&"shield": "_d_at _d_side _d_tip _knob _thud",
 	&"slime": "_alt _arc _at _e _ev _hf _hurt _j _jv _rise _seen _vel _w _wv",
-	&"sneezer": "_hit_seen _hx _hy _late_at _nx _ny _swing _swing_v _swing_x",
+	&"sneezer": "_blew _hit_seen _hx _hy _late_at _nx _ny _swing _swing_v _swing_x",
 	&"squid": "_fill_at _pools _px0 _way",
 	&"sumo": "_arm_f _arm_n _even _ft_n _nod _rock _stride _tramp _was _whole _leg_up",
 	&"thief": "_brow _cap_h _cap_v _due _flown _hang _hang_v _hang_x _heel_a _heel_b _hit_seen _late_at _late_dt _toe_a _toe_b",
@@ -456,7 +458,43 @@ func _rc_winds() -> void:
 		_yes("wind %s" % kind, "it attacked", not been.is_empty())
 		if G.args.has("rc-all"):
 			print("   ", kind, ": ", ", ".join(been.keys()))
+		if kind in LED:
+			await _led(kind)
 	G.args.erase("only")
+
+
+## Who aims ahead of somebody who runs (Telegraph.lead).
+const LED: Array[StringName] = [&"slinger", &"sniper", &"mole"]
+
+## He leaves RUNNING, with such a warning ahead of him. When it goes on he stands there: the warning swings over to him, it does not jump.
+func _led(kind: StringName) -> void:
+	for i in int(WAIT / STEP):
+		var off := _p.position - Cfg.ARENA.get_center()
+		Pad.bot_stick = (off.orthogonal() + off * clampf((190.0 - off.length()) / 60.0, -1.0, 1.0)).normalized()
+		Pad.stick = Pad.bot_stick
+		_go()
+		if i % 400 == 399:
+			await get_tree().process_frame
+		_p.hp = _p.max_hp
+		if _d.phase != Director.Phase.FIGHT or not _d.can_save():
+			continue
+		for t in _w.telegraphs:
+			if t.by != kind or t.lead <= 0.0 or t.cancelled or absf(t.t / t.track_until - 0.7) > 0.06:
+				continue
+			var far := t.pos.distance_to(_p.position) if t.track_mode == 1 else rad_to_deg(absf(t.dir.angle_to(_p.position - t.pos)))
+			if far < (50.0 if t.track_mode == 1 else 12.0):
+				continue
+			var no := _w.telegraphs.find(t)
+			_back(_leave())
+			Pad.reset()
+			_yes("wind %s running" % kind, "the warning ahead of him is there again", no < _w.telegraphs.size() and _w.telegraphs[no].by == kind and _w.telegraphs[no].pos.distance_to(t.pos) < 0.5)
+			_go()
+			var n := _w.telegraphs[no]
+			var moved := n.pos.distance_to(t.pos) if t.track_mode == 1 else rad_to_deg(absf(n.dir.angle_to(t.dir)))
+			var most := World.SLIDE * STEP if t.track_mode == 1 else rad_to_deg(World.SWING * STEP)
+			_yes("wind %s running" % kind, "it lay %.0f %s ahead of him and goes %.1f in the first step (%.1f at most)" % [far, "px" if t.track_mode == 1 else "degrees", moved, most], moved <= most + 0.1)
+			return
+	_yes("wind %s running" % kind, "it aimed ahead of him", false)
 
 
 ## The world goes on until one of this kind is in the middle of something it has not been left in yet ("" = nothing new comes).
@@ -750,6 +788,26 @@ func _rc_between() -> void:
 				good = left[k] <= stay[k] + HP_TOL
 			_yes(id, "%s: stayed %.3f, left six times %.3f" % [k, stay[k], left[k]], good)
 		G.args["autopick"] = "0.05"
+	await _marching()
+
+
+## Left while a group walks in from outside: it goes on at the pace it had, it does not set out anew.
+func _marching() -> void:
+	_run(&"knight", 9)
+	var pace := func() -> Array:
+		return _w.enemies.filter(func(e: Enemy) -> bool: return e.posted and e.arrival == &"walk" and G.ticks - e._own_n <= 1 and e._own_v.length() > 100.0)
+	var came := await _until(func() -> bool: return pace.call().size() >= 2, 40.0)
+	_yes("between marching", "somebody walks in", came)
+	if not came:
+		return
+	var was: Array = _w.enemies.filter(func(e: Enemy) -> bool: return not e.dead).map(func(e: Enemy) -> Array: return [e in pace.call(), e.position, e._own_v])
+	_back(_leave())
+	_go()
+	for i in was.size():
+		if was[i][0]:
+			var px := _w.enemies[i].position.distance_to(was[i][1])
+			var want := (was[i][2] as Vector2).length() * STEP
+			_yes("between marching", "%s goes on by %.2f px in the first step (its pace: %.2f)" % [_w.enemies[i].kind, px, want], px > want * 0.85)
 
 
 func _fighting() -> bool:

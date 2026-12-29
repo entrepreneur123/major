@@ -77,8 +77,7 @@ func think(dt: float) -> void:
 						walk_to(world.player.position, dt, 0.8)
 				else:
 					intent = &"guard"
-					if walk_to(gap, dt, 0.9) < 12.0:
-						face_player()
+					walk_to(gap, dt, 0.9)              # (there he looks at the hero: Enemy.look_ahead)
 			elif G.t >= _hit_at and (G.t < _lay_at or _taped()):
 				intent = &"close"                      # (he is out of it, or was never in it: then the man heads him off on foot)
 				walk_to(way_in(BATON * 0.6), dt)
