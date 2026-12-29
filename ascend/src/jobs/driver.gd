@@ -435,7 +435,7 @@ func _init() -> void:
 	run_style = RUN_D
 	moves = {&"start": [M_START, 0.22], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.34], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.5, "accel": 0.8, "stop": 0.75}
-	awake_gain = {"max_hp": 60.0, "atk": 0.28, "aspd": 0.12}
+	awake_gain = {"max_hp": 66.0, "atk": 0.32, "aspd": 0.14}
 	awaken_name = "레이서"
 	awaken_title = "드라이버 각성"
 	awaken_tagline = "타이어가 커지고, 경주용 차로 갔다가 돌아온다."
