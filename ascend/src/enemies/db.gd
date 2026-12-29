@@ -46,7 +46,7 @@ const DATA := {
 	# --- made third ---
 	&"sniper": {"name": "꺽다리", "hint": "긴 빨대로 화면 끝까지 쏜다", "script": "res://src/enemies/sniper.gd", "hp": 24.0, "dmg": 15.0, "speed": 95.0, "min_stage": 13, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 90.0, "top": -275.0, "tall": 1.45},
 	&"thief": {"name": "좀도둑", "hint": "주인공의 스킬을 훔쳐 달아난다", "script": "res://src/enemies/thief.gd", "hp": 34.0, "dmg": 3.0, "speed": 185.0, "min_stage": 13, "weight": 1.2, "cap": 2, "role": &"special", "made": &"rag"},
-	&"stalker": {"name": "뒤통수", "hint": "사라졌다가 등 뒤에서 벤다", "script": "res://src/enemies/stalker.gd", "hp": 36.0, "dmg": 9.0, "speed": 150.0, "min_stage": 14, "weight": 1.2, "cap": 2, "role": &"special", "made": &"rag"},
+	&"stalker": {"name": "뒤통수", "hint": "사라졌다가 등 뒤에서 벤다", "script": "res://src/enemies/stalker.gd", "hp": 36.0, "dmg": 8.0, "speed": 150.0, "min_stage": 14, "weight": 1.2, "cap": 2, "role": &"special", "made": &"rag"},
 	&"cactus": {"name": "건들지마", "hint": "맞을수록 부풀다가 가시를 쏜다", "script": "res://src/enemies/cactus.gd", "hp": 60.0, "dmg": 8.0, "speed": 65.0, "min_stage": 14, "weight": 1.2, "cap": 3, "role": &"front", "made": &"hard"},
 	&"roly": {"name": "칠전팔기", "hint": "쓰러져도 한 번은 벌떡 일어난다", "script": "res://src/enemies/roly.gd", "hp": 48.0, "dmg": 10.0, "speed": 95.0, "min_stage": 15, "weight": 1.2, "cap": 3, "role": &"front", "made": &"hard", "top": -412.0, "tall": 1.16},
 	&"mortar": {"name": "대포거북", "hint": "멀리서 포탄을 연달아 쏘아 올린다", "script": "res://src/enemies/mortar.gd", "hp": 46.0, "dmg": 11.0, "speed": 60.0, "min_stage": 16, "weight": 1.0, "cap": 2, "role": &"ranged", "made": &"hard", "ranged": true, "leash": 50.0, "reach": 68.0},

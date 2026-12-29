@@ -277,7 +277,7 @@ static func stages() -> Array:
 			W(SIDES, pair(STALKER, 235, -140) + pair(SLIME, 235, 0) + pair(SLIME, 235, 100), {"left": 2, "time": 12.0}),
 			W(TOP, row(GRUNT, 5, -120, 116) + pair(SLINGER, 174, -215) + at(DRUMMER, 0, -285, {"elite": &"steel"}) + pair(SHIELD, 228, -375), {"left": 3, "time": 22.0}),
 			W(DROP, row(BULB, 3, -330, 170) + row(SLIME, 4, -150, 112), {"left": 3, "time": 14.0}),
-			W(RIGHT, row(GRUNT, 4, -60, 105, {}, 70) + at(STALKER, 235, -180) + at(TAPE, 0, -330, {"arrive": TOP}) + at(STALKER, -235, -180, {"arrive": LEFT, "elite": &"swift"})),
+			W(RIGHT, row(GRUNT, 4, -60, 105, {}, 70) + at(STALKER, 235, -180) + at(TAPE, 0, -330, {"arrive": TOP}) + at(GRUNT, -235, -180, {"arrive": LEFT, "elite": &"swift"})),
 		]),
 		# 27 — 약장수 debut as a shell game: three cups of blades turned upside down in the street, and he sits under one of
 		#      them. Asks: leave the other two alone and get him first. He is back in the last wave with patients worth mending.
