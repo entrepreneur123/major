@@ -35,7 +35,7 @@ const SLAM_FOR := 0.5             # seconds after a push in which it can end in 
 # --- basics ---
 const DUR: Array[float] = [0.46, 0.54, 0.68]
 const STRIKE: Array[float] = [0.36, 0.33, 0.42]
-const MULT: Array[float] = [1.7, 1.8, 2.2]
+const MULT: Array[float] = [1.35, 1.45, 1.8]
 const KNOCK: Array[float] = [40.0, 72.0, 135.0]
 const HOLD: Array[float] = [0.05, 0.03]      # the freeze when the first two land (the third has the blast's own)
 const B1_LEN := 230.0
@@ -55,15 +55,16 @@ const SK_CD := 9.0
 const SK_DUR := 1.74
 const SK_ON := 0.24 / SK_DUR
 const SK_OFF := 1.44 / SK_DUR
+const WALL: Array = [SK_ON, SK_OFF]   # 물의 벽: nothing hurts him while the jet runs
 const SK_TICKS := 9
-const SK_MULT := 0.55
+const SK_MULT := 0.5
 const SK_LEN := 400.0
 const SK_R := 21.0
 const SK_KNOCK := 26.0
 const SK_TURN := 60.0             # degrees a second
 const SK_DRIFT := 30.0            # ... with the thumb off the stick, after whoever is closest to its line
 const RING_R := 170.0
-const RING_MULT := 1.8
+const RING_MULT := 1.5
 
 const CINE_DUR := 1.7
 const CINE_T_PLANT := 0.12
@@ -74,16 +75,16 @@ const CINE_T_RING := 0.74
 # --- job-only augments ---
 const TR_WALL := 1.2
 const TR_TURN := 2.0
-const TR_GUARD := 0.5
 const TR_FAR := 1.5
 const TR_REFUND := 0.5
 const TR_REFUND_MAX := 3.0
 const TR_SOAK_T := 7.0
-const TR_SOAK := 0.25
+const TR_SOAK := 0.35
+const TR_WIPE := 0.5                # s off the skill for every shot the second blow washes away
 const TR_WETDMG := 0.15
 
 # --- handed down to another job ---
-const LEG_SLOW := 0.10
+const LEG_SLOW := 0.15
 const LEG_EVERY := 4
 const LEG_SPURT := 0.7
 const LEG_SPURT_LEN := 200.0
@@ -92,7 +93,7 @@ const LEG_DUR := 1.16
 const LEG_ON := 0.20 / LEG_DUR
 const LEG_OFF := 0.90 / LEG_DUR
 const LEG_TICKS := 5
-const LEG_MULT := 0.52
+const LEG_MULT := 0.8
 const LEG_LEN := 330.0
 
 const GRIP := 13.0                # px between his two hands on the nozzle
@@ -365,7 +366,7 @@ func _init() -> void:
 	tags = "중거리 / 밀기 / 여럿"
 	tagline = "물줄기로 적을 밀어내고, 벽과 다른 적에 부딪치게 한다."
 	glyph = "소"
-	base_stats = {"max_hp": 150.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.26, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 140.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.26, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "물대포"
 	skill_icon = &"fireman_jet"
 	skill_cd = SK_CD
@@ -376,6 +377,7 @@ func _init() -> void:
 	run_style = RUN_F
 	moves = {&"start": [M_START, 0.27], &"stop": [M_STOP, 0.5], &"turn": [M_TURN, 0.33], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.5, "accel": 0.8, "stop": 1.1}
+	awake_gain = {"max_hp": 75.0, "atk": 0.33, "aspd": 0.14}
 	awaken_name = "소방대장"
 	awaken_title = "소방관 각성"
 	awaken_tagline = "두 줄로 쏴서 물줄기가 굵어지고, 물대포 끝에 둘레로 물이 터진다."
@@ -416,7 +418,6 @@ func equip(p: Player) -> void:
 	_shoves.clear()
 	_slammed.clear()
 	Enemy.STACK_STYLE[WET] = {"shape": "dot", "col": Pal.FIREMAN_B}
-	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"pre_hit", _on_pre_hit, &"job")
 	p.on(&"hit", _on_hit, &"job")
 	p.on(&"stage_start", func(_stage: int) -> void:
@@ -429,6 +430,8 @@ func basic(_p: Player, step: int) -> Dictionary:
 
 
 func skill(_p: Player) -> Dictionary:
+	if has_trait(&"guard"):
+		_act_hold["iframes"] = WALL
 	return _act_hold
 
 
@@ -552,12 +555,28 @@ func _win_knock(_p: Player) -> void:
 	_slack_v += Vector2(0.0, 120.0)
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("물 뿌리기", "짧게 쏘고, 넓게 뿌리고, 굵은 물줄기로 뚫는다. 맞은 적은 밀려나고 젖는다.",
+			[["짧게 쏘기", MULT[0], "b1"], ["넓게 뿌리기", MULT[1], "b2"], ["굵은 물줄기", MULT[2], "b3"]], [["닿는 거리", share(B1_LEN)], ["굵은 물줄기의 거리", share(B3_LEN)], ["젖은 적", "%s 동안 이동 속도 -%s" % [sec(WET_T), pct(WET_SLOW)]]]),
+		fact("특성", "밀어내기", "밀려난 적이 화면 끝이나 다른 적에 부딪치면 다치고 기절한다.",
+			[["부딪친 피해", pct(SLAM_MULT), "t_slam"], ["기절", sec(SLAM_STUN)]]),
+		fact("스킬", skill_label, "굵은 물줄기를 길게 쏘며 천천히 돌린다. 닿은 적을 밀고, 닿은 탄을 지운다.",
+			[["계속 맞은 적에게", "%s × %d" % [pct(SK_MULT), SK_TICKS], "skill"], ["쿨타임", sec(skill_cd), "cd"], ["쏘는 시간", sec((SK_OFF - SK_ON) * SK_DUR)], ["닿는 거리", share(SK_LEN)]]),
+		fact("각성", awaken_name, "두 줄로 쏴서 물줄기가 굵어지고, 물대포가 끝나면 둘레로 물이 터진다.",
+			gain_nums(awake_gain, awake_heal) + [["물줄기의 굵기", num(AWAKE_WIDE) + "배"], ["터지는 물", pct(RING_MULT)], ["터지는 넓이", share(RING_R)]]),
+		fact("강점", "", "적이 다가오지 못하게 한다. 밀고 적시고 탄까지 지워서 안전하게 싸운다."),
+		fact("약점", "", "물이 닿는 만큼만 아프다. 밀어낸 적이 흩어져서 한꺼번에 끝내기 어렵다."),
+	]
+
+
 func card_lines() -> Array[String]:
-	return ["평타: 짧게 쏘고, 넓게 뿌리고, 굵게 뚫는다", "특성 · 밀어내기: 벽·적에 부딪치면 60%, 0.5초 기절", "스킬 · 물대포: 1.2초 돌려 쏴 495%, 적 탄도 지운다"]
+	return ["평타: 짧게 쏘고, 넓게 뿌리고, 굵게 뚫는다", "특성 · 밀어내기: 벽·적에 부딪치면 %s, %s 기절" % [pct(SLAM_MULT), sec(SLAM_STUN)], "스킬 · 물대포: %s 돌려 쏴 %s, 적 탄도 지운다" % [sec((SK_OFF - SK_ON) * SK_DUR), pct(SK_MULT * SK_TICKS)]]
 
 
 func awaken_lines() -> Array[String]:
-	return ["두 줄로 쏴서 물줄기가 35% 굵어진다", "물대포가 끝나면 둘레로 물이 터진다", "그 물은 피해 180%에 멀리 밀어낸다"]
+	return ["두 줄로 쏴서 물줄기가 %s 굵어진다" % [pct(AWAKE_WIDE - 1.0)], "물대포가 끝나면 둘레로 물이 터진다", "그 물은 피해 %s에 멀리 밀어낸다" % pct(RING_MULT)]
 
 
 # --- 밀어내기 ----------------------------------------------------------------------------------------------------
@@ -670,12 +689,6 @@ func _slam(p: Player, e: Enemy, dir: Vector2, wall: bool) -> void:
 		p.cd_skill.refund(TR_REFUND)
 
 
-func _on_pre_hurt(h: Hit) -> void:
-	var p := G.player
-	if p != null and has_trait(&"guard") and _jet_runs(p):
-		h.amount *= 1.0 - TR_GUARD
-
-
 # --- basics ---------------------------------------------------------------------------------------------------
 
 func _wide() -> float:
@@ -763,6 +776,7 @@ func _wipe_fan(p: Player, dir: Vector2, half: float) -> void:
 	for pr: Projectile in p.world.projectiles:
 		if _can_wipe(pr) and Mx.in_sector(pr.position, p.position, B2_LEN * p.area(), dir, half, pr.radius + 4.0):
 			_wipe(pr)
+			p.cd_skill.refund(TR_WIPE)
 
 
 func _wipe_line(p: Player, a: Vector2, b: Vector2, r: float) -> void:
@@ -823,6 +837,8 @@ func _best_line(p: Player, far: float, r: float) -> Vector2:
 
 
 func _hold_on(p: Player) -> void:
+	if has_trait(&"guard"):
+		_fx_wall(p)
 	_fx_hold(p, SK_LEN * p.area(), SK_R * _wide() * p.area() * 2.0)
 	Sfx.play(&"dash", 0.9, 0.6)
 	Sfx.play(&"swing_heavy", 0.8, 0.8)
@@ -899,12 +915,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look_awake = true
-	var s := p.stats
-	s.add_base(&"max_hp", 75.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.33)
-	s.add_base(&"aspd", 0.14)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 
 
@@ -981,43 +992,43 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"wall", "name": "벽에 밀어붙이기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "벽에 부딪친 적이 피해 120%를 받는다",
-			"detail": "밀려서 화면의 위아래나 양옆 끝에 부딪친 적은 60% 대신 공격력 120% 피해를 받는다.",
+			"desc": "벽에 부딪친 적이 피해 %s를 받는다" % pct(TR_WALL),
+			"detail": "밀려서 화면의 위아래나 양옆 끝에 부딪친 적은 %s 대신 공격력 %s 피해를 받는다." % [pct(SLAM_MULT), pct(TR_WALL)],
 		},
 		{
 			"id": &"turn", "name": "빠른 물대포", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "물대포를 두 배 빨리 돌린다",
-			"detail": "원래는 1초에 60도까지 돌고, 손을 떼면 스스로 적을 따라 30도씩 돈다.",
+			"detail": "원래는 1초에 %s도까지 돌고, 손을 떼면 스스로 적을 따라 %s도씩 돈다." % [str(int(SK_TURN)), str(int(SK_DRIFT))],
 		},
 		{
 			"id": &"guard", "name": "물의 벽", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "물대포를 쏘는 동안 받는 피해 절반",
-			"detail": "웅덩이의 피해도 절반이 된다. 물은 스킬을 누르고 0.24초쯤 뒤에 나온다.",
+			"desc": "물대포를 쏘는 %s 동안 무적" % sec((SK_OFF - SK_ON) * SK_DUR),
+			"detail": "둘레로 물의 벽이 선다. 물줄기가 나오는 %s 동안은 무엇에 맞아도 다치지 않는다. 물은 스킬을 누르고 %s 뒤에 나온다." % [sec((SK_OFF - SK_ON) * SK_DUR), sec(SK_ON * SK_DUR)],
 		},
 		{
 			"id": &"far", "name": "더 센 물줄기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "세 번째 평타가 1.5배 멀리 민다",
+			"desc": "세 번째 평타가 %s배 멀리 민다" % num(TR_FAR),
 			"detail": "굵은 물줄기가 적을 화면 폭의 1/4쯤 대신 1/3쯤 밀어낸다.",
 		},
 		{
 			"id": &"refund", "name": "부딪칠수록 빨리", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "적이 부딪칠 때마다 스킬이 0.5초 찬다",
+			"desc": "적이 부딪칠 때마다 스킬이 %s 찬다" % sec(TR_REFUND),
 			"detail": "평타나 물대포에 밀린 적이 화면 끝이나 다른 적에 부딪치면 물대포의 쿨타임이 준다.",
 		},
 		{
 			"id": &"soak", "name": "흠뻑 젖은 적", "group": "유", "build": "둔화", "rarity": Rarity.RARE,
-			"desc": "젖은 적이 7초 동안 25% 느려진다",
-			"detail": "평타나 물대포에 맞으면 4초 대신 7초, 15% 대신 25% 느려진다. 다시 맞으면 7초가 새로 시작된다. 정예와 보스도 같다.",
+			"desc": "젖은 적이 %s 동안 %s 느려진다" % [sec(TR_SOAK_T), pct(TR_SOAK)],
+			"detail": "평타나 물대포에 맞으면 %s 대신 %s, %s 대신 %s 느려진다. 다시 맞으면 %s가 새로 시작된다. 정예와 보스도 같다." % [sec(WET_T), sec(TR_SOAK_T), pct(WET_SLOW), pct(TR_SOAK), sec(TR_SOAK_T)],
 		},
 		{
 			"id": &"wipe", "name": "물로 씻어내기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "두 번째 평타가 적의 탄도 지운다",
-			"detail": "넓게 뿌리는 물이 지나가는 곳, 화면 폭의 1/3쯤 안에 있는 적의 탄을 지운다.",
+			"desc": "두 번째 평타가 탄을 지우고, 쿨타임 -%s" % sec(TR_WIPE),
+			"detail": "넓게 뿌리는 물이 지나가는 곳, 화면 폭의 1/3쯤 안에 있는 적의 탄을 지운다. 하나 지울 때마다 물대포의 쿨타임이 %s 줄어든다." % sec(TR_WIPE),
 		},
 		{
 			"id": &"wetdmg", "name": "젖은 적 노리기", "group": "공", "build": "강적", "rarity": Rarity.RARE,
-			"desc": "젖은 적에게 주는 피해 +15%",
-			"detail": "이미 젖어 있는 적에게 평타·스킬·유산 스킬로 주는 피해다. 정예와 보스도 같다. 특성 '흠뻑 젖은 적'이 있으면 7초 동안 젖어 있다.",
+			"desc": "젖은 적에게 주는 피해 +%s" % pct(TR_WETDMG),
+			"detail": "이미 젖어 있는 적에게 평타·스킬·유산 스킬로 주는 피해다. 정예와 보스도 같다. 특성 '흠뻑 젖은 적'이 있으면 %s 동안 젖어 있다." % sec(TR_SOAK_T),
 		},
 	]
 
@@ -1027,18 +1038,18 @@ func traits() -> Array[Dictionary]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"wet", "kind": "trait", "name": "적시기", "desc": "평타에 맞은 적이 10% 느려진다",
-			"detail": "맞은 적은 모두 4초 동안 젖어서 느리게 걷는다. 다시 맞으면 4초가 새로 시작된다. 정예와 보스도 같다.",
+			"id": &"wet", "kind": "trait", "name": "적시기", "desc": "평타에 맞은 적이 %s 느려진다" % pct(LEG_SLOW),
+			"detail": "맞은 적은 모두 %s 동안 젖어서 느리게 걷는다. 다시 맞으면 %s가 새로 시작된다. 정예와 보스도 같다." % [sec(WET_T), sec(WET_T)],
 			"apply": func(p: Player) -> void: _legacy(p, &"wet"),
 		},
 		{
-			"id": &"spurt", "kind": "basic", "name": "물벼락", "desc": "평타 4번마다 물을 쏜다. 70%, 밀어냄",
+			"id": &"spurt", "kind": "basic", "name": "물벼락", "desc": "평타 %s번마다 물을 쏜다. %s, 밀어냄" % [str(LEG_EVERY), pct(LEG_SPURT)],
 			"detail": "헛친 평타도 센다. 앞으로 화면 폭의 1/3까지 물줄기를 쏴, 닿은 적을 모두 맞히고 민다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"spurt"),
 		},
 		{
-			"id": &"jet", "kind": "skill", "name": "물대포", "desc": "0.7초 물줄기로 민다. 260%, 쿨타임 12초",
-			"detail": "화면 폭의 절반 남짓 닿는 물줄기가 공격력 52% 피해를 다섯 번 준다. 닿은 적의 탄은 사라지고, 맞아도 끊기지 않는다.",
+			"id": &"jet", "kind": "skill", "name": "물대포", "desc": "%s 물줄기로 민다. %s, 쿨타임 %s" % [sec((LEG_OFF - LEG_ON) * LEG_DUR), pct(LEG_MULT * LEG_TICKS), sec(LEG_CD)],
+			"detail": "화면 폭의 절반 남짓 닿는 물줄기가 공격력 %s 피해를 다섯 번 준다. 닿은 적의 탄은 사라지고, 맞아도 끊기지 않는다." % pct(LEG_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"jet"),
 		},
 	]
@@ -1274,6 +1285,7 @@ static var A_JET := Brush.art(&"fireman", &"jet")
 static var A_END := Brush.art(&"fireman", &"end")
 static var A_SPURT := Brush.art(&"fireman", &"spurt")
 static var A_SWEEP := Brush.art(&"fireman", &"sweep")
+const WALL_R := 52.0                 # 물의 벽: how far from him it stands
 static var A_SLAM := Brush.art(&"fireman", &"slam")
 static var A_PART := Brush.art(&"fireman", &"part")
 static var A_WAVE := Brush.art(&"fireman", &"wave")
@@ -1461,6 +1473,19 @@ static func _draw_hold(ci: CanvasItem, from: Vector2, end: Vector2, lag: Vector2
 ## Where it comes down the floor is wet: an outline, gone again in a moment.
 func _fx_wet(at: Vector2, r: float) -> void:
 	G.fx.play(A_WET, at, Vector2.RIGHT, r, 0.5, {"col": Pal.FIREMAN, "ground": true})
+
+
+## 물의 벽: water stands round him for as long as the jet runs, half of it behind him and half before him.
+func _fx_wall(p: Player) -> void:
+	var sec_ := (SK_OFF - SK_ON) * SK_DUR + 0.12
+	for front: bool in [false, true]:
+		G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+			if not is_instance_valid(p) or (t * sec_ < sec_ - 0.12 and not _jet_runs(p)):
+				return
+			var k := minf(t * sec_ / 0.12, 1.0) * (1.0 - smoothstep(sec_ - 0.12, sec_, t * sec_))
+			var a0 := 0.0 if front else PI
+			for i in 2:
+				Brush.arc(ci, A_WAVE, int(t * sec_ * 9.0 + float(i)) % 2, 0, p.position + Vector2(0.0, -4.0), WALL_R, a0 + PI * 0.5 * float(i), a0 + PI * 0.5 * float(i + 1), 46.0 * k, Pal.FIREMAN, 0.62), sec_, not front)
 
 
 ## A wall of water thrown out round `at`, along the floor.

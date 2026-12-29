@@ -33,7 +33,7 @@ const DUR: Array[float] = [0.52, 0.54, 0.72]
 const STRIKE: Array[float] = [0.36, 0.36, 0.42]
 const REACH: Array[float] = [102.0, 98.0]
 const HALF: Array[float] = [76.0, 82.0]
-const MULT: Array[float] = [1.4, 1.4, 1.7]
+const MULT: Array[float] = [1.25, 1.25, 1.55]
 const BACK := 0.5                 # the rolling tyre on its way back
 const AWAKE_REACH := 1.12
 const T_SET := 0.20               # third basic: it stands on the floor from here on
@@ -41,12 +41,13 @@ const T_LEG := 0.31               # ... and, on the run, the kick has his legs f
 const T_LEG_BACK := 0.53          # ... to here
 const SET_AT := Vector2(44.0, 0.0)
 const ROLL_LEN := 230.0
+const ROUND_T := 1.68                # seconds a round of the basics takes: the tyre has to come back first
 const ROLL_R := 28.0
 const ROLL_R_AWAKE := 36.0
 
 # --- skill (seconds) ---
-const SK_MULT := 3.0
-const SK2_MULT := 2.6             # awakened: each way
+const SK_MULT := 2.8
+const SK2_MULT := 2.3             # awakened: each way
 const SK_LEN := 430.0
 const SK_R := 46.0
 const SK_KNOCK := 150.0
@@ -61,20 +62,25 @@ const CINE_T_GROW := 0.42
 const CINE_T_UP := 0.62
 
 # --- job-only augments ---
-const TR_START := 3
+const TR_START := 5
+const TR_START_T := 10.0           # ... and for so long into a round his arms are quicker
+const TR_START_ASPD := 0.15
+const TR_FIRM := 0.15              # what top gear takes off a blow
+const TR_KEEP := 0.07              # with the engine always on, each gear is worth this instead of GEAR_DMG
+const TR_SIX := 2                 # gears on top
 const TR_ROLL := 0.3
-const TR_SLOW := 0.4
-const TR_SLOW_BOSS := 0.2
-const TR_SLOW_T := 2.0
+const TR_SLOW := 0.6
+const TR_SLOW_BOSS := 0.3
+const TR_SLOW_T := 4.0
 const TR_WIDE := 0.15
-const TR_EVERY := 4
-const TR_REFUND := 1.0
+const TR_EVERY := 3
+const TR_REFUND := 2.0
 
 # --- handed down to another job ---
 const LEG_TOP := 3
 const LEG_EVERY := 5
 const LEG_ROLL_MULT := 0.9
-const LEG_SK_MULT := 2.2
+const LEG_SK_MULT := 4.0
 const LEG_SK_CD := 13.0
 
 const BODY0 := {"torso": 4.0, "spine": 3.0, "head": 0.0, "legF": 20.0, "kneeF": 6.0, "legB": -19.0, "kneeB": 6.0, "twist": 0.0}
@@ -361,6 +367,7 @@ var _gear: int = 0
 var _up_t: float = 0.0
 var _still_t: float = 0.0
 var _down_t: float = 0.0
+var _off: bool = false              # 전용 5단 출발: he has not moved yet in this round
 
 # the tyre
 var _roll: Roll = null
@@ -417,7 +424,7 @@ func _init() -> void:
 	tags = "근접 / 빠름 / 돌진"
 	tagline = "달릴수록 빨라지고, 빠를수록 세진다."
 	glyph = "드"
-	base_stats = {"max_hp": 120.0, "atk": 10.5, "aspd": 0.95, "move": 262.0, "def": 0.13, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 126.0, "atk": 10.5, "aspd": 0.95, "move": 262.0, "def": 0.13, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "자동차 돌진"
 	skill_icon = &"driver_car"
 	skill_cd = 10.0
@@ -428,6 +435,7 @@ func _init() -> void:
 	run_style = RUN_D
 	moves = {&"start": [M_START, 0.22], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.34], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.5, "accel": 0.8, "stop": 0.75}
+	awake_gain = {"max_hp": 60.0, "atk": 0.28, "aspd": 0.12}
 	awaken_name = "레이서"
 	awaken_title = "드라이버 각성"
 	awaken_tagline = "타이어가 커지고, 경주용 차로 갔다가 돌아온다."
@@ -486,15 +494,20 @@ func equip(p: Player) -> void:
 	_car = false
 	_riding = false
 	p.on(&"hurt", _on_hurt, &"job")
+	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
 	p.keep(&"driver_gear", _gear_left, _set_gear_back)
-	p.keep_vars(&"driver_roll", self, [&"_up_t", &"_still_t", &"_down_t"])
+	p.keep_vars(&"driver_roll", self, [&"_up_t", &"_still_t", &"_down_t", &"_off"])
 
 
 func basic(_p: Player, step: int) -> Dictionary:
 	if _away():
 		return {}                              # his hands are empty: the next one waits for the tyre
 	return _acts[clampi(step, 0, 2)]
+
+
+func round_time() -> float:
+	return ROUND_T
 
 
 func skill(_p: Player) -> Dictionary:
@@ -634,12 +647,28 @@ func _take(out: PackedFloat32Array) -> void:
 	out[Rig.SQUASH] -= 0.07 * k
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("타이어 세 번", "타이어로 두 번 치고, 세 번째는 앞으로 굴린다. 굴린 타이어는 돌아오면서 또 친다.",
+			[["첫째", MULT[0], "b1"], ["둘째", MULT[1], "b2"], ["굴리기, 돌아올 때", "%s + %s" % [pct(MULT[2]), pct(MULT[2] * BACK)], "b3"]], [["닿는 거리", share(REACH[0])], ["구르는 거리", share(ROLL_LEN)]]),
+		fact("특성", "속도 붙이기", "달릴수록 기어가 올라 발과 주먹이 함께 세진다. 멈춰 서 있거나 맞으면 내려간다.",
+			[["기어", "%d단까지" % GEAR_TOP, "t_top"], ["1단 오르는 데", "%s 달리기" % sec(GEAR_UP), "t_up"], ["1단마다 피해", "+" + pct(GEAR_DMG), "t_dmg"], ["1단마다 이동 속도", "+" + pct(GEAR_MOVE), "t_move"], ["멈추면", "%s 뒤부터 %s마다 1단씩" % [sec(GEAR_HOLD), sec(GEAR_DOWN)]], ["맞으면", "1단 내려감"]]),
+		fact("스킬", skill_label, "차를 불러 타고 들이받는다. 차 안에서는 맞지 않고, 내리면 기어가 끝까지 찬다.",
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["달리는 거리", share(SK_LEN)]]),
+		fact("각성", awaken_name, "타이어가 커지고, 경주용 차가 갔다가 돌아온다.",
+			gain_nums(awake_gain, awake_heal) + [["굴리기, 돌아올 때", "%s × 2" % pct(MULT[2]), "a_b3"], ["차, 갈 때와 올 때", "%s × 2" % pct(SK2_MULT), "a_skill"]]),
+		fact("강점", "", "멈추지 않고 달리면 점점 빠르고 세진다. 피하면서 싸울수록 좋다."),
+		fact("약점", "", "막히거나 맞으면 기어가 내려가 평범해진다. 스킬을 자주 못 쓴다."),
+	]
+
+
 func card_lines() -> Array[String]:
-	return ["평타: 타이어로 두 번 치고 한 번 굴린다", "특성 · 속도 붙이기: 달릴수록 빠르고 세진다", "스킬 · 자동차 돌진: 차로 들이받아 300%"]
+	return ["평타: 타이어로 두 번 치고 한 번 굴린다", "특성 · 속도 붙이기: 달릴수록 빠르고 세진다", "스킬 · 자동차 돌진: 차로 들이받아 %s" % pct(SK_MULT)]
 
 
 func awaken_lines() -> Array[String]:
-	return ["타이어가 커져서 더 넓게 맞힌다", "굴린 타이어가 돌아올 때도 똑같이 세다", "차가 갔다가 돌아온다. 오갈 때 260%씩"]
+	return ["타이어가 커져서 더 넓게 맞힌다", "굴린 타이어가 돌아올 때도 똑같이 세다", "차가 갔다가 돌아온다. 오갈 때 %s씩" % pct(SK2_MULT)]
 
 
 # --- 속도 붙이기 ------------------------------------------------------------------------------------------------
@@ -647,7 +676,7 @@ func awaken_lines() -> Array[String]:
 func _top() -> int:
 	if _legacy_mode:
 		return LEG_TOP
-	return GEAR_TOP + (1 if has_trait(&"six") else 0)
+	return GEAR_TOP + (TR_SIX if has_trait(&"six") else 0)
 
 
 func _gear_left() -> float:
@@ -665,6 +694,10 @@ func _tick_gear(p: Player, dt: float) -> void:
 		_still_t = 0.0
 		_down_t = 0.0
 		return
+	if _off:
+		_off = false
+		p.stats.add(&"driver_start", &"aspd", TR_START_ASPD, "buff", G.t + TR_START_T)
+		p.set_buff(&"driver_start", "출", TR_START_T)
 	if _riding or p.vel.length() > GEAR_V:
 		_still_t = 0.0
 		_down_t = 0.0
@@ -676,12 +709,11 @@ func _tick_gear(p: Player, dt: float) -> void:
 		return
 	_up_t = 0.0
 	_still_t += dt
-	if _gear <= 0 or _still_t < GEAR_HOLD:
+	if _gear <= 0 or _still_t < GEAR_HOLD or has_trait(&"keep"):
 		return
 	_down_t += dt
-	var wait := GEAR_DOWN * (2.0 if has_trait(&"keep") else 1.0)
-	if _down_t >= wait:
-		_down_t -= wait
+	if _down_t >= GEAR_DOWN:
+		_down_t -= GEAR_DOWN
 		_shift(p, _gear - 1)
 
 
@@ -694,7 +726,7 @@ func _shift(p: Player, to: int, quiet: bool = false) -> void:
 	_up_t = 0.0
 	if _gear > 0:
 		p.stats.add(&"driver_gear", &"move", GEAR_MOVE * float(_gear), "buff")
-		p.stats.add(&"driver_gear", &"dmg_mul", GEAR_DMG * float(_gear), "buff")
+		p.stats.add(&"driver_gear", &"dmg_mul", (TR_KEEP if has_trait(&"keep") else GEAR_DMG) * float(_gear), "buff")
 		p.set_buff(&"driver_gear", "단", 1.0e6, _gear)
 	else:
 		p.stats.remove(&"driver_gear")
@@ -714,9 +746,16 @@ func _on_hurt(_h: Hit) -> void:
 		_shift(G.player, _gear - 1)
 
 
+## 전용 맞아도 달리기: at full speed a blow slides off him in part.
+func _on_pre_hurt(h: Hit) -> void:
+	if has_trait(&"firm") and _gear >= GEAR_TOP:
+		h.amount *= 1.0 - TR_FIRM
+
+
 func _on_stage(_stage: int) -> void:
 	if G.player != null and has_trait(&"start"):
 		_shift(G.player, maxi(_gear, TR_START), true)
+		_off = true
 
 
 # --- basics ---------------------------------------------------------------------------------------------------
@@ -1126,12 +1165,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look_awake = true
-	var s := p.stats
-	s.add_base(&"max_hp", 60.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.33)
-	s.add_base(&"aspd", 0.14)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 
 
@@ -1204,44 +1238,44 @@ func _cine_end(_p: Player, _interrupted: bool) -> void:
 func traits() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"start", "name": "3단 출발", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "스테이지를 기어 3단으로 시작한다",
-			"detail": "3단이면 이동 속도 +9%, 모든 피해 +15%다. 시작한 뒤에는 평소처럼 오르내린다.",
+			"id": &"start", "name": "%s단 출발" % str(TR_START), "group": "유", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "%s단으로 시작, %s간 공격 속도 +%s" % [str(TR_START), sec(TR_START_T), pct(TR_START_ASPD)],
+			"detail": "스테이지마다 다시 된다. %s단이면 이동 속도 +%s, 모든 피해 +%s다. 기어는 시작한 뒤에 평소처럼 오르내린다." % [str(TR_START), pct(GEAR_MOVE * TR_START), pct(GEAR_DMG * TR_START)],
 		},
 		{
-			"id": &"keep", "name": "천천히 멈추기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "멈춰도 기어가 절반 속도로 내려간다",
-			"detail": "멈추고 1초까지는 그대로고, 그 뒤에는 0.5초가 아니라 1초마다 1단씩 내려간다.",
+			"id": &"keep", "name": "시동 켜 두기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "멈춰도 기어 그대로, 1단마다 피해 +%s" % pct(TR_KEEP),
+			"detail": "원래는 멈추고 %s 뒤부터 %s마다 1단씩 내려간다. 이제 서서 싸워도 그대로다. 기어 1단의 피해도 +%s에서 +%s로 올라, %s단이면 모든 피해 +%s다." % [sec(GEAR_HOLD), sec(GEAR_DOWN), pct(GEAR_DMG), pct(TR_KEEP), str(GEAR_TOP), pct(TR_KEEP * GEAR_TOP)],
 		},
 		{
 			"id": &"firm", "name": "맞아도 달리기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "적에게 맞아도 기어가 내려가지 않는다",
-			"detail": "원래는 맞을 때마다 1단씩 내려간다. 보호막이 막아도, 붉은 웅덩이를 밟아도 내려간다. 그것이 모두 없어진다.",
+			"desc": "맞아도 기어 그대로, %s단이면 피해 -%s" % [str(GEAR_TOP), pct(TR_FIRM)],
+			"detail": "원래는 맞을 때마다 1단씩 내려간다. 보호막이 막아도, 붉은 웅덩이를 밟아도 내려간다. 그것이 모두 없어지고, 기어가 %s단 이상일 때는 받는 피해도 %s 줄어든다." % [str(GEAR_TOP), pct(TR_FIRM)],
 		},
 		{
-			"id": &"six", "name": "6단 기어", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "기어가 6단까지 올라간다",
-			"detail": "5단은 이동 속도 +15%, 모든 피해 +25%다. 자동차 돌진을 마치면 바로 6단이 된다.",
+			"id": &"six", "name": "%s단 기어" % str(GEAR_TOP + TR_SIX), "group": "공", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "기어가 %s단까지 올라간다" % str(GEAR_TOP + TR_SIX),
+			"detail": "%s단은 이동 속도 +%s, 모든 피해 +%s다. 자동차 돌진을 마치면 바로 %s단이 된다." % [str(GEAR_TOP), pct(GEAR_MOVE * GEAR_TOP), pct(GEAR_DMG * GEAR_TOP), str(GEAR_TOP + TR_SIX)],
 		},
 		{
 			"id": &"roll", "name": "멀리 굴리기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "굴린 타이어가 30% 더 멀리 간다",
+			"desc": "굴린 타이어가 %s 더 멀리 간다" % pct(TR_ROLL),
 			"detail": "구르는 거리가 화면 폭의 2/5쯤에서 절반쯤으로 는다.",
 		},
 		{
 			"id": &"slow", "name": "느림보 만들기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "차에 치인 적은 2초 동안 느려진다",
-			"detail": "걷는 속도가 40% 느려지고, 정예도 같다. 다시 치이면 2초를 새로 센다.",
+			"desc": "차에 치인 적은 %s 동안 느려진다" % sec(TR_SLOW_T),
+			"detail": "걷는 속도가 %s 느려지고, 정예도 같다. 다시 치이면 %s를 새로 센다." % [pct(TR_SLOW), sec(TR_SLOW_T)],
 		},
 		{
 			"id": &"wide", "name": "힘껏 휘두르기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "기어가 끝까지 차면 15% 멀리 휘두른다",
+			"desc": "기어가 끝까지 차면 %s 멀리 휘두른다" % pct(TR_WIDE),
 			"detail": "",
 		},
 		{
 			"id": &"refund", "name": "여럿 치면 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "차로 4명을 칠 때마다 스킬 쿨타임 -1초",
-			"detail": "3명만 쳤으면 다음 돌진에 이어서 센다. 각성 뒤에는 갈 때와 올 때 친 수를 합쳐서 센다.",
+			"desc": "차로 %s명을 칠 때마다 스킬 쿨타임 -%s" % [str(TR_EVERY), sec(TR_REFUND)],
+			"detail": "%s명만 쳤으면 다음 돌진에 이어서 센다. 각성 뒤에는 갈 때와 올 때 친 수를 합쳐서 센다." % [str(TR_EVERY - 1)],
 		},
 	]
 
@@ -1251,17 +1285,17 @@ func traits() -> Array[Dictionary]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"gear", "kind": "trait", "name": "속도 붙이기", "desc": "달릴수록 빠르고 세진다. 3단까지",
-			"detail": "0.6초 달릴 때마다 1단 오르고, 1단마다 이동 속도 +3%, 모든 피해 +5%다. 스테이지가 바뀌어도 이어진다.",
+			"id": &"gear", "kind": "trait", "name": "속도 붙이기", "desc": "달릴수록 빠르고 세진다. %s단까지" % str(LEG_TOP),
+			"detail": "%s 달릴 때마다 1단 오르고, 1단마다 이동 속도 +%s, 모든 피해 +%s다. 스테이지가 바뀌어도 이어진다." % [sec(GEAR_UP), pct(GEAR_MOVE), pct(GEAR_DMG)],
 			"apply": func(p: Player) -> void: _legacy(p, &"gear"),
 		},
 		{
-			"id": &"tyre", "kind": "basic", "name": "타이어 굴리기", "desc": "평타 5번마다 타이어를 굴린다. 90%",
+			"id": &"tyre", "kind": "basic", "name": "타이어 굴리기", "desc": "평타 %s번마다 타이어를 굴린다. %s" % [str(LEG_EVERY), pct(LEG_ROLL_MULT)],
 			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 겨눈 쪽으로 화면 폭의 2/5쯤 굴러가며 지나는 적을 모두 친다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"tyre"),
 		},
 		{
-			"id": &"car", "kind": "skill", "name": "자동차 돌진", "desc": "차를 타고 들이받는다. 220%, 쿨타임 13초",
+			"id": &"car", "kind": "skill", "name": "자동차 돌진", "desc": "차를 타고 들이받는다. %s, 쿨타임 %s" % [pct(LEG_SK_MULT), sec(LEG_SK_CD)],
 			"detail": "미는 쪽으로, 안 밀면 적이 많은 쪽으로 화면 폭의 7/10쯤까지 달린다. 차 안에서는 맞지 않고, 끊기지도 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"car"),
 		},

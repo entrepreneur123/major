@@ -1,6 +1,7 @@
 extends "res://src/test/job_kit.gd"
 ## 해커: every number of the job measured in the real fight. Run: jkit hacker hacker_check
 
+const H := preload("res://src/jobs/hacker.gd")
 const V := &"hacker_virus"
 const FROM := Vector2(210.0, 0.0)          # where the body of a check stands, seen from him
 
@@ -49,7 +50,7 @@ func _base() -> void:
 	check("base", "double click: two hits on the body", 2.0, float(count(&"hacker_b3")))
 	check("base", "0.75 with two viruses, 1.0 with three", 0.75 * 1.08 + 1.0 * 1.12, dealt(&"hacker_b3", true))
 	check("base", "viruses after four cursors", 4.0, float(e.stack_n(V)))
-	check("base", "its window strikes the one beside", 1.0 * 1.04, dealt(&"hacker_win", true))
+	check("base", "its window strikes the one beside", H.WIN_MULT * 1.04, dealt(&"hacker_win", true))
 	check("base", "... and leaves it one", 1.0, float(by.stack_n(V)))
 	check("base", "nothing for the one 160 px off", 0.0, float(off.stack_n(V)))
 	fresh()
@@ -115,8 +116,8 @@ func _skill() -> void:
 		if h.tag == &"hacker_quit":
 			got[h.e] = h.x
 			still[h.e] = h.stunned
-	check("skill", "three viruses: 120% + 3 x 40%", 2.4, float(got.get(a, 0.0)))
-	check("skill", "one virus: 160%", 1.6, float(got.get(b, 0.0)))
+	check("skill", "three viruses", H.SK_MULT + H.SK_PER * 3.0, float(got.get(a, 0.0)))
+	check("skill", "one virus", H.SK_MULT + H.SK_PER, float(got.get(b, 0.0)))
 	yes("skill", "the clean one is left alone", not got.has(clean))
 	check("skill", "they stand still for (s)", 1.5, float(still.get(a, 0.0)), 0.02)
 	check("skill", "the viruses are used up", 0.0, float(a.stack_n(V) + b.stack_n(V)))
@@ -128,7 +129,7 @@ func _skill() -> void:
 	await cast()
 	await finish()
 	check("skill", "nobody infected: the 3 nearest", 3.0, float(count(&"hacker_quit")))
-	check("skill", "for 120%", 1.2, dealt(&"hacker_quit"))
+	check("skill", "what it does", H.SK_MULT, dealt(&"hacker_quit"))
 	fresh()
 	hold_hero = true
 	var boss := post(HOME + Vector2(150.0, 0.0))
@@ -137,7 +138,7 @@ func _skill() -> void:
 	virus(boss, 5)
 	await cast()
 	await finish()
-	check("skill", "a boss takes 320%", 3.2, dealt(&"hacker_quit"))
+	check("skill", "a boss with five of them", H.SK_MULT + H.SK_PER * 5.0, dealt(&"hacker_quit"))
 	var held := 0.0
 	for h in hits:
 		if h.tag == &"hacker_quit":
@@ -167,7 +168,7 @@ func _form() -> void:
 		check("form", "%s: they stand still for (s)" % n, 2.2 if awake else 1.5, still, 0.02)
 		fell(a)
 		await run(0.3)
-		check("form", "%s: it falls while stopped: burst on the one beside" % n, 0.9 if awake else 0.0, dealt(&"hacker_burst"))
+		check("form", "%s: it falls while stopped: burst on the one beside" % n, H.AW_BURST if awake else 0.0, dealt(&"hacker_burst"))
 		check("form", "%s: the burst counts once" % n, 1.0 if awake else 0.0, float(count(&"hacker_burst")))
 		hits.clear()
 		await run(2.4)
@@ -364,7 +365,7 @@ func _legs() -> void:
 		if h.tag == &"hacker_sub_quit":
 			still = h.stunned
 	check("legs", "quit: the five nearest", 5.0, float(count(&"hacker_sub_quit")))
-	check("legs", "quit: for 180%", 1.8, dealt(&"hacker_sub_quit"))
+	check("legs", "quit: x attack", H.LEG_SK_MULT, dealt(&"hacker_sub_quit"))
 	check("legs", "quit: they stand still for (s)", 1.0, still, 0.02)
 	check("legs", "quit: cooldown (s)", 12.0, p.cd_sub.left(), 0.12)
 	fresh(["legacy:hacker:quit"], false, &"chain")

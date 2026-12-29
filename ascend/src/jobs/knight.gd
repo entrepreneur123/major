@@ -34,7 +34,7 @@ const DUR: Array[float] = [0.50, 0.48, 0.62]
 const STRIKE: Array[float] = [0.36, 0.34, 0.37]
 const REACH: Array[float] = [86.0, 86.0, 68.0]
 const HALF: Array[float] = [62.0, 68.0, 60.0]
-const MULT: Array[float] = [0.9, 0.9, 1.3]
+const MULT: Array[float] = [1.2, 1.2, 1.85]
 const BASH_KNOCK := 90.0
 const BASH_STUN := 0.5
 const WAVE_LEN := 165.0           # awakened: the bash runs on
@@ -46,13 +46,12 @@ const SK_DUR := 0.98
 const SK_T := 0.50                # the cut lands
 const SK_REACH := 150.0
 const SK_HALF := 100.0
-const SK_MULT := 3.6
-const SK_GUARD := 0.5             # part of a hit the raised shield takes away until the cut lands
+const SK_MULT := 4.2
 const SK2_DUR := 1.24
 const SK2_T1 := 0.40
 const SK2_T2 := 0.68
 const SK2_REACH := 175.0
-const SK2_MULT := 2.4
+const SK2_MULT := 2.7
 
 const CINE_DUR := 1.6
 const CINE_T_PLANT := 0.16
@@ -60,16 +59,16 @@ const CINE_T_GROW := 0.46
 const CINE_T_RAISE := 0.68
 
 # --- job-only augments ---
-const TR_QUICK := 1.5
-const TR_BONUS := 0.9
+const TR_QUICK := 2.0
+const TR_BONUS := 2.0
 const TR_PUSH_R := 120.0
 const TR_PUSH_STUN := 1.0
 const TR_PUSH_KNOCK := 60.0
 const TR_BASH := 0.4
 const TR_BASH_STUN := 0.5
-const TR_LONG := 0.2
-const TR_REFUND := 2.0
-const TR_SINGLE := 0.5
+const TR_LONG := 0.3
+const TR_REFUND := 3.0
+const TR_SINGLE := 1.0
 
 # --- handed down to another job ---
 const LEG_BLOCK_CD := 10.0
@@ -78,7 +77,7 @@ const LEG_BASH_R := 92.0
 const LEG_BASH_HALF := 65.0
 const LEG_BASH_MULT := 0.8
 const LEG_BASH_STUN := 0.5
-const LEG_CUT_MULT := 2.8
+const LEG_CUT_MULT := 4.2
 const LEG_CUT_CD := 12.0
 const LEG_CUT_DUR := 0.8
 const LEG_CUT_T := 0.42
@@ -334,6 +333,7 @@ var _block_at: float = 0.0        # it is ready from this moment on
 var _block_len: float = BLOCK_CD  # the wait that is running (for the fill)
 var _was_ready: bool = true
 var _pop: float = 0.0             # 1 → 0 after it stopped a hit or came back: the shield is drawn a size larger
+var _ward_t: float = -9.0          # when a blow last broke on the raised shield
 # the harder blow after it
 var _bonus_until: float = -1.0
 var _bonus_key: int = 0
@@ -359,7 +359,7 @@ func _init() -> void:
 	tags = "근접 / 방어 / 쉬움"
 	tagline = "방패로 막고, 더 세게 되받아친다."
 	glyph = "기"
-	base_stats = {"max_hp": 120.0, "atk": 10.0, "aspd": 1.0, "move": 245.0, "def": 0.2, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 130.0, "atk": 10.0, "aspd": 1.0, "move": 245.0, "def": 0.2, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "크게 베기"
 	skill_icon = &"knight_cut"
 	skill_cd = 9.0
@@ -370,6 +370,7 @@ func _init() -> void:
 	run_style = RUN_K
 	moves = {&"start": [M_START, 0.2], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.3], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.5, "accel": 0.75, "stop": 1.1}
+	awake_gain = {"max_hp": 45.0, "atk": 0.26, "aspd": 0.10}
 	awaken_name = "기사단장"
 	awaken_title = "기사 각성"
 	awaken_tagline = "방패가 더 자주 막고, 크게 베기가 두 번 나간다."
@@ -396,14 +397,14 @@ func _build_actions() -> void:
 	]
 	_act_big = {
 		"id": &"knight_big", "kind": &"skill", "dur": SK_DUR, "aspd": false, "clip": C_BIG, "move": 0.0, "aim_range": 230.0, "aim_pose": 0.35, "aim_back": 0.0,
-		"armor": [0.0, 0.62], "cancel": 0.72, "blend": 0.034, "lunge": {"from": 0.45, "to": SK_T - 0.005, "dist": 46.0, "stop": 42.0},
+		"iframes": [0.0, SK_T], "armor": [0.0, 0.62], "cancel": 0.72, "blend": 0.034, "lunge": {"from": 0.45, "to": SK_T - 0.005, "dist": 46.0, "stop": 42.0},
 		"on_start": _big_start,
 		"events": [{"t": SK_T - 0.03, "fn": _snd_big}, {"t": SK_T, "fn": _big_hit}],
 		"strikes": [SK_T],
 	}
 	_act_big2 = {
 		"id": &"knight_big", "kind": &"skill", "dur": SK2_DUR, "aspd": false, "clip": C_BIG2, "move": 0.0, "aim_range": 250.0, "aim_pose": 0.35, "aim_back": 0.0,
-		"armor": [0.0, 0.78], "cancel": 0.84, "blend": 0.034, "lunge": {"from": 0.35, "to": SK2_T1, "dist": 46.0, "stop": 42.0},
+		"iframes": [0.0, SK2_T1], "armor": [0.0, 0.78], "cancel": 0.84, "blend": 0.034, "lunge": {"from": 0.35, "to": SK2_T1, "dist": 46.0, "stop": 42.0},
 		"on_start": _big_start,
 		"events": [{"t": SK2_T1 - 0.025, "fn": _snd_big}, {"t": SK2_T1, "fn": _big_hit}, {"t": SK2_T2 - 0.03, "fn": _snd_big}, {"t": SK2_T2, "fn": _big_hit2}],
 		"strikes": [SK2_T1, SK2_T2],
@@ -526,12 +527,29 @@ static func _level(out: PackedFloat32Array) -> void:
 	out[Rig.WEAPON_B] = SH0[2] - out[Rig.ARM_B] - out[Rig.ELBOW_B]
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("칼 두 번, 방패 한 번", "옆으로 베고, 올려 베고, 방패로 쳐서 밀어낸다. 방패에 맞은 적은 기절한다.",
+			[["첫째 베기", MULT[0], "b1"], ["둘째 베기", MULT[1], "b2"], ["방패 치기", MULT[2], "b3"]], [["닿는 거리", share(REACH[0])], ["방패의 기절", sec(BASH_STUN)]]),
+		fact("특성", "방패 막기", "방패가 준비되면 다음 공격 하나를 저절로 막는다. 막으면 다음 공격이 세진다.",
+			[["다시 막기까지", sec(BLOCK_CD), "t_block"], ["막은 뒤 첫 공격", "피해 +%s" % pct(BONUS), "t_bonus"], ["그 힘이 남는 시간", sec(BONUS_KEEP)], ["막는 순간 무적", sec(BLOCK_GRACE)]]),
+		fact("스킬", skill_label, "방패를 들고 버티다가 앞과 옆을 크게 벤다. 방패를 든 동안에는 아무것도 맞지 않는다.",
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["방패를 든 동안 무적", sec(SK_T * SK_DUR), "inv"], ["닿는 거리", share(SK_REACH)]]),
+		fact("각성", awaken_name, "방패가 더 자주 막고, 막으면 둘레의 적을 친다. 크게 베기가 두 번 나간다.",
+			gain_nums(awake_gain, awake_heal) + [["다시 막기까지", sec(BLOCK_CD_AWAKE), "t_block2"], ["막으면 둘레의 적에게", pct(SHOCK_MULT)], ["방패 치기의 충격", "+" + pct(WAVE_MULT)],
+			["스킬, 한 적에게", pct(SK2_MULT) + " × 2", "a_skill"], ["무적", sec(SK2_T1 * SK2_DUR), "a_inv"]]),
+		fact("강점", "", "덜 맞는다. 방패가 몇 초마다 공격 하나를 통째로 막고, 스킬로 큰 공격을 버틴다."),
+		fact("약점", "", "발이 느리고 칼이 짧다. 멀리서 쏘는 적에게는 걸어가야 한다."),
+	]
+
+
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 베고 방패로 쳐서 기절시킨다", "특성 · 방패 막기: 6초마다 공격 한 번을 막는다", "스킬 · 크게 베기: 방패를 들었다가 넓게 360%"]
+	return ["평타: 두 번 베고 방패로 쳐서 기절시킨다", "특성 · 방패 막기: %s마다 공격 한 번을 막는다" % sec(BLOCK_CD), "스킬 · 크게 베기: 방패를 들었다가 넓게 %s" % pct(SK_MULT)]
 
 
 func awaken_lines() -> Array[String]:
-	return ["방패 치기가 앞으로 길게 뻗어 나간다", "크게 베기를 두 번 이어서 벤다", "4.5초마다 막고, 막으면 주변 적을 친다"]
+	return ["방패 치기가 앞으로 길게 뻗어 나간다", "크게 베기를 두 번 이어서 벤다", "%s마다 막고, 막으면 주변 적을 친다" % sec(BLOCK_CD_AWAKE)]
 
 
 # --- 방패 막기 --------------------------------------------------------------------------------------------------
@@ -564,8 +582,24 @@ func _fill() -> float:
 	return clampf(1.0 - (_block_at - G.t) / maxf(_block_len, 0.1), 0.0, 0.99)
 
 
+## Behind the raised shield, until the cut comes down: nothing gets through (the action's "iframes").
+func _behind(p: Player) -> bool:
+	return p.acting() and p.act.get("id", &"") == &"knight_big" and p.act_frac() < (SK2_T1 if awakened else SK_T)
+
+
+func warded(p: Player, h: Hit) -> void:
+	if not _behind(p) or h.amount <= 0.0 or h.tag == Player.STING:
+		return
+	_pop = 1.0
+	if G.t - _ward_t < 0.3:                    # (a crowd strikes at once: one picture says it for all of them)
+		return
+	_ward_t = G.t
+	var d := h.dir if h.dir != Vector2.ZERO else (p.position - h.origin)
+	_fx_ward(p, -d.normalized() if d.length_squared() > 0.01 else Vector2(float(p.facing), 0.0))
+
+
 func _tick_shield(p: Player, dt: float) -> void:
-	_pop = maxf(0.0, _pop - dt / 0.2)
+	_pop = maxf(0.75 if _behind(p) else 0.0, _pop - dt / 0.2)
 	var now := block_ready()
 	if now and not _was_ready:
 		_pop = 0.6
@@ -581,8 +615,6 @@ func _on_pre_hurt(h: Hit) -> void:
 		return
 	if block_ready():
 		_block(p, h)
-	elif p.acting() and p.act.get("id", &"") == &"knight_big" and p.act_frac() < (SK2_T1 if awakened else SK_T):
-		h.amount *= 1.0 - SK_GUARD
 
 
 ## The shield takes the whole hit.
@@ -740,12 +772,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look_awake = true
-	var s := p.stats
-	s.add_base(&"max_hp", 35.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
-	s.add_base(&"aspd", 0.10)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 	_block_at = G.t
 
@@ -818,43 +845,43 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"quick", "name": "빠른 방패", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "방패가 1.5초 빨리 다시 막는다",
-			"detail": "막은 뒤 다시 막기까지 6초가 4.5초가 된다. 각성 뒤에는 4.5초가 3초가 된다.",
+			"desc": "방패가 %s 빨리 다시 막는다" % sec(TR_QUICK),
+			"detail": "막은 뒤 다시 막기까지 %s가 %s가 된다. 각성 뒤에는 %s가 %s가 된다." % [sec(BLOCK_CD), sec(BLOCK_CD - TR_QUICK), sec(BLOCK_CD_AWAKE), sec(BLOCK_CD_AWAKE - TR_QUICK)],
 		},
 		{
 			"id": &"counter", "name": "더 센 반격", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "막은 뒤 첫 공격 피해 +50%가 +90%로",
+			"desc": "막은 뒤 첫 공격 피해 +%s가 +%s로" % [pct(BONUS), pct(TR_BONUS)],
 			"detail": "유산 스킬에도 붙는다. 그 한 번에 맞은 적 모두에게 붙고, 각성한 크게 베기는 두 번 다 붙는다. 빗나간 공격은 세지 않는다.",
 		},
 		{
 			"id": &"push", "name": "방패로 밀치기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "막으면 주변 적이 밀려나고 1초 기절한다",
-			"detail": "화면 폭의 1/5 안에 있는 적이 모두 화면 폭의 1/10쯤 밀려난다. 정예는 1초를 다 기절한다.",
+			"desc": "막으면 주변 적이 밀려나고 %s 기절한다" % sec(TR_PUSH_STUN),
+			"detail": "화면 폭의 1/5 안에 있는 적이 모두 화면 폭의 1/10쯤 밀려난다. 정예는 %s를 다 기절한다." % sec(TR_PUSH_STUN),
 		},
 		{
 			"id": &"bash", "name": "무거운 방패", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "방패 치기 피해 +40%, 기절 +0.5초",
-			"detail": "세 번째 평타다. 공격력 130% 피해가 182%로, 기절이 0.5초에서 1초로 는다. 각성 뒤 앞으로 뻗는 충격의 피해도 40% 는다.",
+			"desc": "방패 치기 피해 +%s, 기절 +%s" % [pct(TR_BASH), sec(TR_BASH_STUN)],
+			"detail": "세 번째 평타다. 공격력 %s 피해가 %s로, 기절이 %s에서 %s로 는다. 각성 뒤 앞으로 뻗는 충격의 피해도 %s 는다." % [pct(MULT[2]), pct(MULT[2] * (1.0 + TR_BASH)), sec(BASH_STUN), sec(BASH_STUN + TR_BASH_STUN), pct(TR_BASH)],
 		},
 		{
 			"id": &"long", "name": "긴 칼", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "칼로 벨 때 20% 더 멀리 닿는다",
-			"detail": "화면 폭의 1/7쯤이던 거리가 1/6쯤이 된다.",
+			"desc": "칼로 벨 때 %s 더 멀리 닿는다" % pct(TR_LONG),
+			"detail": "%s쯤이던 거리가 %s쯤이 된다." % [wide(REACH[0]), wide(REACH[0] * (1.0 + TR_LONG))],
 		},
 		{
 			"id": &"ready", "name": "방패 고쳐 들기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "크게 베기를 쓰면 방패가 바로 준비된다",
-			"detail": "크게 베기를 누르는 순간부터 막을 수 있어, 베는 동안 오는 공격도 막는다.",
+			"detail": "방패가 아직 준비되지 않았어도, 크게 베기를 쓰고 나면 다음 공격 하나를 막는다.",
 		},
 		{
 			"id": &"refund", "name": "막고 바로 베기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "공격을 막을 때마다 스킬 쿨타임 -2초",
-			"detail": "크게 베기의 쿨타임이 준다. 웅덩이의 작은 피해를 막아도 똑같이 2초다.",
+			"desc": "공격을 막을 때마다 스킬 쿨타임 -%s" % sec(TR_REFUND),
+			"detail": "크게 베기의 쿨타임이 준다. 웅덩이의 작은 피해를 막아도 똑같이 %s다." % sec(TR_REFUND),
 		},
 		{
 			"id": &"single", "name": "한 명만 베기", "group": "공", "build": "강적", "rarity": Rarity.RARE,
-			"desc": "크게 베기가 한 명만 맞히면 피해 +50%",
-			"detail": "공격력 360% 피해가 540%가 된다. 각성 뒤에는 벨 때마다 따로 따져 240%가 360%가 된다.",
+			"desc": "크게 베기가 한 명만 맞히면 피해 +%s" % pct(TR_SINGLE),
+			"detail": "공격력 %s 피해가 %s가 된다. 각성 뒤에는 벨 때마다 따로 따져 %s가 %s가 된다." % [pct(SK_MULT), pct(SK_MULT * (1.0 + TR_SINGLE)), pct(SK2_MULT), pct(SK2_MULT * (1.0 + TR_SINGLE))],
 		},
 	]
 
@@ -872,17 +899,17 @@ func on_trait(_p: Player, trait_id: StringName) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"block", "kind": "trait", "name": "방패 막기", "desc": "10초마다 공격 한 번을 막는다",
-			"detail": "막은 뒤 0.3초 동안 무적이다. 10초는 막은 순간부터 센다.",
+			"id": &"block", "kind": "trait", "name": "방패 막기", "desc": "%s마다 공격 한 번을 막는다" % sec(LEG_BLOCK_CD),
+			"detail": "막은 뒤 %s 동안 무적이다. %s는 막은 순간부터 센다." % [sec(BLOCK_GRACE), sec(LEG_BLOCK_CD)],
 			"apply": func(p: Player) -> void: _legacy(p, &"block"),
 		},
 		{
-			"id": &"bash", "kind": "basic", "name": "방패 치기", "desc": "평타 4번마다 방패로 친다. 80%, 기절",
-			"detail": "빗나간 평타도 센다. 앞쪽 화면 폭의 1/7쯤 안의 적이 모두 맞아 0.5초 기절하고 조금 밀려난다.",
+			"id": &"bash", "kind": "basic", "name": "방패 치기", "desc": "평타 %s번마다 방패로 친다. %s, 기절" % [str(LEG_BASH_EVERY), pct(LEG_BASH_MULT)],
+			"detail": "빗나간 평타도 센다. 앞쪽 화면 폭의 1/7쯤 안의 적이 모두 맞아 %s 기절하고 조금 밀려난다." % sec(LEG_BASH_STUN),
 			"apply": func(p: Player) -> void: _legacy(p, &"bash"),
 		},
 		{
-			"id": &"cut", "kind": "skill", "name": "크게 베기", "desc": "앞을 넓게 벤다. 280%, 쿨타임 12초",
+			"id": &"cut", "kind": "skill", "name": "크게 베기", "desc": "앞을 넓게 벤다. %s, 쿨타임 %s" % [pct(LEG_CUT_MULT), sec(LEG_CUT_CD)],
 			"detail": "앞과 옆으로 화면 폭의 1/4 안에 있는 적을 모두 베고 밀어낸다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"cut"),
 		},
@@ -1147,6 +1174,13 @@ func _fx_block(p: Player, to: Vector2) -> void:
 	Sfx.play(&"shield_break", 0.6, 1.25)
 	Sfx.play(&"hit_knight", 0.9, 0.85)
 	G.haptic(1)
+
+
+## ... and one that breaks on the shield he holds up for the big cut: the same blow, without the stop of the world.
+func _fx_ward(p: Player, to: Vector2) -> void:
+	G.fx.play(A_BLOCK, p.chest() + Vector2(to.x * 24.0, to.y * 20.0), to, 48.0, 0.2, {"col": Pal.KNIGHT})
+	Sfx.play(&"hit_knight", 0.8, 0.95)
+	Sfx.play(&"shield_break", 0.4, 1.4)
 
 
 ## Ready again: the shield is a size larger for a moment (_pop) and it rings.

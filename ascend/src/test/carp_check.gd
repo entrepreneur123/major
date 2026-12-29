@@ -4,7 +4,8 @@ extends "res://src/test/job_kit.gd"
 ## what a round's end and a resumed run do to it, and the three legacies on another main job. Run with
 ## --tool=carp_check --job=carp  (the rest as in job_kit.gd).
 
-const NAIL := 0.35
+const C := preload("res://src/jobs/carp.gd")
+const NAIL := C.GUN_MULT
 const AT := Vector2(74.0, 0.0)
 
 
@@ -91,7 +92,7 @@ func _base() -> void:
 		fresh()
 		post(HOME + AT)
 		await swing(i)
-		check("base", "basic %d" % (i + 1), [1.0, 1.0, 1.35][i], dealt(StringName("carp_%d" % (i + 1))), 0.02)
+		check("base", "basic %d" % (i + 1), C.MULT[i], dealt(StringName("carp_%d" % (i + 1))), 0.02)
 		yes("base", "basic %d hits once" % (i + 1), hits.size() == 1)
 	for row: Array in [["plain", 0.4], ["elite", 0.15], ["champ", 0.0], ["boss", 0.0]]:
 		fresh()
@@ -116,7 +117,7 @@ func _gun() -> void:
 	var t1 := G.t
 	await run(4.0)
 	check("gun", "a nail every 0.5 s", 8.0, float(count(&"carp_nail")), 1.01)
-	check("gun", "35 % each", NAIL, dealt(&"carp_nail"), 0.01)
+	check("gun", "each", NAIL, dealt(&"carp_nail"), 0.01)
 	yes("gun", "as the skill's blows", not hits.is_empty() and hits[0].src == &"skill")
 	while _guns() > 0 and G.t < t0 + 20.0:
 		await run(0.03)
@@ -242,7 +243,7 @@ func _burst() -> void:
 		g.left = 0.1
 		await run(0.3)
 		var tag := "with it" if on else "without"
-		check("burst", "150 %% to the one 100 px away, %s" % tag, 1.5 if on else 0.0, dealt(&"carp_burst", true), 0.02)
+		check("burst", "to the one 100 px away, %s" % tag, C.TR_BURST if on else 0.0, dealt(&"carp_burst", true), 0.02)
 		yes("burst", "only to him, %s" % tag, count(&"carp_burst") == (1 if on else 0) and is_instance_valid(near))
 	fresh(["burst"])
 	post(HOME + Vector2(60.0, 0.0))
@@ -256,7 +257,7 @@ func _near() -> void:
 		fresh(["near"] if on else [])
 		var plain := struck()
 		_ready_gun(Vector2(-150.0, 0.0))
-		check("near", "150 px from it, %s" % ("with it" if on else "without"), 0.85 if on else 1.0, struck() / plain, 0.03)
+		check("near", "150 px from it, %s" % ("with it" if on else "without"), 1.0 - C.TR_NEAR if on else 1.0, struck() / plain, 0.03)
 	fresh(["near"])
 	var plain2 := struck()
 	_ready_gun(Vector2(-175.0, 0.0))
@@ -292,7 +293,7 @@ func _refund() -> void:
 		e.hp = 0.5
 		_ready_gun()
 		await run(0.6)
-		check("refund", "one of them felled, %s" % ("with it" if on else "without"), 0.7 if on else 0.0, 10.0 - (G.t - t) - p.cd_skill.left(), 0.06)
+		check("refund", "one of them felled, %s" % ("with it" if on else "without"), C.TR_REFUND if on else 0.0, 10.0 - (G.t - t) - p.cd_skill.left(), 0.06)
 	fresh(["refund"])
 	p.cd_skill.start(10.0)
 	var t2 := G.t
@@ -423,7 +424,7 @@ func _leg_fan() -> void:
 	p.begin_swing(&"x")
 	await run(0.4)
 	check("leg_fan", "the fifth: three nails", 3.0, float(count(&"carp_fan")))
-	check("leg_fan", "30 % each", 0.9, dealt(&"carp_fan", true), 0.02)
+	check("leg_fan", "each", 3.0 * C.LEG_FAN, dealt(&"carp_fan", true), 0.02)
 
 
 func _leg_gun() -> void:
@@ -436,10 +437,10 @@ func _leg_gun() -> void:
 	check("leg_gun", "it stands", 1.0, float(j.guns()))
 	check("leg_gun", "the wait", 14.0, p.cd_sub.left() + (G.t - t), 0.1)
 	await run(1.5)
-	check("leg_gun", "35 % each", NAIL, dealt(&"carp_nail"), 0.01)
+	check("leg_gun", "each", NAIL, dealt(&"carp_nail"), 0.01)
 	while int(j.guns()) > 0 and G.t < t + 15.0:
 		await run(0.03)
-	check("leg_gun", "for 6 s", 6.0, G.t - t - 0.5, 0.15)
+	check("leg_gun", "for its time", C.LEG_GUN_T, G.t - t - 0.5, 0.15)
 	_other("gun")
 	await cast(&"sub")
 	await run(0.3)

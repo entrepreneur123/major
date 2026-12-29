@@ -1,7 +1,7 @@
 extends Node
 ## Dev tool (--tool=codex_probe): opens the codex with its lists grown to a size the game does not have
 ## yet (60 jobs, 300 cards), and checks that the paged lists hold.
-##   --codex-tab=0|1|2   적 | 직업 | 증강 (default 2)
+##   --codex-tab=0|1|2   직업 | 적 | 증강 (default 2)
 ##   --codex-n=N         repeat the tab's entries until it has N (default: as the game has them)
 ##   --codex-met         적: show every enemy as met, whatever the save says
 ##   --codex-traits      증강: add three job-only cards in the shape a job's traits() is to return
@@ -32,6 +32,10 @@ func _process(_delta: float) -> void:
 		return
 	_done = true
 	var tab := clampi(int(G.args.get("codex-tab", "2")), 0, 2)
+	G.ui.open_codex()
+	if G.ui.screen == null or int(G.ui.screen.get(&"_tab")) != 0 or not String((G.ui.screen.get(&"_b_tabs") as Array)[0].label).begins_with("직업"):
+		print("CODEX_WALK FAIL: the codex does not open on the jobs")
+	G.ui.close_screen()
 	G.ui.open_codex(tab)
 	var s: Node = G.ui.screen
 	if s == null:
@@ -106,7 +110,7 @@ func _meet_all(s: Node) -> void:
 ## Repeat the tab's entries until it has `n`.
 func _grow(s: Node, tab: int, n: int) -> void:
 	match tab:
-		0:
+		1:
 			var kinds: Array = s.get(&"_kinds")
 			var seen: Array = s.get(&"_seen")
 			var figs: Array = s.get(&"_figs")
@@ -117,11 +121,13 @@ func _grow(s: Node, tab: int, n: int) -> void:
 				kinds.append(k)
 				seen.append(met)
 				figs.append(s.call(&"_make_fig", k, figs.size()) if met else null)
-		1:
+		0:
 			var jobs: Array = s.get(&"_jobs")
+			var owned: Array = s.get(&"_owned")
 			var base2 := jobs.size()
 			while base2 > 0 and jobs.size() < n:
 				jobs.append(jobs[jobs.size() % base2])
+				owned.append(jobs.size() % 3 != 0)          # every third one still locked
 		2:
 			var cards: Array = s.get(&"_cards")
 			var base3 := cards.size()
@@ -183,7 +189,7 @@ func _walk(s: Node, tab: int) -> String:
 	var count := int(s.call(&"_count"))
 	var opens: Array[int] = []
 	for at in count:
-		if tab == 0 and not bool((s.get(&"_seen") as Array)[at]):
+		if tab == 1 and not bool((s.get(&"_seen") as Array)[at]):
 			continue
 		opens.append(at)
 		s.call(&"_open_page", at)
@@ -191,6 +197,13 @@ func _walk(s: Node, tab: int) -> String:
 			return "entry %d did not open as a page" % at
 		if (s.get(&"_rows") as Array).is_empty():
 			return "entry %d opened an empty page" % at
+		if tab == 0:
+			var told := 0
+			for row0: Dictionary in s.get(&"_rows"):
+				if row0.k == "facts":
+					told = (row0.rows as Array).size()
+			if told < 30:
+				return "entry %d's page tells %d facts" % [at, told]
 		var bad := _drags(s)
 		if bad != "":
 			return "entry %d's page %s" % [at, bad]
@@ -236,7 +249,7 @@ func _drags(s: Node) -> String:
 	var c := sheet.position + sheet.size * 0.5
 	for up: bool in [true, false]:
 		s.call(&"touch", 3, c, true)
-		for i in 60:
+		for i in 120:
 			s.call(&"drag", 3, c + Vector2(0.0, (-40.0 if up else 40.0) * float(i + 1)))
 		s.call(&"touch", 3, c, false)
 		if absf(sheet.x - (sheet.x_max if up else 0.0)) > 0.5:

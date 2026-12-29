@@ -29,7 +29,7 @@ const DUR: Array[float] = [0.44, 0.48, 0.66]
 const STRIKE: Array[float] = [0.36, 0.38, 0.38]
 const REACH: Array[float] = [124.0, 120.0, 176.0]
 const HALF: Array[float] = [50.0, 88.0, 0.0]
-const MULT: Array[float] = [0.85, 1.0, 1.4]
+const MULT: Array[float] = [0.95, 1.1, 1.55]
 const KNOCK: Array[float] = [32.0, 24.0, 64.0]     # a long needle keeps them off him
 const PUSH_W := 38.0              # half the width of the line the deep push runs through
 
@@ -37,7 +37,7 @@ const PUSH_W := 38.0              # half the width of the line the deep push run
 const POISON := &"medic_poison"
 const POISON_DUR := 4.0
 const POISON_TICK := 0.5
-const POISON_MULT := 0.10         # × ATK a tick
+const POISON_MULT := 0.13         # × ATK a tick
 const POISON_SLOW := 0.25
 const POISON_R := 105.0           # awakened: the medicine splashes everyone this near the one the push went into
 const CLOUD_MULT := 0.6           # ... and what that splash does, × ATK
@@ -70,15 +70,17 @@ const TR_FAST := 1.0
 const TR_PUSH_R := 130.0
 const TR_PUSH_KNOCK := 110.0         # (comes to 120 px on the floor)
 const TR_SPREAD_R := 260.0
-const TR_LAST := 2.0
+const TR_LAST := 3.0
+const TR_LAST_K := 2.0             # ... and every tick is that much stronger
+const TR_TAINT := 0.4              # the bottle on somebody who is poisoned already
 const TR_WEAK := 0.15
 const TR_HURRY := 0.20
 
 # --- handed down to another job ---
 const LEG_CARE_WAIT := 5.0
 const LEG_CARE_SHARE := 0.25
-const LEG_POISON_EVERY := 4
-const LEG_SK_MULT := 1.6
+const LEG_POISON_EVERY := 3
+const LEG_SK_MULT := 2.4
 const LEG_SK_CD := 12.0
 const LEG_SK_DUR := 0.62
 const LEG_SK_T := 0.42
@@ -321,7 +323,7 @@ func _init() -> void:
 	tags = "근접 / 독 / 회복"
 	tagline = "큰 주사기로 찌르고, 다치면 스스로 치료한다."
 	glyph = "메"
-	base_stats = {"max_hp": 100.0, "atk": 9.5, "aspd": 1.05, "move": 260.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 112.0, "atk": 9.5, "aspd": 1.05, "move": 260.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "약병 던지기"
 	skill_icon = &"medic_bottle"
 	skill_cd = 9.0
@@ -332,6 +334,7 @@ func _init() -> void:
 	run_style = RUN_M
 	moves = {&"start": [M_START, 0.2], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.26], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.75, "accel": 1.2, "stop": 1.2}
+	awake_gain = {"max_hp": 65.0, "atk": 0.25, "aspd": 0.10}
 	awaken_name = "구급대장"
 	awaken_title = "메딕 각성"
 	awaken_tagline = "주사기가 두 개가 되고, 약병을 세 개 던진다."
@@ -376,7 +379,7 @@ func equip(p: Player) -> void:
 	_weak.clear()
 	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"hurt", _on_hurt, &"job")
-	p.on(&"kill", _on_kill, &"job")
+	p.on(&"basic_hit", _on_basic_hit, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
 	_keep_care(p)
 	p.keep_vars(&"medic_tick", self, [&"_poison_t"])
@@ -525,8 +528,25 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 	_between(out, up, -0.85 * (out[Rig.ROOT_Y] - run_style.sink), swing + sin(ph + 0.6) * 3.0 + sin(ph * 2.0 - 0.9) * 2.0)
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("주사기 세 번", "두 번 찌르고, 깊게 찔러 독을 넣는다. 바늘이 길어 조금 떨어져서 찌른다.",
+			[["첫째", MULT[0], "b1"], ["둘째", MULT[1], "b2"], ["깊게 찌르기", MULT[2], "b3"]],
+			[["닿는 거리", share(REACH[0])], ["독, %s 동안 모두" % sec(POISON_DUR), pct(POISON_MULT * POISON_DUR / POISON_TICK), "t_poison"], ["독에 걸린 적", "이동 속도 -" + pct(POISON_SLOW)]]),
+		fact("특성", "응급 치료", "한동안 안 맞으면 스스로 붕대를 감아, 잃은 체력의 일부를 되찾는다.",
+			[["안 맞아야 하는 시간", sec(CARE_WAIT), "t_wait"], ["되찾는 몫", "잃은 체력의 " + pct(CARE_SHARE), "t_care"]]),
+		fact("스킬", skill_label, "적이 모인 곳에 약병을 던진다. 맞은 적은 느려지고, 한동안 모든 피해를 더 받는다.",
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["맞은 적이 받는 피해", "+" + pct(DOSE_VULN), "t_vuln"], ["맞은 적의 이동 속도", "-" + pct(DOSE_SLOW)], ["그 시간", sec(DOSE_DUR)], ["터지는 넓이", share(SK_R)]]),
+		fact("각성", awaken_name, "주사기를 두 개 들고 약병을 세 개 던진다. 깊게 찌르면 둘레의 적도 중독된다.",
+			gain_nums(awake_gain, awake_heal) + [["튄 약", "%s와 독" % pct(CLOUD_MULT)], ["약이 튀는 넓이", share(POISON_R)], ["약병 세 개", "한 병에 " + pct(SK2_MULT)]]),
+		fact("강점", "", "혼자서 낫는 단 하나의 직업이다. 맞고 물러났다가 다시 싸울 수 있다."),
+		fact("약점", "", "때리는 힘이 약하다. 쉴 틈 없이 맞으면 치료가 시작되지 않는다."),
+	]
+
+
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 찌르고, 깊게 찔러 독을 넣는다", "특성 · 응급 치료: 4초 안 맞으면 받은 피해 50% 회복", "스킬 · 약병 던지기: 240%, 맞은 적은 피해를 더 받는다"]
+	return ["평타: 두 번 찌르고, 깊게 찔러 독을 넣는다", "특성 · 응급 치료: %s 안 맞으면 받은 피해 %s 회복" % [sec(CARE_WAIT), pct(CARE_SHARE)], "스킬 · 약병 던지기: %s, 맞은 적은 피해를 더 받는다" % pct(SK_MULT)]
 
 
 func awaken_lines() -> Array[String]:
@@ -636,7 +656,7 @@ func _poison(e: Enemy, who: StringName = &"") -> void:
 	e.add_stack(POISON, 1, 1, dur)
 	e.add_slow(1.0 - POISON_SLOW, dur)
 	e.set_meta(&"medic_poison_by", who)
-	e.set_meta(&"medic_poison_at", G.t + POISON_DUR)       # (what it does after that is 오래가는 독)
+	e.set_meta(&"medic_poison_at", G.t + POISON_DUR)       # (what it does after that is 진한 독)
 	_fx_poison(e)
 
 
@@ -656,7 +676,10 @@ func _tick_poison(p: Player, dt: float) -> void:
 	for e: Enemy in _scratch:
 		if not is_instance_valid(e) or e.dead:
 			continue
-		var h := Hit.make(&"proc", POISON_MULT, &"proc").with_tag(POISON).with_knock(0.0).with_origin(p.position)
+		var strong := has_trait(&"last")
+		var h := Hit.make(&"proc", POISON_MULT * (TR_LAST_K if strong else 1.0), &"proc").with_tag(POISON).with_knock(0.0).with_origin(p.position)
+		if strong:
+			Tally.made(h, &"trait:medic:last", TR_LAST_K)
 		h.silent = true
 		h.no_flinch = true
 		h.can_crit = false
@@ -667,9 +690,9 @@ func _tick_poison(p: Player, dt: float) -> void:
 	_scratch.clear()
 
 
-## 전용 옮는 독: it goes over to the nearest one that has none yet.
-func _on_kill(_h: Hit, e: Enemy) -> void:
-	if not has_trait(&"spread") or e.stack_n(POISON) <= 0 or G.world == null:
+## 전용 옮는 독: every blow with the needle on somebody who is poisoned carries it over to the nearest one that has none yet.
+func _on_basic_hit(h: Hit, e: Enemy) -> void:
+	if not has_trait(&"spread") or h.echo or e.stack_n(POISON) <= 0 or G.world == null:
 		return
 	var best: Enemy = null
 	var bd := TR_SPREAD_R
@@ -847,9 +870,19 @@ func _burst(at: Vector2, p: Player, mult: float, src: StringName, cast: int) -> 
 	var list := p.world.enemies_in_circle(at, r)
 	if list.is_empty():
 		return
-	var h := Hit.make(src, mult, &"skill").with_tag(&"medic_bottle").with_knock(50.0).with_origin(at).with_accent(Pal.MEDIC).as_explosion()
-	h.cast_id = cast
-	p.world.strike_list(list, h)
+	var ill: Array[Enemy] = []
+	if has_trait(&"taint"):
+		for e: Enemy in list:
+			if e.stack_n(POISON) > 0:
+				ill.append(e)
+	for on_ill: bool in [false, true]:
+		var h := Hit.make(src, mult * (1.0 + TR_TAINT if on_ill else 1.0), &"skill").with_tag(&"medic_bottle").with_knock(50.0).with_origin(at).with_accent(Pal.MEDIC).as_explosion()
+		h.cast_id = cast
+		if on_ill:
+			Tally.made(h, &"trait:medic:taint", 1.0 + TR_TAINT)
+			p.world.strike_list(ill, h)
+		else:
+			p.world.strike_list(list.filter(func(e: Enemy) -> bool: return not e in ill) if not ill.is_empty() else list, h)
 	for e: Enemy in list:
 		_dose(e)
 
@@ -899,12 +932,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look_awake = true
-	var s := p.stats
-	s.add_base(&"max_hp", 50.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.25)
-	s.add_base(&"aspd", 0.10)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 
 
@@ -975,13 +1003,13 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"more", "name": "꼼꼼한 치료", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "받은 피해를 50% 대신 70% 되찾는다",
-			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 70%를 되찾는다. 스테이지가 바뀌어도 이어진다.",
+			"desc": "받은 피해를 %s 대신 %s 되찾는다" % [pct(CARE_SHARE), pct(TR_MORE)],
+			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 %s를 되찾는다. 스테이지가 바뀌어도 이어진다." % pct(TR_MORE),
 		},
 		{
 			"id": &"fast", "name": "빠른 치료", "group": "방", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "3초만 안 맞아도 치료가 된다",
-			"detail": "치료까지 기다리는 시간이 4초에서 3초가 된다. 보호막이 모두 막은 공격은 맞은 것으로 치지 않는다.",
+			"desc": "%s만 안 맞아도 치료가 된다" % [sec(CARE_WAIT - TR_FAST)],
+			"detail": "치료까지 기다리는 시간이 %s에서 %s가 된다. 보호막이 모두 막은 공격은 맞은 것으로 치지 않는다." % [sec(CARE_WAIT), sec(CARE_WAIT - TR_FAST)],
 		},
 		{
 			"id": &"shove", "name": "치료하고 밀치기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
@@ -990,28 +1018,28 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"hurry", "name": "급한 손", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "치료를 기다릴 때 공격 속도 +20%",
-			"detail": "체력이 줄어든 순간부터 켜진다. 보통 4초이고, 또 맞으면 치료가 늦어지는 만큼 이어진다.",
+			"desc": "치료를 기다릴 때 공격 속도 +%s" % pct(TR_HURRY),
+			"detail": "체력이 줄어든 순간부터 켜진다. 보통 %s이고, 또 맞으면 치료가 늦어지는 만큼 이어진다." % sec(CARE_WAIT),
 		},
 		{
 			"id": &"spread", "name": "옮는 독", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "중독된 적이 죽으면 독이 옮겨 간다",
-			"detail": "화면 폭의 2/5쯤 안의 가장 가까운 적이 4초 동안 중독된다. '오래가는 독'이 있으면 6초다. 무엇으로 쓰러뜨려도 되고, 옮은 독도 또 옮는다.",
+			"desc": "중독된 적을 때리면 독이 옮겨 간다",
+			"detail": "평타로 때릴 때마다 화면 폭의 2/5쯤 안에서 아직 중독되지 않은 가장 가까운 적이 %s 동안 중독된다. '진한 독'이 있으면 %s다. 옮은 독도 또 옮는다." % [sec(POISON_DUR), sec(POISON_DUR + TR_LAST)],
 		},
 		{
-			"id": &"last", "name": "오래가는 독", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "독이 4초 대신 6초 동안 간다",
-			"detail": "중독된 적은 0.5초마다 공격력 10% 피해를 받고 25% 느려진다. 느려지는 시간도 6초가 된다.",
+			"id": &"last", "name": "진한 독", "group": "공", "build": "평타", "rarity": Rarity.RARE,
+			"desc": "독의 피해가 %s배, 시간은 %s 더 간다" % [num(TR_LAST_K), sec(TR_LAST)],
+			"detail": "중독된 적은 %s마다 공격력 %s 대신 %s 피해를 받고, %s 대신 %s 동안 간다. %s 느려지는 시간도 똑같이 길어진다." % [sec(POISON_TICK), pct(POISON_MULT), pct(POISON_MULT * TR_LAST_K), sec(POISON_DUR), sec(POISON_DUR + TR_LAST), pct(POISON_SLOW)],
 		},
 		{
 			"id": &"taint", "name": "독 탄 약병", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "약병에 맞은 적도 4초 동안 독에 걸린다",
-			"detail": "독은 0.5초마다 공격력 10% 피해를 준다. '오래가는 독'이 있으면 6초 동안 간다.",
+			"desc": "약병도 독을 묻히고, 중독된 적엔 +%s" % pct(TR_TAINT),
+			"detail": "약병에 맞은 적이 %s 동안 %s마다 공격력 %s 피해를 받는다. 이미 중독된 적은 약병의 피해를 %s 더 받는다. '진한 독'이 있으면 독이 %s 동안 간다." % [sec(POISON_DUR), sec(POISON_TICK), pct(POISON_MULT), pct(TR_TAINT), sec(POISON_DUR + TR_LAST)],
 		},
 		{
 			"id": &"weak", "name": "힘 빠지는 약", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "약병에 맞은 적의 공격이 15% 약해진다",
-			"detail": "4초 동안 약해지고, 또 맞으면 4초가 새로 시작된다. 이미 준비하던 공격도 약해진다. 정예와 보스도 똑같이 약해진다.",
+			"desc": "약병에 맞은 적의 공격이 %s 약해진다" % pct(TR_WEAK),
+			"detail": "%s 동안 약해지고, 또 맞으면 %s가 새로 시작된다. 이미 준비하던 공격도 약해진다. 정예와 보스도 똑같이 약해진다." % [sec(DOSE_DUR), sec(DOSE_DUR)],
 		},
 	]
 
@@ -1028,18 +1056,18 @@ func on_trait(_p: Player, trait_id: StringName) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"care", "kind": "trait", "name": "응급 치료", "desc": "5초 안 맞으면 받은 피해 25% 회복",
-			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 25%를 되찾는다. 스테이지가 바뀌어도 이어진다.",
+			"id": &"care", "kind": "trait", "name": "응급 치료", "desc": "%s 안 맞으면 받은 피해 %s 회복" % [sec(LEG_CARE_WAIT), pct(LEG_CARE_SHARE)],
+			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 %s를 되찾는다. 스테이지가 바뀌어도 이어진다." % pct(LEG_CARE_SHARE),
 			"apply": func(p: Player) -> void: _legacy(p, &"care"),
 		},
 		{
-			"id": &"poison", "kind": "basic", "name": "독 묻히기", "desc": "평타 4번마다 맞은 적이 독에 걸린다",
-			"detail": "빗나간 평타도 센다. 네 번째 평타에 맞은 적이 모두 4초 동안 0.5초마다 공격력 10% 피해를 받고 25% 느려진다. 특성 피해로 친다.",
+			"id": &"poison", "kind": "basic", "name": "독 묻히기", "desc": "평타 %s번마다 맞은 적이 독에 걸린다" % str(LEG_POISON_EVERY),
+			"detail": "빗나간 평타도 센다. 세 번째 평타에 맞은 적이 모두 %s 동안 %s마다 공격력 %s 피해를 받고 %s 느려진다. 특성 피해로 친다." % [sec(POISON_DUR), sec(POISON_TICK), pct(POISON_MULT), pct(POISON_SLOW)],
 			"apply": func(p: Player) -> void: _legacy(p, &"poison"),
 		},
 		{
-			"id": &"bottle", "kind": "skill", "name": "약병 던지기", "desc": "약병이 터져 160%, 쿨타임 12초",
-			"detail": "적이 가장 많은 곳에 던진다. 화면 폭의 1/5쯤 안의 적이 맞아 4초 동안 피해를 15% 더 받고 30% 느려진다. 또 맞으면 4초가 새로 시작된다.",
+			"id": &"bottle", "kind": "skill", "name": "약병 던지기", "desc": "약병이 터져 %s, 쿨타임 %s" % [pct(LEG_SK_MULT), sec(LEG_SK_CD)],
+			"detail": "적이 가장 많은 곳에 던진다. 화면 폭의 1/5쯤 안의 적이 맞아 %s 동안 피해를 %s 더 받고 %s 느려진다. 또 맞으면 %s가 새로 시작된다." % [sec(DOSE_DUR), pct(DOSE_VULN), pct(DOSE_SLOW), sec(DOSE_DUR)],
 			"apply": func(p: Player) -> void: _legacy(p, &"bottle"),
 		},
 	]

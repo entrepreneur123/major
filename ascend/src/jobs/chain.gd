@@ -36,6 +36,12 @@ static var A_BRACE := Brush.art(&"chain", &"brace")
 const R_BASIC := 158.0         # reach of the basic chain (px at area 1)
 const R_STORM := 232.0         # reach of 쇠사슬 폭풍
 const R_SLAM := 64.0           # radius of the slam's ring (the ring drawn IS this circle)
+const B_MULT: Array[float] = [0.55, 0.55, 0.7, 1.5]        # the four basics (a body the tip meets: x TIP_MULT)
+const AW_BACK := 0.4         # awakened: the weight on the other end, behind him
+const AW_WHIRL := 0.5        # ... each of the two turns
+const AW_SLAM2 := 0.8        # ... the second slam
+const AW_TICK := 1.25        # ... the storm drags harder ...
+const AW_STORM2 := 1.2       # ... and comes down twice
 const TIP_FROM := 0.64         # from this fraction of the reach outward a hit is a TIP hit
 const TIP_MULT := 1.5
 const CEN_H := 54.0            # height of the centre the weight flies round (px above the feet)
@@ -71,7 +77,7 @@ const T_SLAM2 := 0.53
 const TR_BRACE := 0.50           # 회전 방어: damage cut while the storm winds up
 const TR_LONG := 1.25            # 긴 사슬: reach of the basics and of the storm
 const TR_LONG_REST := 17.0       # ... and this much more chain hangs from his fist at rest
-const TR_HEAVY := 2.0            # 무거운 추: what a TIP hit is worth (instead of TIP_MULT)
+const TR_HEAVY := 1.9            # 무거운 추: what a TIP hit is worth (instead of TIP_MULT)
 const TR_HEAVY_K := 1.45         # ... and the size the weight is drawn at
 const TR_BIND := 0.40            # 발 묶기: a TIP hit takes this much off the walk ...
 const TR_BIND_BOSS := 0.20       # ... of a boss: this much
@@ -83,8 +89,8 @@ const TR_HAUL_R := 30.0          # half width of that way
 const TR_HAUL_PULL := 40.0
 const TR_HAUL_KNOCK := 12.0      # ... so the slam itself no longer throws them out of its way
 const T_HAUL := 0.745
-const TR_PILE := 0.20            # 모아 찍기: the storm's slam, per enemy the whirl has passed over ...
-const TR_PILE_MAX := 1.00        # ... at most
+const TR_PILE := 0.15            # 모아 찍기: the storm's slam, per enemy the whirl has passed over ...
+const TR_PILE_MAX := 0.75        # ... at most
 const TR_ROAM_MOVE := 1.0        # 돌면서 달리기: the storm's movement multiplier until the slam
 const SK_MOVE := 0.4             # ... which is this without it, and after the slam
 const BIND := &"chain_bind"      # meta on an enemy: until when its feet are bound
@@ -102,10 +108,10 @@ const CINE_T_SLAM := 0.62
 const LEG_SWEEP_R := 132.0
 const LEG_SWEEP_MULT := 0.7
 const LEG_STORM_R := 196.0
-const LEG_STORM_MULT := 2.6
+const LEG_STORM_MULT := 3.0
 const LEG_STORM_DUR := 0.9
 const LEG_STORM_CD := 12.0
-const LEG_MOM_STEP := 0.02       # legacy 원심력: per hit
+const LEG_MOM_STEP := 0.015       # legacy 원심력: per hit
 const LEG_MOM_MAX := 10
 const LEG_MOM_KEEP := 2.5
 
@@ -554,7 +560,7 @@ func _init() -> void:
 	tags = "중거리 / 넓게 / 끌어오기"
 	tagline = "멀리서 크게 휘둘러 쓸어버린다."
 	glyph = "사"
-	base_stats = {"max_hp": 96.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.04, "crit": 0.08, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 104.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.04, "crit": 0.08, "crit_dmg": 1.5}
 	skill_label = "쇠사슬 폭풍"
 	skill_icon = &"chain_storm"
 	skill_cd = 9.0
@@ -568,13 +574,31 @@ func _init() -> void:
 		"sq": 0.055, "twist": 8.0, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STEP_K)})
 	moves = {&"start": [M_START, 0.25], &"stop": [M_STOP, 0.58], &"turn": [M_TURN, 0.34], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.55, "accel": 0.85, "stop": 0.9}
+	awake_gain = {"max_hp": 90.0, "atk": 0.20, "aspd": 0.10, "area": 0.15}
 	awaken_name = "쇠사슬 대장"
 	awaken_title = "사슬꾼 각성"
 	awaken_tagline = "반대쪽 끝에도 추가 달린다. 양 끝이 함께 난다."
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("사슬 휘두르기", "두 번 쓸고, 한 바퀴 돌리고, 내려찍는다. 쓸고 도는 동안 둘레의 적이 모두 맞는다.",
+			[["쓸기", B_MULT[0], "b1"], ["되받아치기", B_MULT[1], "b2"], ["한 바퀴", B_MULT[2], "b3"], ["내려찍기", B_MULT[3], "b4"]], [["닿는 거리", share(R_BASIC)]]),
+		fact("특성", "묵직한 끝", "사슬 끝의 추에 맞은 적은 더 아프고 더 멀리 밀려난다. 평타에만 붙는다.",
+			[["끝에 맞은 피해", num(TIP_MULT) + "배", "t_tip"], ["사슬 끝", "닿는 거리의 바깥쪽 " + pct(1.0 - TIP_FROM)]]),
+		fact("스킬", skill_label, "사슬을 크게 돌려 둘레의 적을 끌어모은 뒤 내려찍어 띄운다. 돌리는 동안에는 천천히 걷는다.",
+			[["한 적에게 모두", "%s × %d + %s" % [pct(SK_TICK_MULT), SK_TICKS.size(), pct(SK_SLAM_MULT)], "skill"], ["쿨타임", sec(skill_cd), "cd"], ["닿는 거리", share(R_STORM)], ["돌리는 동안 걸음", pct(SK_MOVE)]]),
+		fact("각성", awaken_name, "반대쪽 끝에도 추가 달려 뒤쪽까지 쓴다. 두 바퀴 돌고, 두 번 내려찍는다.",
+			gain_nums(awake_gain, awake_heal) + [["뒤쪽 쓸기", pct(AW_BACK)], ["두 바퀴", pct(AW_WHIRL) + " × 2", "a_b3"], ["둘째 내려찍기", pct(AW_SLAM2)],
+			["스킬, 한 적에게", "%s × %d + %s + %s" % [pct(SK_TICK_MULT * AW_TICK), SK_TICKS.size(), pct(SK_SLAM_MULT), pct(AW_STORM2)], "a_skill"]]),
+		fact("강점", "", "여섯 명이 둘러싸도 한 번에 다 친다. 사슬 끝이 닿을 만큼 떨어져 싸울수록 세다."),
+		fact("약점", "", "코앞에 붙은 적에게는 피해가 작다. 적이 하나뿐이면 오래 걸린다."),
+	]
+
+
 func card_lines() -> Array[String]:
-	return ["평타: 휩쓸기 → 되받아치기 → 회전 → 내려찍기", "특성 · 묵직한 끝: 사슬 끝에 맞으면 피해 +50%, 강타", "스킬 · 쇠사슬 폭풍: 끌어모아 내려찍기 320%. 쿨타임 9초"]
+	return ["평타: 휩쓸기 → 되받아치기 → 회전 → 내려찍기", "특성 · 묵직한 끝: 사슬 끝에 맞으면 피해 +%s, 강타" % [pct(TIP_MULT - 1.0)], "스킬 · 쇠사슬 폭풍: 끌어모아 내려찍기 %s. 쿨타임 %s" % [pct(SK_SLAM_MULT), sec(skill_cd)]]
 
 
 func awaken_lines() -> Array[String]:
@@ -1176,26 +1200,26 @@ func _land(p: Player, n: int) -> void:
 func _hit_sweep(p: Player) -> void:
 	_swing = p.begin_swing(&"chain_sweep")
 	var reach := R_BASIC * _span(p)
-	_land(p, _strike_arc(p, reach, _aim_a, deg_to_rad(115.0), 0.55, &"chain_sweep", &"light", &"medium", 40.0, _hs))
+	_land(p, _strike_arc(p, reach, _aim_a, deg_to_rad(115.0), B_MULT[0], &"chain_sweep", &"light", &"medium", 40.0, _hs))
 	if awakened:
-		_strike_arc(p, reach * 0.94, _aim_a + PI, deg_to_rad(76.0), 0.4, &"chain_sweep_b", &"light", &"medium", 30.0, _hs)
+		_strike_arc(p, reach * 0.94, _aim_a + PI, deg_to_rad(76.0), AW_BACK, &"chain_sweep_b", &"light", &"medium", 30.0, _hs)
 
 
 func _hit_back(p: Player) -> void:
 	_swing = p.begin_swing(&"chain_back")
 	var reach := R_BASIC * _span(p)
-	_land(p, _strike_arc(p, reach, _aim_a, deg_to_rad(115.0), 0.55, &"chain_back", &"light", &"medium", 40.0, -_hs))
+	_land(p, _strike_arc(p, reach, _aim_a, deg_to_rad(115.0), B_MULT[1], &"chain_back", &"light", &"medium", 40.0, -_hs))
 	if awakened:
-		_strike_arc(p, reach * 0.94, _aim_a + PI, deg_to_rad(72.0), 0.4, &"chain_back_b", &"light", &"medium", 30.0, -_hs)
+		_strike_arc(p, reach * 0.94, _aim_a + PI, deg_to_rad(72.0), AW_BACK, &"chain_back_b", &"light", &"medium", 30.0, -_hs)
 
 
 func _hit_whirl_a(p: Player) -> void:
 	_swing = p.begin_swing(&"chain_whirl")
 	var reach := R_BASIC * _span(p)
 	if awakened:
-		_land(p, _strike_arc(p, reach, _aim_a, PI, 0.5, &"chain_whirl", &"light", &"medium", 46.0, -_hs))
+		_land(p, _strike_arc(p, reach, _aim_a, PI, AW_WHIRL, &"chain_whirl", &"light", &"medium", 46.0, -_hs))
 	else:
-		_land(p, _strike_arc(p, reach, _aim_a, PI * 0.5, 0.7, &"chain_whirl", &"light", &"medium", 46.0, -_hs))
+		_land(p, _strike_arc(p, reach, _aim_a, PI * 0.5, B_MULT[2], &"chain_whirl", &"light", &"medium", 46.0, -_hs))
 	if has_trait(&"gather"):
 		_gather(p, reach)
 
@@ -1203,9 +1227,9 @@ func _hit_whirl_a(p: Player) -> void:
 func _hit_whirl_b(p: Player) -> void:
 	var reach := R_BASIC * _span(p)
 	if awakened:
-		_land(p, _strike_arc(p, reach, _aim_a + PI, PI, 0.5, &"chain_whirl_b", &"light", &"medium", 46.0, -_hs))
+		_land(p, _strike_arc(p, reach, _aim_a + PI, PI, AW_WHIRL, &"chain_whirl_b", &"light", &"medium", 46.0, -_hs))
 	else:
-		_land(p, _strike_arc(p, reach, _aim_a + PI, PI * 0.5, 0.7, &"chain_whirl", &"light", &"medium", 46.0, -_hs))
+		_land(p, _strike_arc(p, reach, _aim_a + PI, PI * 0.5, B_MULT[2], &"chain_whirl", &"light", &"medium", 46.0, -_hs))
 	if has_trait(&"gather"):
 		_gather(p, reach)
 
@@ -1216,7 +1240,7 @@ func _hit_slam(p: Player) -> void:
 	_slam_at = p.position + Vector2(cos(_aim_a), sin(_aim_a)) * (_slam_d * reach)
 	var r := R_SLAM * sqrt(p.area())
 	_fx_slam(_slam_at, r, false)
-	var h := Hit.make(&"basic", 1.5, &"heavy").with_tag(&"chain_slam").with_origin(_slam_at - Vector2(cos(_aim_a), sin(_aim_a)) * 30.0)
+	var h := Hit.make(&"basic", B_MULT[3], &"heavy").with_tag(&"chain_slam").with_origin(_slam_at - Vector2(cos(_aim_a), sin(_aim_a)) * 30.0)
 	h.with_knock(TR_HAUL_KNOCK if has_trait(&"haul") else 78.0, 24.0).with_accent(Pal.CHAIN)
 	h.swing_id = _swing
 	p.world.strike_circle(_slam_at, r, h)
@@ -1228,7 +1252,7 @@ func _hit_slam2(p: Player) -> void:
 	var at := p.position + Vector2(cos(ang), sin(ang)) * (minf(_slam_d + 0.08, 1.0) * reach)
 	var r := R_SLAM * sqrt(p.area())
 	_fx_slam(at, r, false)
-	var h := Hit.make(&"basic", 0.8, &"medium").with_tag(&"chain_slam_b").with_origin(at - Vector2(cos(ang), sin(ang)) * 30.0)
+	var h := Hit.make(&"basic", AW_SLAM2, &"medium").with_tag(&"chain_slam_b").with_origin(at - Vector2(cos(ang), sin(ang)) * 30.0)
 	h.with_knock(TR_HAUL_KNOCK if has_trait(&"haul") else 60.0, 20.0).with_accent(Pal.CHAIN)
 	h.swing_id = _swing
 	p.world.strike_circle(at, r, h)
@@ -1340,7 +1364,7 @@ func _storm_tick(p: Player) -> void:
 	Sfx.play(&"swing", 0.7, 1.0 + f)
 	if list.is_empty():
 		return
-	var h := Hit.make(&"skill", SK_TICK_MULT * (1.25 if awakened else 1.0), &"light").with_tag(&"chain_storm_tick").with_knock(0.0).with_accent(Pal.CHAIN)
+	var h := Hit.make(&"skill", SK_TICK_MULT * (AW_TICK if awakened else 1.0), &"light").with_tag(&"chain_storm_tick").with_knock(0.0).with_accent(Pal.CHAIN)
 	Tally.made(h, Tally.AWAKEN, h.mult / SK_TICK_MULT)
 	h.cast_id = p.cast_id
 	h.origin = p.position
@@ -1381,7 +1405,7 @@ func _storm_slam2(p: Player) -> void:
 	var ang := _aim_a + PI
 	var at := p.position + Vector2(cos(ang), sin(ang)) * (_slam_d * _reach)
 	_fx_slam(at, R_SLAM * 1.5 * sqrt(p.area()), true)
-	var h := Hit.make(&"skill", 1.2 * _pile_mult(), &"skill").with_tag(&"chain_storm_b").with_knock(60.0, 40.0).with_accent(Pal.CHAIN)
+	var h := Hit.make(&"skill", AW_STORM2 * _pile_mult(), &"skill").with_tag(&"chain_storm_b").with_knock(60.0, 40.0).with_accent(Pal.CHAIN)
 	Tally.made(h, &"trait:chain:pile", _pile_mult())
 	h.cast_id = p.cast_id
 	h.origin = p.position
@@ -1394,13 +1418,7 @@ func awaken(p: Player) -> void:
 	if awakened:
 		return
 	awakened = true
-	var s := p.stats
-	s.add_base(&"max_hp", 90.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
-	s.add_base(&"aspd", 0.10)
-	s.add_base(&"area", 0.15)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	_cine = false
 	p.cd_skill.reset()
 
@@ -1463,23 +1481,23 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"brace", "name": "회전 방어", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "폭풍을 돌리는 동안 받는 피해 -50%",
-			"detail": "쇠사슬 폭풍을 쓴 순간부터 약 1.1초 동안이다. 웅덩이에서 받는 피해도 줄어든다.",
+			"desc": "폭풍을 돌리는 동안 받는 피해 -%s" % pct(TR_BRACE),
+			"detail": "쇠사슬 폭풍을 쓴 순간부터 약 %s 동안이다. 웅덩이에서 받는 피해도 줄어든다." % [sec(snappedf(SK_T_SLAM * SK_DUR, 0.1))],
 		},
 		{
 			"id": &"long", "name": "긴 사슬", "group": "유", "build": "평타", "rarity": Rarity.EPIC,
-			"desc": "평타와 폭풍이 25% 더 멀리 닿는다",
-			"detail": "첫째부터 셋째 평타와 폭풍은 더 넓게 쓸고, 넷째는 더 먼 곳을 찍는다. 사슬 끝 자리와 평타를 시작하는 거리도 25% 멀어진다.",
+			"desc": "평타와 폭풍이 %s 더 멀리 닿는다" % [pct(TR_LONG - 1.0)],
+			"detail": "첫째부터 셋째 평타와 폭풍은 더 넓게 쓸고, 넷째는 더 먼 곳을 찍는다. 사슬 끝 자리와 평타를 시작하는 거리도 %s 멀어진다." % [pct(TR_LONG - 1.0)],
 		},
 		{
 			"id": &"heavy", "name": "무거운 추", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
-			"desc": "사슬 끝에 맞으면 피해 2배 (원래 1.5배)",
+			"desc": "사슬 끝에 맞으면 피해 %s배 (원래 %s배)" % [num(TR_HEAVY), num(TIP_MULT)],
 			"detail": "사슬이 닿는 거리의 바깥쪽 3분의 1쯤이 사슬 끝이다.",
 		},
 		{
 			"id": &"bind", "name": "발 묶기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "사슬 끝에 맞은 적이 40% 느려진다",
-			"detail": "사슬의 바깥쪽 3분의 1쯤이 사슬 끝이다. 1.5초 동안 느려지고, 정예도 40%다. 또 맞으면 1.5초를 새로 센다.",
+			"desc": "사슬 끝에 맞은 적이 %s 느려진다" % pct(TR_BIND),
+			"detail": "사슬의 바깥쪽 3분의 1쯤이 사슬 끝이다. %s 동안 느려지고, 정예도 %s다. 또 맞으면 %s를 새로 센다." % [sec(TR_BIND_T), pct(TR_BIND), sec(TR_BIND_T)],
 		},
 		{
 			"id": &"gather", "name": "끌어모으기", "group": "유", "build": "평타", "rarity": Rarity.RARE,
@@ -1489,17 +1507,17 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"haul", "name": "추 당겨 오기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "내려찍은 추를 당겨 오며 또 때린다",
-			"detail": "추가 돌아오는 길 위의 적에게 공격력 70% 피해를 주고 화면 폭의 1/15쯤 끌어온다.",
+			"detail": "추가 돌아오는 길 위의 적에게 공격력 %s 피해를 주고 화면 폭의 1/15쯤 끌어온다." % pct(TR_HAUL),
 		},
 		{
 			"id": &"pile", "name": "모아 찍기", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
-			"desc": "폭풍에 휘말린 적마다 내려찍기 +20%",
+			"desc": "폭풍에 휘말린 적마다 내려찍기 +%s" % pct(TR_PILE),
 			"detail": "내려찍기 전에 쓰러진 적도 센다. 각성 뒤 두 번째 내려찍기에도 붙는다.",
 		},
 		{
 			"id": &"roam", "name": "돌면서 달리기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
 			"desc": "폭풍을 돌리면서도 그대로 달린다",
-			"detail": "내려찍을 때까지 약 1.1초 동안이다. 원래는 그동안 걸음이 40%로 느려진다.",
+			"detail": "내려찍을 때까지 약 %s 동안이다. 원래는 그동안 걸음이 %s로 느려진다." % [sec(snappedf(SK_T_SLAM * SK_DUR, 0.1)), pct(SK_MOVE)],
 		},
 	]
 
@@ -1520,18 +1538,18 @@ func on_trait(p: Player, trait_id: StringName) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"wonsim", "kind": "trait", "name": "원심력", "desc": "연속 타격마다 피해 +2%. 최대 +20%.",
+			"id": &"wonsim", "kind": "trait", "name": "원심력", "desc": "연속 타격마다 피해 +%s. 최대 +%s." % [pct(LEG_MOM_STEP), pct(LEG_MOM_STEP * LEG_MOM_MAX)],
 			"detail": "적을 하나 칠 때마다 쌓이고, 여럿을 치면 그 수만큼 쌓인다. 평타, 스킬, 유산 스킬, 달리며 베기를 센다. 맞아도 줄지 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"wonsim"),
 		},
 		{
-			"id": &"sweep", "kind": "basic", "name": "사슬 휩쓸기", "desc": "평타 4번마다 사슬이 주변을 쓴다. 70%.",
-			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 화면 폭의 1/5쯤 안의 적이 맞고, 바깥쪽 3분의 1쯤에서 맞으면 피해가 1.5배다.",
+			"id": &"sweep", "kind": "basic", "name": "사슬 휩쓸기", "desc": "평타 4번마다 사슬이 주변을 쓴다. %s." % pct(LEG_SWEEP_MULT),
+			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 화면 폭의 1/5쯤 안의 적이 맞고, 바깥쪽 3분의 1쯤에서 맞으면 피해가 %s배다." % num(TIP_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"sweep"),
 		},
 		{
-			"id": &"storm", "kind": "skill", "name": "쇠사슬 폭풍", "desc": "끌어모아 내려찍기 260% + 띄우기. 쿨타임 12초.",
-			"detail": "화면 폭의 1/3쯤 안의 적을 끌어오며 25%씩 세 번, 끝에 내려찍어 260%를 준다.",
+			"id": &"storm", "kind": "skill", "name": "쇠사슬 폭풍", "desc": "끌어모아 내려찍기 %s + 띄우기. 쿨타임 %s." % [pct(LEG_STORM_MULT), sec(LEG_STORM_CD)],
+			"detail": "화면 폭의 1/3쯤 안의 적을 끌어오며 25%%씩 세 번, 끝에 내려찍어 %s를 준다." % pct(LEG_STORM_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"storm"),
 		},
 	]

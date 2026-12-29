@@ -97,18 +97,19 @@ const CINE_T_OUT := 0.53
 const CINE_T_SLAP := 0.73
 
 # --- job-only augments ---
-const TR_OFTEN := 5
-const TR_HOLD := 0.6
+const TR_OFTEN := 4
+const TR_HOLD := 1.0
 const TR_SHARP := 0.15
 const TR_SHARP_T := 2.0
 const TR_SECOND := 0.7
 const TR_SECOND_R := 170.0
-const TR_INSIDE := 0.2
+const TR_INSIDE := 0.35
 const TR_MANY := 0.4
 const TR_MANY_MAX := 3.0          # s one throw gives back at most, both nets together
-const TR_HIDE := 0.4
+const TR_HIDE := 0.5
 const TR_FLOP_STUN := 0.9
 const TR_FLOP_PUSH := 90.0
+const TR_FLOP_DMG := 0.3
 
 # --- handed down to another job ---
 const LEG_FISH_EVERY := 10
@@ -116,7 +117,7 @@ const LEG_FISH_MULT := 1.3
 const LEG_HOOK_EVERY := 4
 const LEG_HOOK_MULT := 0.7
 const LEG_HOOK_FAR := 300.0
-const LEG_NET_MULT := 1.8
+const LEG_NET_MULT := 2.8
 const LEG_NET_HOLD := 1.0
 const LEG_NET_CD := 12.0
 const LEG_NET_DUR := 0.62
@@ -366,6 +367,7 @@ func _init() -> void:
 	run_style = RUN_F
 	moves = {&"start": [M_START, 0.30], &"stop": [M_STOP, 0.60], &"turn": [M_TURN, 0.38], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.55, "accel": 0.9, "stop": 0.85}
+	awake_gain = {"max_hp": 60.0, "atk": 0.26, "aspd": 0.10}
 	awaken_name = "낚시왕"
 	awaken_title = "낚시꾼 각성"
 	awaken_tagline = "낚싯대가 길어지고, 훨씬 큰 물고기가 올라온다."
@@ -515,8 +517,24 @@ static func _on(out: PackedFloat32Array) -> void:
 	out[Rig.WEAPON_B] = -out[Rig.ARM_B] - out[Rig.ELBOW_B]
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("낚싯대 세 번", "바늘을 던져 먼 적을 끌어오고, 낚싯대로 쓸고, 한 명을 들어 올렸다가 내리친다.",
+			[["바늘", HOOK_MULT, "b1"], ["쓸기", SWEEP_MULT, "b2"], ["들었다 내리치기", LIFT_MULT, "b3"]], [["떨어진 자리의 적", pct(LIFT_AROUND)], ["바늘이 닿는 거리", share(HOOK_REACH)], ["끌어오는 거리", share(HOOK_PULL)]]),
+		fact("특성", "큰 물고기", "평타를 몇 번 하면 다음 평타에 큰 물고기가 올라와 적을 덮친다. 헛친 평타도 센다.",
+			[["물고기", "평타 %d번째마다" % FISH_EVERY, "t_every"], ["물고기의 피해", pct(FISH_MULT), "t_fish"], ["덮치는 넓이", share(FISH_R)], ["기절", sec(FISH_STUN)]]),
+		fact("스킬", skill_label, "그물을 던져 안의 적을 한데 모아 묶는다. 모인 적은 한꺼번에 칠 수 있다.",
+			[["한 적에게", pct(NET_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["묶는 시간", sec(NET_HOLD)], ["그물의 넓이", share(NET_R)], ["던지는 거리", share(NET_FAR)]]),
+		fact("각성", awaken_name, "낚싯대가 길어지고, 훨씬 큰 물고기가 올라와 앞으로 미끄러진다. 그물을 둘 던진다.",
+			gain_nums(awake_gain, awake_heal) + [["바늘이 닿는 거리", share(AW_HOOK)], ["물고기가 덮치는 넓이", share(AW_FISH_R)], ["미끄러지며", "+" + pct(AW_SLIDE_MULT)], ["그물 두 개", "하나에 " + pct(NET_MULT)]]),
+		fact("강점", "", "흩어진 적을 한데 모은다. 멀리 숨어서 쏘는 적도 끌어낸다."),
+		fact("약점", "", "정예와 보스는 거의 안 끌려온다. 적을 모은 만큼 자기도 위험하다."),
+	]
+
+
 func card_lines() -> Array[String]:
-	return ["평타: 바늘로 걸어 끌어오고, 들었다 놓는다", "특성 · 큰 물고기: 평타 6번째마다 260%", "스킬 · 그물: 280%를 주고 한데 모아 묶는다"]
+	return ["평타: 바늘로 걸어 끌어오고, 들었다 놓는다", "특성 · 큰 물고기: 평타 %s번째마다 %s" % [str(FISH_EVERY), pct(FISH_MULT)], "스킬 · 그물: %s를 주고 한데 모아 묶는다" % pct(NET_MULT)]
 
 
 func awaken_lines() -> Array[String]:
@@ -583,7 +601,9 @@ func _jump(p: Player, from: Vector2, to: Vector2, sec: float, src: StringName, m
 
 
 func _fish_hit(f: Node2D, mult: float) -> Hit:
-	var h := Hit.make(f.src, mult, &"heavy").with_tag(&"fisher_fish").with_accent(Pal.FISHER).with_origin(f.position)
+	var more := 1.0 + (TR_FLOP_DMG if has_trait(&"flop") else 0.0)
+	var h := Hit.make(f.src, mult * more, &"heavy").with_tag(&"fisher_fish").with_accent(Pal.FISHER).with_origin(f.position)
+	Tally.made(h, &"trait:fisher:flop", more)
 	h.swing_id = f.sid
 	h.melee = false
 	return h
@@ -1019,12 +1039,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look_awake = true
-	var s := p.stats
-	s.add_base(&"max_hp", 60.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.26)
-	s.add_base(&"aspd", 0.10)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 
 
@@ -1115,43 +1130,43 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"often", "name": "자주 무는 물고기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "큰 물고기가 평타 5번째마다 나온다",
+			"desc": "큰 물고기가 평타 %s번째마다 나온다" % str(TR_OFTEN),
 			"detail": "원래는 여섯 번째마다 나온다. 헛친 평타도 세고, 센 수는 다음 스테이지로 이어진다.",
 		},
 		{
 			"id": &"hold", "name": "안 풀리는 그물", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "그물이 적을 0.6초 더 묶는다",
-			"detail": "그물에 잡힌 적이 1.5초가 아니라 2.1초 동안 묶인다. 정예도 똑같이 묶인다.",
+			"desc": "그물이 적을 %s 더 묶는다" % sec(TR_HOLD),
+			"detail": "그물에 잡힌 적이 %s가 아니라 %s 동안 묶인다. 정예도 똑같이 묶인다." % [sec(NET_HOLD), sec(NET_HOLD + TR_HOLD)],
 		},
 		{
 			"id": &"sharp", "name": "뾰족한 바늘", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "바늘에 걸린 적은 2초간 피해 +15%",
-			"detail": "첫 번째와 세 번째 평타가 건다. 그 뒤 2초 동안 모든 피해를 더 받고, 다시 걸리면 2초를 새로 센다. 보스도 같다.",
+			"desc": "바늘에 걸린 적은 %s간 피해 +%s" % [sec(TR_SHARP_T), pct(TR_SHARP)],
+			"detail": "첫 번째와 세 번째 평타가 건다. 그 뒤 %s 동안 모든 피해를 더 받고, 다시 걸리면 %s를 새로 센다. 보스도 같다." % [sec(TR_SHARP_T), sec(TR_SHARP_T)],
 		},
 		{
 			"id": &"second", "name": "바늘 두 개", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "바늘이 옆의 적도 걸어 당긴다. 70%",
-			"detail": "걸린 적에게서 화면 폭의 1/4쯤 안의 가장 가까운 적도 공격력 70% 피해를 받고 끌려온다.",
+			"desc": "바늘이 옆의 적도 걸어 당긴다. %s" % pct(TR_SECOND),
+			"detail": "걸린 적에게서 화면 폭의 1/4쯤 안의 가장 가까운 적도 공격력 %s 피해를 받고 끌려온다." % pct(TR_SECOND),
 		},
 		{
 			"id": &"inside", "name": "그물 속 때리기", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "그물에 묶인 적은 피해 +20%",
-			"detail": "묶여 있는 1.5초 동안 모든 피해를 더 받는다. 특성 '안 풀리는 그물'이 있으면 2.1초 동안이다.",
+			"desc": "그물에 묶인 적은 피해 +%s" % pct(TR_INSIDE),
+			"detail": "묶여 있는 %s 동안 모든 피해를 더 받는다. 특성 '안 풀리는 그물'이 있으면 %s 동안이다." % [sec(NET_HOLD), sec(NET_HOLD + TR_HOLD)],
 		},
 		{
 			"id": &"many", "name": "한 번에 많이", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "그물에 든 적 한 명당 스킬 쿨타임 -0.4초",
+			"desc": "그물에 든 적 한 명당 스킬 쿨타임 -%s" % sec(TR_MANY),
 			"detail": "그물에 맞아 쓰러진 적과 보스도 센다. 각성하면 두 그물에 든 적을 모두 센다.",
 		},
 		{
 			"id": &"hide", "name": "그물 치고 버티기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "그물이 펴져 있으면 받는 피해 -40%",
-			"detail": "던지기 시작할 때부터 2초쯤이고, 특성 '안 풀리는 그물'이 있으면 2.7초쯤이다. 아무도 안 걸려도 같다.",
+			"desc": "그물이 펴져 있으면 받는 피해 -%s" % pct(TR_HIDE),
+			"detail": "던지기 시작할 때부터 2초쯤이고, 특성 '안 풀리는 그물'이 있으면 3초쯤이다. 아무도 안 걸려도 같다.",
 		},
 		{
 			"id": &"flop", "name": "힘센 물고기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "큰 물고기가 적을 밀치고 0.9초 기절",
-			"detail": "깔린 적이 화면 폭의 1/7쯤 밀려난다. 원래는 0.4초 기절한다. 정예는 0.9초를 다 기절한다.",
+			"desc": "큰 물고기 피해 +%s, %s 기절시킨다" % [pct(TR_FLOP_DMG), sec(TR_FLOP_STUN)],
+			"detail": "깔린 적이 화면 폭의 1/7쯤 밀려난다. 원래는 %s 기절한다. 정예는 %s를 다 기절한다." % [sec(FISH_STUN), sec(TR_FLOP_STUN)],
 		},
 	]
 
@@ -1161,18 +1176,18 @@ func traits() -> Array[Dictionary]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"fish", "kind": "trait", "name": "큰 물고기", "desc": "평타 10번마다 물고기가 덮친다. 130%",
-			"detail": "가장 가까운 적 쪽에 떨어져 화면 폭의 1/6쯤 안의 적 모두를 0.4초 기절시킨다. 헛친 평타도 센다.",
+			"id": &"fish", "kind": "trait", "name": "큰 물고기", "desc": "평타 %s번마다 물고기가 덮친다. %s" % [str(LEG_FISH_EVERY), pct(LEG_FISH_MULT)],
+			"detail": "가장 가까운 적 쪽에 떨어져 화면 폭의 1/6쯤 안의 적 모두를 %s 기절시킨다. 헛친 평타도 센다." % sec(FISH_STUN),
 			"apply": func(p: Player) -> void: _legacy(p, &"fish"),
 		},
 		{
-			"id": &"hook", "kind": "basic", "name": "바늘 던지기", "desc": "평타 4번마다 먼 적을 끌어온다. 70%",
+			"id": &"hook", "kind": "basic", "name": "바늘 던지기", "desc": "평타 %s번마다 먼 적을 끌어온다. %s" % [str(LEG_HOOK_EVERY), pct(LEG_HOOK_MULT)],
 			"detail": "가장 먼 적을 화면 폭의 1/6쯤 끌어온다. 헛친 평타도 센다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"hook"),
 		},
 		{
-			"id": &"net", "kind": "skill", "name": "그물 던지기", "desc": "그물로 모아 묶는다. 180%, 쿨타임 12초",
-			"detail": "적이 가장 많이 모인 곳에 던져, 화면 폭의 1/5쯤 안의 적을 한데 모아 1초 동안 묶는다.",
+			"id": &"net", "kind": "skill", "name": "그물 던지기", "desc": "그물로 모아 묶는다. %s, 쿨타임 %s" % [pct(LEG_NET_MULT), sec(LEG_NET_CD)],
+			"detail": "적이 가장 많이 모인 곳에 던져, 화면 폭의 1/5쯤 안의 적을 한데 모아 %s 동안 묶는다." % sec(LEG_NET_HOLD),
 			"apply": func(p: Player) -> void: _legacy(p, &"net"),
 		},
 	]

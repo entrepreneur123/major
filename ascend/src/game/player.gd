@@ -1409,7 +1409,8 @@ func take_hit(h: Hit) -> bool:
 	if dead or G.cheat_invincible:
 		return false
 	if is_invuln():
-		return false                    # (a skill's own cast, the beat after a hit, a cinematic: nothing is shown)
+		job.warded(self, h)             # (a skill's own cast, the beat after a hit, a cinematic: only a job whose guard is up shows it)
+		return false
 	stop_win()                          # (even one that his shield will catch)
 	h.amount = h.amount * (1.0 - stats.get_stat(&"def")) * stats.get_stat(&"taken_mul")
 	emit1(&"pre_hurt", h)

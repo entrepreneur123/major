@@ -3,6 +3,7 @@ extends "res://src/test/job_kit.gd"
 ## Strips: wall (a big jet drives two into the wall), crowd (five in a heap, his whole combo), turn (the held jet
 ## led round by the stick), sub (the skill of another job), up / down (the thick jet along the court), shots (stones fly into the held jet).
 
+const F := preload("res://src/jobs/fireman.gd")
 const WALL := 274.0               # where a body stops at the right edge of the court
 
 
@@ -78,7 +79,7 @@ func _base() -> void:
 	for i in 3:
 		post(HOME + Vector2(90.0 + 60.0 * float(i), 0.0))
 	await swing(0)
-	check("base", "the burst", 1.7, dealt(&"fireman_1"))
+	check("base", "the burst", F.MULT[0], dealt(&"fireman_1"))
 	check("base", "the burst takes the first two of three", 2.0, float(count(&"fireman_1")))
 	var near := true
 	for h in hits:
@@ -89,7 +90,7 @@ func _base() -> void:
 		post(HOME + Vector2(120.0 if i == 2 else 134.0, 0.0).rotated(deg_to_rad(36.0) * float(i - 2)))      # he turns to the nearest
 	post(HOME + Vector2(-130.0, 0.0))
 	await swing(1)
-	check("base", "the sweep", 1.8, dealt(&"fireman_2"))
+	check("base", "the sweep", F.MULT[1], dealt(&"fireman_2"))
 	check("base", "the sweep takes all five in front, once each", 5.0, float(count(&"fireman_2")))
 	var ids := {}
 	for h in hits:
@@ -107,7 +108,7 @@ func _base() -> void:
 		post(HOME + Vector2(80.0 + 65.0 * float(i), 0.0))
 	post(HOME + Vector2(345.0, 0.0))
 	await swing(2)
-	check("base", "the jet", 2.2, dealt(&"fireman_3"))
+	check("base", "the jet", F.MULT[2], dealt(&"fireman_3"))
 	check("base", "the jet takes the whole line of 290", 4.0, float(count(&"fireman_3")))
 
 
@@ -247,7 +248,7 @@ func _hold() -> void:
 			first = float(h.t) if first == 0.0 else first
 			last = float(h.t)
 	check("hold", "nine ticks", 9.0, float(n))
-	check("hold", "of 55 %", 0.55 * 9.0, sum)
+	check("hold", "all of it", F.SK_MULT * float(F.SK_TICKS), sum)
 	yes("hold", "over about 1.2 s (%.2f)" % (last - first), last - first > 1.0 and last - first < 1.2)
 	check("hold", "400 px long", 2.0, float(bodies(&"fireman_jet")))
 	check("hold", "9 s", 9.0, p.cd_skill.left() + (G.t - t0), 0.03)
@@ -306,7 +307,7 @@ func _chief() -> void:
 	post(HOME + Vector2(200.0, 0.0))
 	await cast()
 	await finish()
-	check("chief", "the ring", 1.8, dealt(&"fireman_ring"))
+	check("chief", "the ring", F.RING_MULT, dealt(&"fireman_ring"))
 	check("chief", "all round him, 170 px", 2.0, float(count(&"fireman_ring")))
 	for awake: bool in [false, true]:
 		fresh([], awake)
@@ -344,7 +345,9 @@ func _t_guard() -> void:
 	await run(0.10)
 	check("guard", "before the water comes: all of it", full, struck())
 	await run(0.4)
-	check("guard", "while the jet runs: half", full * 0.5, struck())
+	check("guard", "while the jet runs: nothing", 0.0, struck())
+	await run(0.75)
+	check("guard", "... to its end", 0.0, struck())
 	await finish()
 	check("guard", "after it: all of it", full, struck())
 	fresh()
@@ -392,7 +395,7 @@ func _t_soak() -> void:
 	fresh(["soak"])
 	var e := post(HOME + Vector2(110.0, 0.0))
 	await swing(0)
-	check("soak", "25 % slower", 0.75, e.speed_mul())
+	check("soak", "slower by its share", 1.0 - F.TR_SOAK, e.speed_mul())
 	check("soak", "for 7 s", 7.0, e.slow_until - float(hits[0].t))
 
 
@@ -403,7 +406,10 @@ func _t_wipe() -> void:
 		post(HOME + Vector2(150.0, 0.0))
 		var a := w.shoot({"team": 1, "pos": HOME + Vector2(120.0, -60.0), "vel": Vector2(1.0, 0.0), "radius": 9.0, "amount": 1.0, "range": 600.0})
 		var b := w.shoot({"team": 1, "pos": HOME + Vector2(-120.0, 0.0), "vel": Vector2(-1.0, 0.0), "radius": 9.0, "amount": 1.0, "range": 600.0})
+		p.cd_skill.start(9.0, 0.0)
+		var was := p.cd_skill.left() + G.t
 		await swing(1)
+		check("wipe", "s off the skill for one stone, %s" % ("with it" if on else "without it"), F.TR_WIPE if on else 0.0, was - p.cd_skill.left() - G.t, 0.02)
 		yes("wipe", "a stone in the sweep is %s" % ("gone" if on else "still there"), gone(a) == on)
 		yes("wipe", "one behind him is still there", not gone(b))
 
@@ -412,10 +418,10 @@ func _t_wetdmg() -> void:
 	fresh(["wetdmg"])
 	post(HOME + Vector2(110.0, 0.0))
 	await swing(0)
-	check("wetdmg", "dry: the plain blow", 1.7, dealt(&"fireman_1"))
+	check("wetdmg", "dry: the plain blow", F.MULT[0], dealt(&"fireman_1"))
 	hits.clear()
 	await swing(0)
-	check("wetdmg", "wet: +15 %", 1.7 * 1.15, dealt(&"fireman_1"))
+	check("wetdmg", "wet: +15 %", F.MULT[0] * 1.15, dealt(&"fireman_1"))
 
 
 # --- on another job ------------------------------------------------------------------------------------------------------------
@@ -424,7 +430,7 @@ func _l_wet() -> void:
 	fresh(["legacy:fireman:wet"], false, StringName(host))
 	var e := post(HOME + Vector2(80.0, 0.0))
 	await swing(0)
-	check("l_wet", "10 % slower", 0.9, e.speed_mul())
+	check("l_wet", "slower by its share", 1.0 - F.LEG_SLOW, e.speed_mul())
 	check("l_wet", "for 4 s", 4.0, e.slow_until - float(hits[0].t), 0.05)
 
 
@@ -454,7 +460,7 @@ func _l_jet() -> void:
 	yes("l_jet", "a stone in it is gone", gone(a))
 	await finish()
 	check("l_jet", "five ticks", 5.0, float(count(&"fireman_jet")))
-	check("l_jet", "260 % in all", 2.6, dealt(&"fireman_jet", true))
+	check("l_jet", "all of it", F.LEG_MULT * float(F.LEG_TICKS), dealt(&"fireman_jet", true))
 	yes("l_jet", "as a sub skill, 12 s", _src(&"fireman_jet") == &"sub" and absf(p.cd_sub.left() - 10.7) < 0.4 and e != null)
 
 

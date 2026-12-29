@@ -19,6 +19,11 @@ extends Node
 ##   CHECK ok|FAIL <card> <what> expected=.. got=..
 ##   CHECK_SUM job=.. form=.. ok=.. fail=..
 
+const Mage := preload("res://src/jobs/mage.gd")
+const Fire := preload("res://src/jobs/mage_fire.gd")
+const Ice := preload("res://src/jobs/mage_ice.gd")
+const Bolt := preload("res://src/jobs/mage_bolt.gd")
+const Pirate := preload("res://src/jobs/pirate.gd")
 const FAR := 1.0e9
 
 var w: World
@@ -268,7 +273,7 @@ func _bug_combo() -> void:
 			low = minf(low, float(h.mult))
 	print("TB attack speed=%.2f throws in 10 s: " % p.stats.get_stat(&"aspd"), swings, " weakest bolt x%.3f strongest x%.3f" % [low, top])
 	check("bug_combo", "the third throw comes as often as the first", 1, 1 if absi(int(swings.get(&"mage_b3", 0)) - int(swings.get(&"mage_b1", 0))) <= 1 else 0)
-	check("bug_big", "the big bolt against a small one", 1.9, top / low)
+	check("bug_big", "the big bolt against a small one", Mage.B_MULT[2] / Mage.B_MULT[0], top / low)
 
 
 ## One throw is one connect, however many bodies the big bolt goes through and whatever lands meanwhile:
@@ -512,8 +517,8 @@ func _p_double_shot(late: bool) -> void:
 		await swing(3)
 		await run(1.2)
 		check("double_shot", "%s: bullets on one body in one shot of the combo" % on, 2 if on else 1, count(&"pirate_s4", e.seed_id))
-		check("double_shot", "%s: ... the first" % on, 0.9, mult_of(&"pirate_s4", 0))
-		check("double_shot", "%s: ... the second (80 %%)" % on, 0.72 if on else 0.0, mult_of(&"pirate_s4", 1))
+		check("double_shot", "%s: ... the first" % on, Pirate.B_MULT[3], mult_of(&"pirate_s4", 0))
+		check("double_shot", "%s: ... the second (80 %%)" % on, Pirate.B_MULT[3] * Pirate.TR_SHOT2 if on else 0.0, mult_of(&"pirate_s4", 1))
 		check("double_shot", "%s: ... the second's blast (80 %%)" % on, 0.48 if on else 0.0, mult_of(&"pirate_s4_blast", 1))
 		var most := 0
 		for sid: int in connects:
@@ -524,7 +529,7 @@ func _p_double_shot(late: bool) -> void:
 	var far := dummy(p.position + Vector2(-60.0, -220.0))
 	await swing(3)
 	await run(1.2)
-	check("double_shot", "the target fell to the first: the second goes to the next enemy", 0.72, mult_of(&"pirate_s4", 1))
+	check("double_shot", "the target fell to the first: the second goes to the next enemy", Pirate.B_MULT[3] * Pirate.TR_SHOT2, mult_of(&"pirate_s4", 1))
 	check("double_shot", "... and hits it", 1, count(&"pirate_s4", far.seed_id))
 	fresh(["double_shot"], late)
 	await swing(3)
@@ -534,7 +539,7 @@ func _p_double_shot(late: bool) -> void:
 
 func _p_strong_powder(late: bool) -> void:
 	for on in [true, false]:
-		var k := 2.0 if on else 1.0
+		var k := Pirate.TR_POWDER if on else 1.0
 		fresh(["strong_powder"] if on else [], late)
 		var e := dummy(p.position + Vector2(200.0, 0.0))
 		e.add_stack(&"powder", 2, 5, 6.0)
@@ -604,14 +609,14 @@ func _p_rum(late: bool) -> void:
 				dummy(p.position + Vector2(200.0, 0.0) + Vector2.from_angle(TAU * float(k) / maxf(float(n), 1.0)) * 40.0)
 			await cast()
 			await run(3.0)
-			check("rum", "%s: %d bodies hit: health back (%% of the maximum)" % [on, n], minf(float(n), 5.0) * 0.6 if on else 0.0, (p.hp / p.max_hp - 0.5) * 100.0)
+			check("rum", "%s: %d bodies hit: health back (%% of the maximum)" % [on, n], minf(float(n), 5.0) * 100.0 * Pirate.TR_RUM if on else 0.0, (p.hp / p.max_hp - 0.5) * 100.0)
 	fresh(["rum", "twin_keg"], late)
 	p.hp = p.max_hp * 0.5
 	for k in 6:
 		dummy(p.position + Vector2(200.0, 0.0) + Vector2.from_angle(TAU * float(k) / 6.0) * 40.0)
 	await cast()
 	await run(3.0)
-	check("rum", "with two kegs: still five bodies a cast", 3.0, (p.hp / p.max_hp - 0.5) * 100.0)
+	check("rum", "with two kegs: still five bodies a cast", 500.0 * Pirate.TR_RUM, (p.hp / p.max_hp - 0.5) * 100.0)
 
 
 func _p_bait_keg(late: bool) -> void:
@@ -829,7 +834,7 @@ func _look_mage() -> void:
 # ---- 마법사 --------------------------------------------------------------------------------------------------
 
 const M_TAGS: Dictionary = {"": &"mage_blast", "fire": &"mage_fire", "ice": &"mage_ice", "bolt": &"mage_storm"}
-const M_SHARE: Dictionary = {"": 1.0, "fire": 1.0, "ice": 0.8, "bolt": 0.62}      # what a throw carries in each element
+const M_SHARE: Dictionary = {"": 1.0, "fire": 1.0, "ice": Ice.BOLT_MULT, "bolt": Bolt.BOLT_MULT}      # what a throw carries in each element
 const M_BOLTS: Array[StringName] = [&"mage_b1", &"mage_b2", &"mage_b3", &"mage_echo", &"mage_fire_bolt", &"mage_ice_bolt", &"mage_bolt"]
 
 
@@ -853,7 +858,7 @@ func throws(n: int, step: int = 0) -> void:
 
 
 func _m_echo_three(late: bool) -> void:
-	var k: float = 0.8 * M_SHARE[form]
+	var k: float = Mage.ECHO_MULT * M_SHARE[form]
 	for on in [true, false]:
 		for others in 3:
 			fresh(["echo_three"] if on else [], late)
@@ -871,7 +876,7 @@ func _m_echo_three(late: bool) -> void:
 			var low := 9.0
 			for h: Dictionary in bolts(&"proc"):
 				low = minf(low, float(h.mult))
-			check("echo_three", "%s: ... each carries" % on, k, low)
+			check("echo_three", "%s: ... the weakest carries" % on, k * (Mage.TR_THREE if on else 1.0), low)
 
 
 func _m_split(late: bool) -> void:
@@ -883,7 +888,7 @@ func _m_split(late: bool) -> void:
 		await run(1.0)
 		var got := bolts(&"basic", a.seed_id)
 		check("split", "%s: bolts of the third throw on the only body" % on, 3 if on else 1, got.size())
-		check("split", "%s: ... all together (x attack)" % on, (1.9 + (1.0 if on else 0.0)) * k, got.reduce(func(s: float, h: Dictionary) -> float: return s + float(h.mult), 0.0))
+		check("split", "%s: ... all together (x attack)" % on, (Mage.B_MULT[2] + (1.0 if on else 0.0)) * k, got.reduce(func(s: float, h: Dictionary) -> float: return s + float(h.mult), 0.0))
 		check("split", "%s: ... still one connect" % on, 1, int(connects.values().max()) if not connects.is_empty() else 0)
 		fresh(["split"] if on else [], late)
 		a = dummy(p.position + Vector2(0.0, -200.0))
@@ -933,7 +938,7 @@ func _m_hop(late: bool) -> void:
 
 func _m_again(late: bool) -> void:
 	var tag: StringName = M_TAGS[form]
-	var full: float = {"": 4.2, "fire": 4.0, "ice": 2.2, "bolt": 0.8}[form]
+	var full: float = {"": Mage.SK_MULT, "fire": Fire.SK_MULT, "ice": Ice.SK_MULT, "bolt": Bolt.STORM_MULT}[form]
 	for on in [true, false]:
 		fresh(["again"] if on else [], late)
 		var a := dummy(p.position + Vector2(0.0, -220.0))
@@ -992,9 +997,9 @@ func _m_echo_shield(late: bool) -> void:
 		check("echo_shield", "%s: three throws: shield (%% of the maximum)" % on, 0.0, p.shield / p.max_hp * 100.0)
 		await throws(1)
 		await run(0.2)
-		check("echo_shield", "%s: four throws" % on, 4.0 if on else 0.0, p.shield / p.max_hp * 100.0)
+		check("echo_shield", "%s: four throws" % on, 100.0 * Mage.TR_SHIELD if on else 0.0, p.shield / p.max_hp * 100.0)
 		await throws(20)
-		check("echo_shield", "%s: twenty more" % on, 16.0 if on else 0.0, p.shield / p.max_hp * 100.0)
+		check("echo_shield", "%s: twenty more" % on, 100.0 * minf(6.0 * Mage.TR_SHIELD, Mage.TR_SHIELD_MAX) if on else 0.0, p.shield / p.max_hp * 100.0)
 	fresh(["echo_shield"], late)
 	dummy(p.position + Vector2(0.0, -200.0))
 	p.shield = p.max_hp * 0.3
@@ -1016,7 +1021,7 @@ func _m_push(late: bool) -> void:
 		var cold := a.stack_n(&"mage_chill")
 		await run(0.40)
 		check("push", "%s: both near bodies are hit once" % on, 2 if on else 0, count(&"mage_push"))
-		check("push", "%s: ... for" % on, 0.8 if on else 0.0, mult_of(&"mage_push"))
+		check("push", "%s: ... for" % on, Mage.TR_PUSH_MULT if on else 0.0, mult_of(&"mage_push"))
 		check("push", "%s: ... and end up at least 120 px further out" % on, 1 if on else 0, 1 if a.position.distance_to(p.position) > 195.0 and b.position.distance_to(p.position) > 210.0 else 0)
 		check("push", "%s: ... the far one stays" % on, 0, count(&"mage_push", far.seed_id))
 		if form == "fire":
@@ -1026,10 +1031,10 @@ func _m_push(late: bool) -> void:
 		elif form == "bolt":
 			check("push", "%s: lightning: an arc runs on" % on, 1 if on else 0, mini(1, count(&"mage_bolt_jump")))
 		a.position = p.position + Vector2(75.0, 0.0)
-		await run(5.2)
-		check("push", "%s: near again within six seconds: not yet" % on, 2 if on else 0, count(&"mage_push"))
+		await run(Mage.TR_PUSH_EVERY - 0.8)
+		check("push", "%s: near again before its time: not yet" % on, 2 if on else 0, count(&"mage_push"))
 		await run(0.8)
-		check("push", "%s: ... after six seconds" % on, 3 if on else 0, count(&"mage_push"))
+		check("push", "%s: ... when it is over" % on, 3 if on else 0, count(&"mage_push"))
 
 
 func _m_walk_cast(late: bool) -> void:

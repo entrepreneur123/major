@@ -76,10 +76,10 @@ const BOLT_R: Array[float] = [9.0, 13.0, 8.0]
 const B_DUR: Array[float] = [0.55, 0.45, 0.65]             # 33 / 27 / 39 frames
 const B_REL: Array[float] = [14.0 / 33.0, 9.0 / 27.0, 19.0 / 39.0]
 const B_CW: Array[float] = [0.74, 0.72, 0.78]
-const B_MULT: Array[float] = [1.0, 1.0, 1.9]
+const B_MULT: Array[float] = [1.0, 1.0, 2.5]
 const B_TAG: Array[StringName] = [&"mage_b1", &"mage_b2", &"mage_b3"]
 const ECHO_EVERY := 4
-const ECHO_MULT := 0.8
+const ECHO_MULT := 1.0
 const ECHO_DELAY := 0.10
 const ECHO_SPEED := 760.0
 const ECHO_TURN := 9.0
@@ -90,8 +90,8 @@ const SK_T_FREE := 0.62
 const SK_RANGE := 440.0
 const SK_CLUSTER := 130.0
 const SK_AHEAD := 260.0
-const SK_R := 125.0
-const SK_MULT := 4.2
+const SK_R := 145.0
+const SK_MULT := 4.6
 const SK_KNOCK := 120.0
 const SK_LAUNCH := 40.0
 # ---- 전용 증강 (job-only augments: traits()) ----------------------------------------------------------------------
@@ -99,14 +99,15 @@ const TR_ECHO_GAP := 0.09            # 메아리 세 발: seconds between them
 const TR_SPLIT := 0.5                # 세 갈래 마법: what each side bolt carries (× ATK, before the element's share) ...
 const TR_SPLIT_A := 0.38             # ... and how far to the side it leaves (radians)
 const TR_HOP_R := 260.0              # 이어서 맞히기: how far the next body may be from the one that fell
+const TR_THREE := 0.7                # 메아리 세 발: what the two echoes that come with the first one do of its damage
 const TR_AGAIN := 0.6                # 마법 한 번 더: the share of itself the skill comes back with
-const TR_SHIELD := 0.04              # 메아리 보호막: share of max health a 메아리 gives ...
-const TR_SHIELD_MAX := 0.16          # ... up to this much
-const TR_PUSH_EVERY := 6.0           # 가까운 적 밀치기: seconds between two
+const TR_SHIELD := 0.015              # 메아리 보호막: share of max health a 메아리 gives ...
+const TR_SHIELD_MAX := 0.08          # ... up to this much
+const TR_PUSH_EVERY := 4.0           # 가까운 적 밀치기: seconds between two
 const TR_PUSH_NEAR := 70.0           # ... an enemy this close (edge) sets it off ...
 const TR_PUSH_R := 130.0             # ... and it reaches this far (× area)
 const TR_PUSH_KNOCK := 190.0
-const TR_PUSH_MULT := 0.8
+const TR_PUSH_MULT := 1.4
 const TR_WALK := 0.65                # 걸으면서 스킬: the share of his speed he keeps while he casts
 const TR_CD := 1.0                   # 메아리 충전: seconds a 메아리 takes off the skill's cooldown
 # ---- handed down (sub job) ----------------------------------------------------------------------------------
@@ -114,7 +115,7 @@ const LEG_FAN_EVERY := 4             # 마력탄 세 발: every 4th swing ...
 const LEG_FAN_MULT := 0.3            # ... three bolts of this much, each to its own body
 const LEG_FAN_SPREAD := 0.62         # how far apart they leave (radians); they bend home from there
 const LEG_SK_CD := 12.0
-const LEG_SK_MULT := 2.8
+const LEG_SK_MULT := 4.4
 # ---- look ---------------------------------------------------------------------------------------------------
 const STAFF_DOWN := 36.0             # px of shaft below the hand
 const ORB_R := 5.0
@@ -329,7 +330,7 @@ func _init() -> void:
 	tags = "원거리 / 넓게 / 약한 몸"
 	tagline = "멀리서 쏜다. 붙으면 약하다."
 	glyph = "마"
-	base_stats = {"max_hp": 84.0, "atk": 9.4, "aspd": 1.0, "move": 250.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 92.0, "atk": 10.0, "aspd": 1.0, "move": 250.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}
 	skill_label = "마력 폭발"
 	skill_icon = &"mage_blast"
 	skill_cd = 9.0
@@ -509,8 +510,26 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 	out[Rig.ELBOW_B] = 8.0 + w * sway * 0.5
 
 
+func facts() -> Array[Dictionary]:
+	var out: Array[Dictionary] = [
+		body_fact(),
+		blows_fact("마력탄 3연사", "작은 마력탄 둘과 큰 마력탄 하나를 쏜다. 큰 것은 적을 꿰뚫는다. 조금씩 적을 따라 휜다.",
+			[["첫째", B_MULT[0], "b1"], ["둘째", B_MULT[1], "b2"], ["큰 마력탄", B_MULT[2], "b3"]], [["닿는 거리", share(RANGE)]]),
+		fact("특성", "메아리", "평타가 적을 맞힌 수를 센다. 다 차면 마력탄이 한 발 더 나가 그 적을 쫓아간다.",
+			[["메아리까지", "%d번 맞히기" % ECHO_EVERY, "t_every"], ["메아리의 피해", pct(ECHO_MULT), "t_echo"]]),
+		fact("스킬", skill_label, "적이 가장 많이 모인 곳에 떨어져, 넓게 터지며 밀어낸다.",
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["터지는 넓이", share(SK_R)], ["닿는 거리", share(SK_RANGE)]]),
+	]
+	for f in FORMS:
+		var form: RefCounted = load(f.script).new()
+		out.append(fact("각성", f.name, f.tagline, gain_nums(form.gain, form.heal) + form.facts() + [["쿨타임", sec(form.skill_cd)]]))
+	out.append(fact("강점", "", "멀리서 넓게 친다. 각성할 때 불, 얼음, 번개 가운데 하나를 골라 그 판에 맞출 수 있다."))
+	out.append(fact("약점", "", "몸이 약하고 스킬을 쓰면 멈춰 선다. 적이 붙으면 위험하다."))
+	return out
+
+
 func card_lines() -> Array[String]:
-	return ["평타: 지팡이로 마력탄 3연사. 세 번째는 크고 꿰뚫는다", "특성 · 메아리: 네 번 맞힐 때마다 마력탄 한 발 더", "스킬 · 마력 폭발: 적이 몰린 곳에 넓게 420%. 쿨타임 9초"]
+	return ["평타: 지팡이로 마력탄 3연사. 세 번째는 크고 꿰뚫는다", "특성 · 메아리: 네 번 맞힐 때마다 마력탄 한 발 더", "스킬 · 마력 폭발: 적이 몰린 곳에 넓게 %s. 쿨타임 %s" % [pct(SK_MULT), sec(skill_cd)]]
 
 
 func awaken_lines() -> Array[String]:
@@ -535,12 +554,12 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"echo"),
 		},
 		{
-			"id": &"fan", "kind": "basic", "name": "마력탄 세 발", "desc": "평타 4번마다 마력탄 세 발. 30%씩",
+			"id": &"fan", "kind": "basic", "name": "마력탄 세 발", "desc": "평타 %s번마다 마력탄 세 발. %s씩" % [str(LEG_FAN_EVERY), pct(LEG_FAN_MULT)],
 			"detail": "빗나간 평타도 센다. 세 발이 가까운 적을 하나씩 쫓아가고, 적이 모자라면 남은 발은 첫 적에게 간다. 특성·프리즘 피해로 친다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"fan"),
 		},
 		{
-			"id": &"blast", "kind": "skill", "name": "마력 폭발", "desc": "적이 몰린 곳에 떨어진다. 280%, 쿨타임 12초",
+			"id": &"blast", "kind": "skill", "name": "마력 폭발", "desc": "적이 몰린 곳에 떨어진다. %s, 쿨타임 %s" % [pct(LEG_SK_MULT), sec(LEG_SK_CD)],
 			"detail": "화면 폭의 3/4쯤 안에서 적이 가장 많은 곳에 0.45초 뒤 떨어져, 화면 폭의 1/5쯤 안의 적을 밀어낸다. 적이 없으면 앞에 떨어진다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"blast"),
 		},
@@ -780,9 +799,10 @@ func _echo(eid: int, nth: int = 0) -> void:
 	elif _tr_shield or _tr_cd:
 		_echo_gives(p)
 	var who := &"trait:mage:echo_three" if nth > 0 else &""
+	var share := TR_THREE if nth > 0 else 1.0
 	if awakened and _form != null and not _legacy_mode:
 		Tally.scope = who
-		var done := _form.echo(p, tgt, echo_mult)
+		var done := _form.echo(p, tgt, echo_mult * share)
 		Tally.scope = &""
 		if done:
 			return
@@ -793,7 +813,7 @@ func _echo(eid: int, nth: int = 0) -> void:
 	_echo_side = -_echo_side
 	var side := _echo_side
 	var dir := (to.normalized() if to.length() > 4.0 else p.aim).rotated(0.9 * side)
-	_node().shoot(from, p.position.y - top.y, dir, K_ECHO, 0, tgt, ECHO_SPEED, RANGE * 1.6, BOLT_R[K_ECHO], ECHO_TURN, 1.0, who)
+	_node().shoot(from, p.position.y - top.y, dir, K_ECHO, 0, tgt, ECHO_SPEED, RANGE * 1.6, BOLT_R[K_ECHO], ECHO_TURN, share, who)
 	Sfx.play(&"thrust", 0.3, 2.0)
 	if awakened and _form != null and not _legacy_mode and _form.fx_cast(p, K_ECHO, top, dir):
 		return
@@ -1001,17 +1021,22 @@ func _sk_end(_p: Player, _interrupted: bool) -> void:
 
 # ---- 전용 증강 (job-only augments) ---------------------------------------------------------------------------------
 
+## What a small bolt carries in a form (the row in FORMS) that throws weaker ones.
+static func _share(form_row: int) -> float:
+	return float((load(String(FORMS[form_row].script)) as GDScript).get_script_constant_map()["BOLT_MULT"])
+
+
 func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"echo_three", "name": "메아리 세 발", "group": "공", "build": "특성", "rarity": Rarity.EPIC,
-			"desc": "메아리가 세 발씩 나간다",
-			"detail": "세 발의 피해는 모두 같고 0.1초쯤 사이를 두고 나간다. 둘째와 셋째는 곁의 다른 적에게 가고, 없으면 같은 적을 맞힌다. 특성 피해로 친다.",
+			"desc": "메아리가 세 발씩 나간다. 더해진 발은 %s" % pct(TR_THREE),
+			"detail": "0.1초쯤 사이를 두고 나간다. 둘째와 셋째는 첫 메아리의 %s 피해를 주고, 곁의 다른 적에게 간다. 없으면 같은 적을 맞힌다. 특성 피해로 친다." % pct(TR_THREE),
 		},
 		{
 			"id": &"split", "name": "세 갈래 마법", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
 			"desc": "세 번째 마법이 세 갈래로 나간다",
-			"detail": "작은 마법은 한 발에 공격력 50% 피해다(얼음은 40%, 번개는 31%). 가장 가까운 다른 적을 하나씩 노리고, 없으면 같은 적에게 간다. 평타로 친다.",
+			"detail": "작은 마법은 한 발에 공격력 %s 피해다(얼음은 %s, 번개는 %s). 가장 가까운 다른 적을 하나씩 노리고, 없으면 같은 적에게 간다. 평타로 친다." % [pct(B_MULT[0] * TR_SPLIT), pct(B_MULT[0] * TR_SPLIT * _share(1)), pct(B_MULT[0] * TR_SPLIT * _share(2))],
 		},
 		{
 			"id": &"hop", "name": "이어서 맞히기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
@@ -1020,27 +1045,27 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"again", "name": "마법 한 번 더", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
-			"desc": "스킬이 60%의 힘으로 한 번 더 나간다",
-			"detail": "떨어지고 약 0.7초 뒤, 그때 적이 가장 많은 곳에 같은 넓이로 또 떨어진다. 번개 폭풍은 60% 더 오래, 약 4.2초 이어진다.",
+			"desc": "스킬이 %s의 힘으로 한 번 더 나간다" % pct(TR_AGAIN),
+			"detail": "떨어지고 약 0.7초 뒤, 그때 적이 가장 많은 곳에 같은 넓이로 또 떨어진다. 번개 폭풍은 %s 더 오래, 약 4.2초 이어진다." % pct(TR_AGAIN),
 		},
 		{
 			"id": &"echo_shield", "name": "메아리 보호막", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "메아리마다 최대 체력 4%의 보호막",
-			"detail": "메아리가 나가는 순간 남은 보호막에 4%를 더한다. 다 깎일 때까지 없어지지 않고, 다음 스테이지에도 남는다.",
+			"desc": "메아리마다 최대 체력 %s의 보호막" % pct(TR_SHIELD),
+			"detail": "메아리가 나가는 순간 남은 보호막에 %s를 더한다. 다 깎일 때까지 없어지지 않고, 다음 스테이지에도 남는다." % pct(TR_SHIELD),
 		},
 		{
 			"id": &"push", "name": "가까운 적 밀치기", "group": "방", "build": "생존", "rarity": Rarity.EPIC,
-			"desc": "다가온 적을 6초마다 멀리 밀쳐 낸다",
-			"detail": "적이 화면 폭의 1/9쯤까지 오면 저절로 나간다. 화면 폭의 1/5쯤 안의 적이 공격력 80% 피해를 받는다. 특성 피해로 치고, 각성하면 원소도 묻는다.",
+			"desc": "다가온 적을 %s마다 멀리 밀쳐 낸다" % sec(TR_PUSH_EVERY),
+			"detail": "적이 화면 폭의 1/9쯤까지 오면 저절로 나간다. 화면 폭의 1/5쯤 안의 적이 공격력 %s 피해를 받는다. 특성 피해로 치고, 각성하면 원소도 묻는다." % pct(TR_PUSH_MULT),
 		},
 		{
 			"id": &"walk_cast", "name": "걸으면서 스킬", "group": "유", "build": "기동", "rarity": Rarity.RARE,
 			"desc": "스킬을 쓰는 동안에도 걸을 수 있다",
-			"detail": "원래는 스킬을 쓰면 멈춰 선다. 이제 이동 속도의 65%로 계속 움직인다. 각성한 뒤의 스킬도 된다.",
+			"detail": "원래는 스킬을 쓰면 멈춰 선다. 이제 이동 속도의 %s로 계속 움직인다. 각성한 뒤의 스킬도 된다." % pct(TR_WALK),
 		},
 		{
 			"id": &"echo_cd", "name": "메아리 충전", "group": "유", "build": "스킬", "rarity": Rarity.EPIC,
-			"desc": "메아리마다 스킬 쿨타임 -1초",
+			"desc": "메아리마다 스킬 쿨타임 -%s" % sec(TR_CD),
 			"detail": "메아리가 나가는 순간 줄어든다. 마력 폭발과 얼음 기둥은 9초, 불덩이와 번개 폭풍은 8초가 기본이다.",
 		},
 	]

@@ -66,20 +66,21 @@ const CINE_T_WOK := 0.52
 const CINE_T_SLAM := 0.72
 
 # --- job-only augments ---
-const TR_QUICK := 4
-const TR_LONG := 2.0
-const TR_SPREAD := 2
+const TR_QUICK := 3
+const TR_LONG := 4.0
+const TR_SPREAD := 3
+const TR_SPREAD_K := 2.0          # the fire that jumps burns that much harder
 const TR_SPREAD_R := 190.0
-const TR_AIR := 0.2
+const TR_AIR := 0.3
 const TR_AIR_H := 62.0
-const TR_BONK := 0.4
+const TR_BONK := 0.6
 const TR_GUARD := 0.5
 const TR_GUARD_T := 3.0           # after the landing
-const TR_REACH := 0.15
+const TR_REACH := 0.25
 const TR_DRAG := 70.0
 
 # --- handed down to another job ---
-const LEG_HEAT_NEED := 10
+const LEG_HEAT_NEED := 8
 const LEG_HOT_TIME := 3.0
 const LEG_SMACK_EVERY := 4
 const LEG_SMACK_R := 92.0
@@ -87,8 +88,8 @@ const LEG_SMACK_HALF := 65.0
 const LEG_SMACK_MULT := 0.8
 const LEG_SMACK_STUN := 0.4
 const LEG_TOSS_CD := 12.0
-const LEG_TOSS_MULT1 := 1.5
-const LEG_TOSS_MULT2 := 1.3
+const LEG_TOSS_MULT1 := 2.2
+const LEG_TOSS_MULT2 := 2.0
 const LEG_TOSS_DUR := 1.3
 const LEG_TOSS_T1 := 0.2
 const LEG_TOSS_T2 := 0.76
@@ -342,6 +343,7 @@ class Burn:
 	var left: int = 0
 	var next: float = 0.0
 	var who: StringName = &""            # the card that set it alight (Tally)
+	var k: float = 1.0                   # how hard it burns
 
 
 ## The colour of his hits (Player.job_accent).
@@ -400,6 +402,7 @@ func _init() -> void:
 	run_style = RUN_K
 	moves = {&"start": [M_START, 0.24], &"stop": [M_STOP, 0.56], &"turn": [M_TURN, 0.34], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.65, "accel": 1.0, "stop": 0.95}
+	awake_gain = {"max_hp": 35.0, "atk": 0.20, "aspd": 0.10}
 	awaken_name = "주방장"
 	awaken_title = "요리사 각성"
 	awaken_tagline = "모자가 높아지고, 큰 팬으로 두 번 볶는다."
@@ -557,12 +560,29 @@ static func _level(out: PackedFloat32Array, more: float) -> void:
 	out[Rig.WEAPON_B] = LEFT0[2] + more - out[Rig.ARM_B] - out[Rig.ELBOW_B]
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("프라이팬 세 번", "두 번 치고, 내려찍어 기절시킨다.",
+			[["첫째", MULT[0], "b1"], ["둘째", MULT[1], "b2"], ["내려찍기", MULT[2], "b3"]], [["닿는 거리", share(REACH[0])], ["내려찍기의 기절", sec(BONK_STUN)]]),
+		fact("특성", "달군 팬", "평타로 맞힌 적의 수를 센다. 다 차면 팬이 뜨거워져 더 아프고, 맞은 적에게 불이 붙는다.",
+			[["달구기까지", "%d번 맞히기" % HEAT_NEED, "t_need"], ["뜨거운 시간", sec(HOT_TIME), "t_hot"], ["뜨거운 평타", "피해 +" + pct(HOT_BONUS), "t_bonus"], ["불, %s 동안 모두" % sec(BURN_TICKS * BURN_EVERY), pct(BURN_TICKS * BURN_MULT), "t_burn"]]),
+		fact("스킬", skill_label, "앞의 적을 모두 팬에 담아 던져 올린다. 한데 모여 떨어지며 또 맞는다. 던지는 동안 맞지 않는다.",
+			[["한 적에게", "%s + %s" % [pct(SK_MULT1), pct(SK_MULT2)], "skill"], ["쿨타임", sec(skill_cd), "cd"], ["무적", sec(SK_T2 * SK_DUR), "inv"], ["담는 거리", share(SK_REACH)]]),
+		fact("각성", awaken_name, "큰 팬으로 두 번 던져 올린다. 평타도 크고 무거워진다.",
+			gain_nums(awake_gain, awake_heal) + [["평타의 피해", "+" + pct(WOK_DMG)], ["평타의 거리", "+" + pct(WOK_REACH)], ["뜨거운 시간", sec(HOT_TIME_AWAKE)],
+			["스킬, 한 적에게", "%s + %s + %s" % [pct(SK2_MULT1), pct(SK2_MULT2), pct(SK2_MULT3)], "a_skill"], ["무적", sec(SK2_T3 * SK2_DUR), "a_inv"]]),
+		fact("강점", "", "뭉친 적을 한 번에 던져 올리고, 여럿을 칠수록 팬이 빨리 달궈진다."),
+		fact("약점", "", "적이 하나뿐이면 팬이 늦게 달궈진다. 흩어져서 쏘는 적이 까다롭다."),
+	]
+
+
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 치고, 내려찍어 기절시킨다", "특성 · 달군 팬: 6번 맞히면 4초 평타 +15%, 불붙인다", "스킬 · 볶기: 앞의 적을 모두 던져 올린다 380%"]
+	return ["평타: 두 번 치고, 내려찍어 기절시킨다", "특성 · 달군 팬: %s번 맞히면 %s 평타 +%s, 불붙인다" % [str(HEAT_NEED), sec(HOT_TIME), pct(HOT_BONUS)], "스킬 · 볶기: 앞의 적을 모두 던져 올린다 %s" % [pct(SK_MULT1 + SK_MULT2)]]
 
 
 func awaken_lines() -> Array[String]:
-	return ["볶기로 두 번 던져 올린다. 모두 660%", "큰 팬이라 평타가 30% 더 아프고, 더 멀리 닿는다", "달군 팬이 5초 동안 뜨겁다"]
+	return ["볶기로 두 번 던져 올린다. 모두 %s" % [pct(SK2_MULT1 + SK2_MULT2 + SK2_MULT3)], "큰 팬이라 평타가 %s 더 아프고, 더 멀리 닿는다" % pct(WOK_DMG), "달군 팬이 %s 동안 뜨겁다" % sec(HOT_TIME_AWAKE)]
 
 
 # --- 달군 팬 ---------------------------------------------------------------------------------------------------
@@ -598,7 +618,7 @@ func _pack_burns() -> Array:
 	var out: Array = []
 	for b in _burns:
 		if is_instance_valid(b.e):
-			out.append([FightSave.foe_num(b.e.get_instance_id()), b.left, b.next - FightSave.now])
+			out.append([FightSave.foe_num(b.e.get_instance_id()), b.left, b.next - FightSave.now, b.k, b.who])
 	return out
 
 
@@ -606,7 +626,7 @@ func _set_burns(list: Array) -> void:
 	for a: Array in list:
 		var e := FightSave.foe(int(a[0]))
 		if e != null:
-			_ignite(e)
+			_ignite(e, StringName(a[4]) if a.size() > 4 else &"", float(a[3]) if a.size() > 4 else 1.0)
 			_burns[-1].left = int(a[1])
 			_burns[-1].next = G.t + float(a[2])
 
@@ -649,17 +669,20 @@ func _on_basic_hit(h: Hit, e: Enemy) -> void:
 			_fx_hot(G.player)
 
 
-func _ignite(e: Enemy, who: StringName = &"") -> void:
+func _ignite(e: Enemy, who: StringName = &"", k: float = 1.0) -> void:
 	if e.dead:
 		return
 	for b in _burns:
 		if b.e == e:
 			b.left = BURN_TICKS
-			b.who = who
+			if k >= b.k:                 # (a plain flame does not calm a big one)
+				b.who = who
+				b.k = k
 			return
 	var b := Burn.new()
 	b.e = e
 	b.who = who
+	b.k = k
 	b.left = BURN_TICKS
 	b.next = G.t + BURN_EVERY
 	_burns.append(b)
@@ -677,14 +700,14 @@ func _tick_pan(p: Player, dt: float) -> void:
 			continue
 		b.next += BURN_EVERY
 		b.left -= 1
-		var h := Hit.make(&"dot", BURN_MULT, &"dot").with_tag(&"cook_burn").with_origin(p.position).with_by(b.who)
+		var h := Hit.make(&"dot", BURN_MULT * b.k, &"dot").with_tag(&"cook_burn").with_origin(p.position).with_by(b.who)
 		h.can_crit = false
 		h.no_flinch = true
 		h.silent = true
 		p.world.hit_one(b.e, h)
 
 
-## 전용 옮겨붙는 불: what burns when it dies sets the two nearest on fire.
+## 전용 옮겨붙는 불: what burns when it dies sets the nearest ones on fire, twice as hard as the pan does.
 func _on_kill(_h: Hit, e: Enemy) -> void:
 	if not has_trait(&"spread"):
 		return
@@ -698,19 +721,19 @@ func _on_kill(_h: Hit, e: Enemy) -> void:
 	var list := e.world.enemies_in_circle(from, TR_SPREAD_R)
 	list.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(from) < b.position.distance_squared_to(from))
 	for o in list:
-		if o == e or o.dead or _burning(o):
+		if o == e or o.dead or _burns_big(o):
 			continue
-		_ignite(o, &"trait:cook:spread")
+		_ignite(o, &"trait:cook:spread", TR_SPREAD_K)
 		_fx_jump(e, o)
 		got += 1
 		if got >= TR_SPREAD:
 			return
 
 
-func _burning(e: Enemy) -> bool:
+func _burns_big(e: Enemy) -> bool:
 	for b in _burns:
 		if b.e == e:
-			return true
+			return b.k >= TR_SPREAD_K
 	return false
 
 
@@ -912,12 +935,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look_awake = true
-	var s := p.stats
-	s.add_base(&"max_hp", 35.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
-	s.add_base(&"aspd", 0.10)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 
 
@@ -1003,38 +1021,38 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"quick", "name": "빨리 달구기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "네 번만 맞혀도 팬이 뜨거워진다",
-			"detail": "여섯 번이 네 번으로 준다. 한 번에 두 명을 맞히면 두 번으로 센다. 스테이지가 바뀌어도 이어 센다.",
+			"desc": "%s 번만 맞혀도 팬이 뜨거워진다" % cnt(TR_QUICK),
+			"detail": "%s 번이 %s 번으로 준다. 한 번에 두 명을 맞히면 두 번으로 센다. 스테이지가 바뀌어도 이어 센다." % [cnt(HEAT_NEED), cnt(TR_QUICK)],
 		},
 		{
 			"id": &"long", "name": "오래 뜨거운 팬", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "팬이 2초 더 오래 뜨겁다",
-			"detail": "4초가 6초로, 각성 뒤에는 5초가 7초로 늘어난다.",
+			"desc": "팬이 %s 더 오래 뜨겁다" % sec(TR_LONG),
+			"detail": "%s가 %s로, 각성 뒤에는 %s가 %s로 늘어난다." % [sec(HOT_TIME), sec(HOT_TIME + TR_LONG), sec(HOT_TIME_AWAKE), sec(HOT_TIME_AWAKE + TR_LONG)],
 		},
 		{
 			"id": &"spread", "name": "옮겨붙는 불", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "불붙은 적이 죽으면 둘에게 옮는다",
-			"detail": "화면 폭의 1/3쯤 안의 가장 가까운 적에게 옮는다. 불은 3초 동안 공격력 45% 피해다. 무엇으로 쓰러뜨려도 옮고, 옮은 불도 또 옮는다.",
+			"desc": "불붙은 적이 죽으면 %s 명에게 크게 옮는다" % cnt(TR_SPREAD),
+			"detail": "화면 폭의 1/3쯤 안의 가장 가까운 적에게 옮는다. 옮은 불은 %s 동안 공격력 %s 피해로, 팬이 붙인 불의 %s배다. 무엇으로 쓰러뜨려도 옮고, 옮은 불도 또 옮는다." % [sec(BURN_TICKS * BURN_EVERY), pct(BURN_TICKS * BURN_MULT * TR_SPREAD_K), num(TR_SPREAD_K)],
 		},
 		{
 			"id": &"air", "name": "띄워서 치기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "두 번째 평타가 띄운다. 뜬 적 피해 +20%",
-			"detail": "0.5초쯤 뜬다. 뜬 동안 평타, 스킬, 유산 스킬에 20% 더 아프게 맞는다. 볶기로 던진 적이 떨어지며 맞을 때도 붙는다.",
+			"desc": "두 번째 평타가 띄운다. 뜬 적 피해 +%s" % pct(TR_AIR),
+			"detail": "0.5초쯤 뜬다. 뜬 동안 평타, 스킬, 유산 스킬에 %s 더 아프게 맞는다. 볶기로 던진 적이 떨어지며 맞을 때도 붙는다." % pct(TR_AIR),
 		},
 		{
 			"id": &"bonk", "name": "무거운 팬", "group": "유", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "내려찍기에 맞으면 0.4초 더 기절한다",
-			"detail": "세 번째 평타로 내려찍을 때의 기절이 0.4초에서 0.8초로 늘어난다.",
+			"desc": "내려찍기에 맞으면 %s 더 기절한다" % sec(TR_BONK),
+			"detail": "세 번째 평타로 내려찍을 때의 기절이 %s에서 %s로 늘어난다." % [sec(BONK_STUN), sec(BONK_STUN + TR_BONK)],
 		},
 		{
 			"id": &"guard", "name": "팬 뒤에 숨기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "볶고 나서 3초간 받는 피해가 절반",
+			"desc": "볶고 나서 %s간 받는 피해가 절반" % sec(TR_GUARD_T),
 			"detail": "던진 적이 떨어지는 순간부터다. 각성 뒤에는 두 번째로 떨어질 때부터다. 아무도 못 던졌어도 켜진다. 그 전에는 아예 맞지 않는다.",
 		},
 		{
 			"id": &"reach", "name": "긴 손잡이", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "팬이 뜨거우면 15% 더 멀리 닿는다",
-			"detail": "세 평타가 모두 멀리 닿고, 평타를 시작하는 거리도 15% 멀어진다.",
+			"desc": "팬이 뜨거우면 %s 더 멀리 닿는다" % pct(TR_REACH),
+			"detail": "세 평타가 모두 멀리 닿고, 평타를 시작하는 거리도 %s 멀어진다." % pct(TR_REACH),
 		},
 		{
 			"id": &"drag", "name": "끌어 담기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
@@ -1049,18 +1067,18 @@ func traits() -> Array[Dictionary]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"heat", "kind": "trait", "name": "달군 팬", "desc": "평타 10번 맞히면 3초간 불을 붙인다",
-			"detail": "한 번에 두 명을 맞히면 두 번으로 센다. 뜨거울 때 평타로 맞힌 적마다 불이 붙어 3초 동안 공격력 45% 피해를 받는다. 다시 맞히면 3초를 새로 센다. 스테이지가 바뀌어도 이어 센다.",
+			"id": &"heat", "kind": "trait", "name": "달군 팬", "desc": "평타 %s번 맞히면 %s간 불을 붙인다" % [str(LEG_HEAT_NEED), sec(LEG_HOT_TIME)],
+			"detail": "한 번에 두 명을 맞히면 두 번으로 센다. 뜨거울 때 평타로 맞힌 적마다 불이 붙어 %s 동안 공격력 %s 피해를 받는다. 다시 맞히면 %s를 새로 센다. 스테이지가 바뀌어도 이어 센다." % [sec(BURN_TICKS * BURN_EVERY), pct(BURN_TICKS * BURN_MULT), sec(BURN_TICKS * BURN_EVERY)],
 			"apply": func(p: Player) -> void: _legacy(p, &"heat"),
 		},
 		{
-			"id": &"smack", "kind": "basic", "name": "팬으로 치기", "desc": "평타 4번마다 팬으로 친다. 80%, 기절",
-			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 앞쪽으로 화면 폭의 1/7쯤 안에 있는 적이 모두 맞고 0.4초 기절한다.",
+			"id": &"smack", "kind": "basic", "name": "팬으로 치기", "desc": "평타 %s번마다 팬으로 친다. %s, 기절" % [str(LEG_SMACK_EVERY), pct(LEG_SMACK_MULT)],
+			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 앞쪽으로 화면 폭의 1/7쯤 안에 있는 적이 모두 맞고 %s 기절한다." % sec(LEG_SMACK_STUN),
 			"apply": func(p: Player) -> void: _legacy(p, &"smack"),
 		},
 		{
-			"id": &"toss", "kind": "skill", "name": "볶기", "desc": "앞의 적을 던져 올린다. 280%, 쿨타임 12초",
-			"detail": "팬은 화면 폭의 1/4쯤까지 닿는다. 올릴 때 공격력 150%, 떨어질 때 130% 피해를 준다. 맞아도 끊기지 않는다.",
+			"id": &"toss", "kind": "skill", "name": "볶기", "desc": "앞의 적을 던져 올린다. %s, 쿨타임 %s" % [pct(LEG_TOSS_MULT1 + LEG_TOSS_MULT2), sec(LEG_TOSS_CD)],
+			"detail": "팬은 화면 폭의 1/4쯤까지 닿는다. 올릴 때 공격력 %s, 떨어질 때 %s 피해를 준다. 맞아도 끊기지 않는다." % [pct(LEG_TOSS_MULT1), pct(LEG_TOSS_MULT2)],
 			"apply": func(p: Player) -> void: _legacy(p, &"toss"),
 		},
 	]
@@ -1290,7 +1308,7 @@ func draw_world(ci: CanvasItem, p: Player) -> void:
 	for b in _burns:
 		if is_instance_valid(b.e) and not b.e.dead:
 			var at := b.e.position - p.position + Vector2(0.0, p.z - b.e.z - b.e.body_h * b.e.draw_scale + 6.0)
-			Look.steam(ci, at, 21.0, 1.0, G.t, float(b.e.seed_id % 7))
+			Look.steam(ci, at, 21.0 * (1.35 if b.k > 1.0 else 1.0), 1.0, G.t, float(b.e.seed_id % 7))
 
 
 func _leg_draw_world(ci: CanvasItem) -> void:

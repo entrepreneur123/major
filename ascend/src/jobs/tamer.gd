@@ -39,6 +39,7 @@ const BACK := 0.5                 # on its way back
 const BOUNCE := 0.7
 const HOPS := 2
 const LENGTH := 250.0
+const ROUND_T := 2.08                # seconds a round of the basics takes: each throw waits for the disc to come back
 const BEND := 58.0
 const DISC_R := 38.0
 const DISC_R_AWAKE := 46.0
@@ -65,10 +66,11 @@ const TR_SAME_T := 2.0
 const TR_HOLD_N := 4
 const TR_HOLD := 0.5
 const TR_FAR := 0.25
-const TR_JOY := 0.15
-const TR_JOY_T := 2.0
-const TR_GUARD := 1.0
-const TR_GUARD_CD := 5.0
+const TR_JOY := 0.2
+const TR_JOY_ASPD := 0.12
+const TR_JOY_T := 3.0
+const TR_GUARD := 1.5
+const TR_GUARD_CD := 4.0
 const TR_MORE := 3
 const TR_MORE_WIDE := 320.0
 const TR_REFUND := 0.5
@@ -77,12 +79,12 @@ const TR_WEAK := 0.12
 const TR_WEAK_T := 2.0
 
 # --- handed down to another job ---
-const LEG_BITE := 0.2
+const LEG_BITE := 0.3
 const LEG_BITE_EVERY := 1.2
 const LEG_EVERY := 4
 const LEG_DISC := 0.6
 const LEG_DISC_BACK := 0.3
-const LEG_SK_MULT := 2.2
+const LEG_SK_MULT := 2.8
 const LEG_SK_N := 3
 const LEG_SK_WIDE := 130.0
 const LEG_SK_CD := 13.0
@@ -325,6 +327,7 @@ func _init() -> void:
 	run_style = RUN_T
 	moves = {&"start": [M_START, 0.24], &"stop": [M_STOP, 0.66], &"turn": [M_TURN, 0.28], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.70, "accel": 1.1, "stop": 1.0}          # in no hurry, but never standing still
+	awake_gain = {"max_hp": 50.0, "atk": 0.33, "aspd": 0.12}
 	awaken_name = "훈련 대장"
 	awaken_title = "조련사 각성"
 	awaken_tagline = "강아지가 둘이 되고, 강아지 떼가 갔다가 돌아온다."
@@ -377,7 +380,7 @@ func equip(p: Player) -> void:
 	p.keep_vars(&"tamer", self, [&"_joy_t", &"_bites", &"_paid"], [&"_guard_at"])
 	p.keep(&"tamer_joy", func() -> bool: return _joy_t > 0.0, func(on: bool) -> void:
 		if on:
-			p.stats.add(&"tamer_joy", &"move", TR_JOY, "buff"))
+			_joy(p))
 	_keep_dogs(p, &"tamer_dogs")
 	p.keep(&"tamer_weak", func() -> Array:
 		var out: Array = []
@@ -396,6 +399,10 @@ func basic(_p: Player, step: int) -> Dictionary:
 	if _away():
 		return {}                              # his hand is empty: the next one waits for the disc
 	return _acts[clampi(step, 0, 2)]
+
+
+func round_time() -> float:
+	return ROUND_T
 
 
 func skill(_p: Player) -> Dictionary:
@@ -576,12 +583,28 @@ func _free_hand(out: PackedFloat32Array) -> void:
 		out[Rig.SQUASH] -= 0.04 * k
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("원반 던지기", "원반이 휘어 나갔다가 손으로 돌아오며 또 맞힌다. 세 번째는 옆의 적에게 튄다.",
+			[["첫째, 돌아올 때", "%s + %s" % [pct(MULT[0]), pct(MULT[0] * BACK)], "b1"], ["둘째, 돌아올 때", "%s + %s" % [pct(MULT[1]), pct(MULT[1] * BACK)], "b2"], ["셋째", MULT[2], "b3"]], [["셋째가 튀면", "%s, %d명까지" % [pct(MULT[2] * BOUNCE), HOPS]], ["나가는 거리", share(LENGTH)]]),
+		fact("특성", "강아지", "강아지가 스스로 적을 찾아 문다. 원반에 맞은 적을 먼저 쫓아가고, 물린 적은 느려진다.",
+			[["무는 피해", pct(BITE), "t_bite"], ["무는 간격", sec(BITE_EVERY), "t_every"], ["물린 적", "%s 동안 이동 속도 -%s" % [sec(BITE_SLOW_T), pct(BITE_SLOW)]]]),
+		fact("스킬", skill_label, "휘파람을 불면 강아지 떼가 화면을 가로질러 달린다. 치인 적은 넘어진다.",
+			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["지나가는 폭", share(SK_WIDE)], ["기절", sec(SK_STUN)]]),
+		fact("각성", awaken_name, "강아지가 둘이 되고, 강아지 떼가 갔다가 돌아온다.",
+			gain_nums(awake_gain, awake_heal) + [["강아지", "두 마리"], ["갈 때와 올 때", pct(SK2_MULT) + " × 2", "a_skill"]]),
+		fact("강점", "", "내가 도망치는 동안에도 강아지가 문다. 떨어져서 끊이지 않게 싸운다."),
+		fact("약점", "", "한 번에 큰 피해를 못 준다. 원반이 돌아올 때까지 손이 빈다."),
+	]
+
+
 func card_lines() -> Array[String]:
-	return ["평타: 원반이 나갔다가 손으로 돌아온다", "특성 · 강아지: 0.8초마다 35%, 물린 적 15% 느려짐", "스킬 · 모두 달려: 강아지 여섯이 지나간다 280%"]
+	return ["평타: 원반이 나갔다가 손으로 돌아온다", "특성 · 강아지: %s마다 %s, 물린 적 %s 느려짐" % [sec(BITE_EVERY), pct(BITE), pct(BITE_SLOW)], "스킬 · 모두 달려: 강아지 여섯이 지나간다 %s" % pct(SK_MULT)]
 
 
 func awaken_lines() -> Array[String]:
-	return ["원반이 커져서 더 넓게 맞힌다", "머리가 까만 강아지가 하나 더 생긴다", "강아지 떼가 갔다가 돌아온다. 지나갈 때마다 200%"]
+	return ["원반이 커져서 더 넓게 맞힌다", "머리가 까만 강아지가 하나 더 생긴다", "강아지 떼가 갔다가 돌아온다. 지나갈 때마다 %s" % pct(SK2_MULT)]
 
 
 func _on_stage(_stage: int) -> void:
@@ -828,9 +851,14 @@ func _on_kill(h: Hit, _e: Enemy) -> void:
 	if not has_trait(&"joy") or not (h.tag == &"tamer_bite" or h.tag == &"tamer_guard"):
 		return
 	var p := G.player
-	p.stats.add(&"tamer_joy", &"move", TR_JOY, "buff")
+	_joy(p)
 	p.set_buff(&"tamer_joy", "신", TR_JOY_T)
 	_joy_t = TR_JOY_T
+
+
+func _joy(p: Player) -> void:
+	p.stats.add(&"tamer_joy", &"move", TR_JOY, "buff")
+	p.stats.add(&"tamer_joy", &"aspd", TR_JOY_ASPD, "buff")
 
 
 ## (전용) A bitten one hits softer, the blow it is already winding up included.
@@ -984,12 +1012,7 @@ func awaken(p: Player) -> void:
 	awakened = true
 	_look_awake = true
 	_two = true
-	var s := p.stats
-	s.add_base(&"max_hp", 50.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.33)
-	s.add_base(&"aspd", 0.12)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 
 
@@ -1068,27 +1091,27 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"same", "name": "맞힌 적 물기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "원반에 맞은 적을 50% 세게 문다",
-			"detail": "공격력 35% 대신 52.5% 피해를 준다. 돌아오는 원반과 튄 원반에 맞은 적도 된다.",
+			"desc": "원반에 맞은 적을 %s 세게 문다" % pct(TR_SAME),
+			"detail": "공격력 %s 대신 %s 피해를 준다. 돌아오는 원반과 튄 원반에 맞은 적도 된다." % [pct(BITE), pct(BITE * (1.0 + TR_SAME))],
 		},
 		{
 			"id": &"hold", "name": "꽉 물기", "group": "방", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "네 번째로 물 때 0.5초 붙잡는다",
-			"detail": "강아지마다 따로 세고, 도중에 다른 적을 물어도 이어서 센다. 정예도 0.5초 기절한다.",
+			"desc": "네 번째로 물 때 %s 붙잡는다" % sec(TR_HOLD),
+			"detail": "강아지마다 따로 세고, 도중에 다른 적을 물어도 이어서 센다. 정예도 %s 기절한다." % sec(TR_HOLD),
 		},
 		{
 			"id": &"far", "name": "멀리 던지기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "원반이 25% 더 멀리 나간다",
-			"detail": "원반이 화면 폭의 2/5쯤이 아니라 절반쯤까지 갔다가 돌아온다. 세 번째 평타도 25% 더 멀리 있는 적에게 던진다.",
+			"desc": "원반이 %s 더 멀리 나간다" % pct(TR_FAR),
+			"detail": "원반이 화면 폭의 2/5쯤이 아니라 절반쯤까지 갔다가 돌아온다. 세 번째 평타도 %s 더 멀리 있는 적에게 던진다." % pct(TR_FAR),
 		},
 		{
 			"id": &"joy", "name": "신나서 달리기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
-			"desc": "강아지가 적을 쓰러뜨리면 빨라진다",
-			"detail": "물거나 주인 지키기로 뛰어들어 쓰러뜨리면, 내가 2초 동안 15% 빨리 달린다.",
+			"desc": "강아지가 쓰러뜨리면 %s간 나도 빨라진다" % sec(TR_JOY_T),
+			"detail": "물거나 주인 지키기로 뛰어들어 쓰러뜨리면, 내가 %s 동안 이동 속도 +%s, 공격 속도 +%s가 된다." % [sec(TR_JOY_T), pct(TR_JOY), pct(TR_JOY_ASPD)],
 		},
 		{
 			"id": &"guard", "name": "주인 지키기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "맞으면 강아지가 바로 달려든다. 100%",
+			"desc": "맞으면 강아지가 바로 달려든다. %s" % pct(TR_GUARD),
 			"detail": "때린 적에게, 탄이나 마법, 벼락에 맞았으면 가장 가까운 적에게 뛰어든다. 보호막으로 막아도, 웅덩이에 닿아도 된다.",
 		},
 		{
@@ -1098,12 +1121,12 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"refund", "name": "많이 넘어뜨리기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "넘어뜨린 적마다 스킬 쿨타임 -0.5초",
+			"desc": "넘어뜨린 적마다 스킬 쿨타임 -%s" % sec(TR_REFUND),
 			"detail": "강아지 떼에 맞은 적을 모두 센다. 정예와 보스도 세고, 각성하면 돌아올 때 맞은 것도 센다.",
 		},
 		{
 			"id": &"weak", "name": "겁먹은 적", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "물린 적이 주는 피해가 12% 준다",
+			"desc": "물린 적이 주는 피해가 %s 준다" % pct(TR_WEAK),
 			"detail": "준비하던 공격도 약해진다. 정예와 보스도 똑같다.",
 		},
 	]
@@ -1120,18 +1143,18 @@ func on_trait(_p: Player, trait_id: StringName) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"dog", "kind": "trait", "name": "강아지", "desc": "강아지가 1.2초마다 적을 문다. 20%",
+			"id": &"dog", "kind": "trait", "name": "강아지", "desc": "강아지가 %s마다 적을 문다. %s" % [sec(LEG_BITE_EVERY), pct(LEG_BITE)],
 			"detail": "나에게서 화면 폭의 절반 안에 있는 가장 가까운 적에게 달려가, 그 적이 쓰러지거나 멀어질 때까지 문다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"dog"),
 		},
 		{
-			"id": &"disc", "kind": "basic", "name": "원반 던지기", "desc": "평타 4번마다 원반을 던진다. 60%",
-			"detail": "헛친 평타도 세고, 스테이지가 바뀌어도 이어 센다. 겨눈 쪽으로 화면 폭의 2/5쯤까지 갔다가 돌아오며 지나는 적을 모두 맞힌다. 올 때는 공격력 30%다.",
+			"id": &"disc", "kind": "basic", "name": "원반 던지기", "desc": "평타 %s번마다 원반을 던진다. %s" % [str(LEG_EVERY), pct(LEG_DISC)],
+			"detail": "헛친 평타도 세고, 스테이지가 바뀌어도 이어 센다. 겨눈 쪽으로 화면 폭의 2/5쯤까지 갔다가 돌아오며 지나는 적을 모두 맞힌다. 올 때는 공격력 %s다." % pct(LEG_DISC_BACK),
 			"apply": func(p: Player) -> void: _legacy(p, &"disc"),
 		},
 		{
-			"id": &"pack", "kind": "skill", "name": "모두 달려", "desc": "강아지 셋이 지나간다. 220%, 쿨타임 13초",
-			"detail": "내가 미는 쪽으로, 안 밀면 적이 많은 쪽으로 화면 끝까지 달린다. 화면 폭의 1/5쯤 되는 길 안의 적을 한 번씩 치고 밀며 0.6초 기절시킨다. 맞아도 끊기지 않는다.",
+			"id": &"pack", "kind": "skill", "name": "모두 달려", "desc": "강아지 셋이 지나간다. %s, 쿨타임 %s" % [pct(LEG_SK_MULT), sec(LEG_SK_CD)],
+			"detail": "내가 미는 쪽으로, 안 밀면 적이 많은 쪽으로 화면 끝까지 달린다. 화면 폭의 1/5쯤 되는 길 안의 적을 한 번씩 치고 밀며 %s 기절시킨다. 맞아도 끊기지 않는다." % sec(SK_STUN),
 			"apply": func(p: Player) -> void: _legacy(p, &"pack"),
 		},
 	]

@@ -7,6 +7,8 @@ extends Node
 ## With --gfx and --tc-strip=DIR [--tc-awake] it checks nothing and draws: one PNG per card, the same moments of
 ## the same action without the card (upper row) and with it (lower row).
 
+const Chain := preload("res://src/jobs/chain.gd")
+const Ninja := preload("res://src/jobs/ninja.gd")
 const AT := Vector2(0.0, 200.0)       # where the hero stands
 
 var _ok: int = 0
@@ -285,7 +287,7 @@ func _chain_heavy(awake: bool) -> void:
 		var tip := _dummy(Vector2(150.0, 0.0))
 		var near := _dummy(Vector2(60.0, 20.0))
 		await _act(p.job.basic(p, 0))
-		_check("tip, x the plain hit, %s" % ("with" if on else "without") + _tag(awake), 2.0 if on else 1.5, _one(&"chain_sweep", tip) / _one(&"chain_sweep", near))
+		_check("tip, x the plain hit, %s" % ("with" if on else "without") + _tag(awake), Chain.TR_HEAVY if on else Chain.TIP_MULT, _one(&"chain_sweep", tip) / _one(&"chain_sweep", near))
 
 
 func _chain_bind(awake: bool) -> void:
@@ -389,7 +391,7 @@ func _chain_pile(awake: bool) -> void:
 			var ticks := _count(&"chain_storm_tick")
 			var want := 3.2
 			if on:
-				want *= 1.0 + minf(0.2 * float(n), 1.0)
+				want *= 1.0 + minf(Chain.TR_PILE * float(n), Chain.TR_PILE_MAX)
 			_check("slam x atk with %d caught, %s (ticks %d)" % [n, "with" if on else "without", ticks] + _tag(awake), want, _one(&"chain_storm", bodies[0]), 0.02)
 			if awake:
 				_check("second slam with %d caught, %s" % [n, "with" if on else "without"], 1.2 * want / 3.2, _one(&"chain_storm_b", bodies[0]), 0.02)
@@ -430,7 +432,7 @@ func _ninja_left(awake: bool) -> void:
 			var e := _dummy(Vector2(60.0, 0.0))
 			await _act(p.job.basic(p, step))
 			_check("extra cuts of step %d, %s" % [step + 1, "with" if on else "without"] + _tag(awake), 1.0 if on else 0.0, float(_count(&"ninja_left", e)), 0.0)
-			_check("their damage, x atk, step %d, %s" % [step + 1, "with" if on else "without"] + _tag(awake), 0.45 if on else 0.0, _sum(&"ninja_left", e))
+			_check("their damage, x atk, step %d, %s" % [step + 1, "with" if on else "without"] + _tag(awake), Ninja.TR_LEFT if on else 0.0, _sum(&"ninja_left", e))
 			if not awake:
 				_check("marks after step %d, %s" % [step + 1, "with" if on else "without"], 2.0 if on else 1.0, float(e.stack_n(&"nakin")), 0.0)
 
@@ -526,7 +528,7 @@ func _ninja_star(awake: bool) -> void:
 		var n := _count(&"ninja_star", e)
 		if on:
 			_check("stars landed in 3.2 s (one per half second, 0.36 s in flight)" + _tag(awake), 5.0, float(n), 0.0)
-			_check("damage of one, x atk x proc" + _tag(awake), 0.5 * p.stats.get_stat(&"proc_dmg") if p.stats.base.has(&"proc_dmg") else 0.5, _one(&"ninja_star", e))
+			_check("damage of one, x atk x proc" + _tag(awake), Ninja.TR_STAR * (p.stats.get_stat(&"proc_dmg") if p.stats.base.has(&"proc_dmg") else 1.0), _one(&"ninja_star", e))
 			_check("their marks pop, times" + _tag(awake), floorf(float(n) / 3.0), float(_pops()), 0.0)
 		else:
 			_check("without: none" + _tag(awake), 0.0, float(n), 0.0)
@@ -574,8 +576,8 @@ func _ninja_smoke(awake: bool) -> void:
 		for e: Enemy in [near, far, boss]:
 			e.stun_t = 0.0
 		_hurt(5.0)
-		_check("stun of a near body, %s" % ("with" if on else "without") + _tag(awake), 1.0 if on else 0.0, near.stun_t, 0.02)
-		_check("stun of a boss, %s" % ("with" if on else "without") + _tag(awake), 0.3 if on else 0.0, boss.stun_t, 0.02)
+		_check("stun of a near body, %s" % ("with" if on else "without") + _tag(awake), Ninja.TR_SMOKE_STUN if on else 0.0, near.stun_t, 0.02)
+		_check("stun of a boss, %s" % ("with" if on else "without") + _tag(awake), Ninja.TR_SMOKE_STUN * 0.3 if on else 0.0, boss.stun_t, 0.02)
 		_check("stun beyond 120 px, %s" % ("with" if on else "without") + _tag(awake), 0.0, far.stun_t, 0.02)
 		near.stun_t = 999.0
 		far.stun_t = 999.0
@@ -593,13 +595,13 @@ func _ninja_smoke(awake: bool) -> void:
 		if on:
 			near.stun_t = 0.0
 			_hurt(5.0)
-			_check("again inside 5 s: nothing" + _tag(awake), 0.0, near.stun_t, 0.02)
+			_check("again too soon: nothing" + _tag(awake), 0.0, near.stun_t, 0.02)
 			near.stun_t = 999.0
-			await _wait(5.0)
+			await _wait(Ninja.TR_SMOKE_CD)
 			near.stun_t = 0.0
 			near.position = p.position + Vector2(60.0, 0.0)
 			_hurt(5.0)
-			_check("after 5 s: again" + _tag(awake), 1.0, near.stun_t, 0.02)
+			_check("after its wait: again" + _tag(awake), Ninja.TR_SMOKE_STUN, near.stun_t, 0.02)
 
 
 func _ninja_mend(awake: bool) -> void:
@@ -612,7 +614,7 @@ func _ninja_mend(awake: bool) -> void:
 		var hp0 := p.hp
 		_marks(e, 3)
 		await _wait(0.3)
-		_check("one pop, %% of max HP, %s" % ("with" if on else "without") + _tag(awake), 0.2 if on else 0.0, (p.hp - hp0) / p.max_hp * 100.0, 0.01)
+		_check("one pop, %% of max HP, %s" % ("with" if on else "without") + _tag(awake), Ninja.TR_MEND * 100.0 if on else 0.0, (p.hp - hp0) / p.max_hp * 100.0, 0.01)
 		while fmod(G.t, 1.0) > 0.1:
 			await get_tree().process_frame
 		hp0 = p.hp
@@ -620,7 +622,7 @@ func _ninja_mend(awake: bool) -> void:
 			_marks(e, 3)
 			await _wait(0.05)
 		await _wait(0.2)
-		_check("seven pops in one second, %% of max HP, %s" % ("with" if on else "without") + _tag(awake), 0.6 if on else 0.0, (p.hp - hp0) / p.max_hp * 100.0, 0.01)
+		_check("seven pops in one second, %% of max HP, %s" % ("with" if on else "without") + _tag(awake), Ninja.TR_MEND_SEC * 100.0 if on else 0.0, (p.hp - hp0) / p.max_hp * 100.0, 0.01)
 
 
 func _marks(e: Enemy, n: int) -> void:

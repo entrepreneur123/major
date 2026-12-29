@@ -4,6 +4,9 @@ extends "res://src/test/job_kit.gd"
 ## ball (one jump), crash (a body flies into two others).
 
 
+const B := preload("res://src/jobs/batter.gd")
+
+
 func job_id() -> StringName:
 	return &"batter"
 
@@ -84,7 +87,7 @@ func _back() -> void:
 		stone(HOME + Vector2(-150.0 if behind else 150.0, 0.0))
 		await swing(0)
 		await run(0.5)
-		check("back", "a stone %s him" % ("behind" if behind else "in front of"), 0.0 if behind else 1.0, dealt(&"batter_back", true))
+		check("back", "a stone %s him" % ("behind" if behind else "in front of"), 0.0 if behind else B.BACK_MULT, dealt(&"batter_back", true))
 		yes("back", "... and he is %s" % ("hurt" if behind else "not hurt"), (p.hp < p.max_hp) == behind)
 	fresh()
 	hold_hero = true
@@ -93,7 +96,7 @@ func _back() -> void:
 		stone(HOME + Vector2(150.0, 0.0).rotated((float(i) - 1.0) * 0.6))
 	await swing(0)
 	await run(0.5)
-	check("back", "three stones in one swing", 3.0, dealt(&"batter_back", true))
+	check("back", "three stones in one swing", 3.0 * B.BACK_MULT, dealt(&"batter_back", true))
 	for h in hits:
 		if h.tag == &"batter_back":
 			yes("back", "it is a proc", h.src == &"proc")
@@ -113,7 +116,7 @@ func _swat() -> void:
 		auto()
 		stone(e.position)
 		await run(1.3)
-		check("swat", "a stone from %d degrees, nobody near" % int(deg), 1.0, dealt(&"batter_back", true))
+		check("swat", "a stone from %d degrees, nobody near" % int(deg), B.BACK_MULT, dealt(&"batter_back", true))
 		yes("swat", "... he is not hurt", p.hp == p.max_hp)
 	fresh()
 	hold_hero = true
@@ -128,7 +131,7 @@ func _swat() -> void:
 	auto()
 	shell()
 	await run(1.6)
-	check("swat", "a falling shell", 1.0, dealt(&"batter_back", true))
+	check("swat", "a falling shell", B.BACK_MULT, dealt(&"batter_back", true))
 	# one that is about to burst is left alone: its blast would hurt him all the same
 	for late: bool in [false, true]:
 		fresh()
@@ -138,7 +141,7 @@ func _swat() -> void:
 		await run(1.15 - 0.46 * 0.36 - (0.06 if late else 0.24))
 		await swing(0)
 		await run(0.5)
-		check("swat", "a shell %s before it lands" % ("0.06 s" if late else "0.24 s"), 0.0 if late else 1.0, dealt(&"batter_back", true))
+		check("swat", "a shell %s before it lands" % ("0.06 s" if late else "0.24 s"), 0.0 if late else B.BACK_MULT, dealt(&"batter_back", true))
 
 
 func _homer() -> void:
@@ -174,7 +177,7 @@ func _homer() -> void:
 	var off := post(p.position + Vector2(240.0, 170.0))
 	await cast()
 	await run(1.3)
-	check("homer", "it flies into another: 100 %, once", 1.0, dealt(&"batter_crash", true))
+	check("homer", "it flies into another, once", B.FLY_MULT, dealt(&"batter_crash", true))
 	yes("homer", "... only into the one on its way", hits.any(func(h: Dictionary) -> bool: return h.tag == &"batter_crash" and h.e == far)
 		and not hits.any(func(h: Dictionary) -> bool: return h.e == off))
 	fresh()
@@ -183,7 +186,7 @@ func _homer() -> void:
 	post(p.position + Vector2(240.0, 6.0))
 	await cast()
 	await run(1.3)
-	check("homer", "one that died of it still hits the next", 1.0, dealt(&"batter_crash", true))
+	check("homer", "one that died of it still hits the next", B.FLY_MULT, dealt(&"batter_crash", true))
 
 
 func _fan() -> void:
@@ -263,17 +266,24 @@ func _t_back() -> void:
 	stone(HOME + Vector2(150.0, 0.0))
 	await swing(0)
 	await run(0.5)
-	check("back+", "a stone sent back", 2.0, dealt(&"batter_back", true))
+	check("back+", "a stone sent back", B.TR_BACK, dealt(&"batter_back", true))
+	await finish()
+	hits.clear()
+	await swing(2)
+	await run(0.8)
+	check("back+", "the ball he hits himself", B.BALL_MULT * (1.0 + B.TR_BACK_BALL), dealt(&"batter_ball"))
 
 
 func _t_guard() -> void:
 	fresh(["guard"])
 	hold_hero = true
+	post(HOME + Vector2(110.0, 0.0))
 	await cast()
 	await run(0.2)
-	check("guard", "a blow while he winds up", 40.0 * (1.0 - p.stats.get_stat(&"def")) * 0.3, struck())
+	check("guard", "a blow while he winds up", 40.0 * (1.0 - p.stats.get_stat(&"def")) * (1.0 - B.TR_GUARD), struck())
 	await finish()
 	check("guard", "a blow afterwards", 40.0 * (1.0 - p.stats.get_stat(&"def")), struck())
+	check("guard", "the swing", B.HR_MULT * (1.0 + B.TR_GUARD_UP), dealt(&"batter_hr", true))
 
 
 func _t_tip() -> void:
@@ -298,7 +308,7 @@ func _t_crash() -> void:
 	post(p.position + Vector2(240.0, 6.0))
 	await cast()
 	await run(1.3)
-	check("crash", "a flying body", 1.5, dealt(&"batter_crash", true))
+	check("crash", "a flying body", B.FLY_MULT * (1.0 + B.TR_CRASH), dealt(&"batter_crash", true))
 
 
 func _t_streak() -> void:
@@ -334,7 +344,7 @@ func _l_back() -> void:
 			await run(0.23)
 		var n := count(&"batter_back")
 		yes("l_back", "the %s sends %d of 20 stones back" % [main, n], n >= 4)
-		check("l_back", "... 60 % each", 0.6 * float(n), dealt(&"batter_back", true))
+		check("l_back", "... damage of each", B.LEG_BACK_MULT * float(n), dealt(&"batter_back", true))
 
 
 func _l_ball() -> void:
@@ -355,8 +365,8 @@ func _l_homer() -> void:
 	post(p.position + Vector2(240.0, 6.0))
 	await cast(&"sub")
 	await run(1.3)
-	check("l_homer", "the swing", 2.8, dealt(&"batter_sub_homer", true))
-	check("l_homer", "a flying body", 1.0, dealt(&"batter_crash", true))
+	check("l_homer", "the swing", B.LEG_HR_MULT, dealt(&"batter_sub_homer", true))
+	check("l_homer", "a flying body", B.FLY_MULT, dealt(&"batter_crash", true))
 	yes("l_homer", "cooldown of about 12 s", p.cd_sub.left() > 9.5 and p.cd_sub.left() < 11.5)
 
 

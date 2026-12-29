@@ -142,6 +142,16 @@ static func _card() -> PackedVector2Array:
 	return Ink.closed_curve(raw, 2)
 
 
+## Under a hat that covers all of him: the dark beneath its brim, and two eyes in it. `s` = the hat's size.
+static func peek(ci: CanvasItem, o: Vector2, up: Vector2, s: float) -> void:
+	var fw := Vector2(-up.y, up.x) * s
+	Ink.form(ci, BRIM_U, o - up * 2.6 * s, fw * 0.74, up * s * 2.5, Pal.DARK, Pal.DARK, 1.0 * s, Vector2.ZERO)
+	for x: float in [-1.2, 4.6]:
+		var c := o + fw * x - up * 2.9 * s
+		Ink.disc(ci, c, 2.0 * s, Pal.LIGHT)
+		Ink.disc(ci, c + fw * 0.7, 0.9 * s, Pal.DARK)
+
+
 # --- the hat ------------------------------------------------------------------------------------------------------------
 
 ## The hat with the middle of its brim at `o`; `up` = the unit vector its crown points along. `sway` bends its

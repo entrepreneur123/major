@@ -66,15 +66,16 @@ const PAPER_KNOCK := 90.0
 const AW_N := 5
 const CINE_MULT := 3.0
 # ---- job-only augments ------------------------------------------------------------------------------------------------
-const TR_LINE := 0.2
+const TR_LINE := 0.5
 const TR_CLUB := 1.5
-const TR_HEART := 0.6
+const TR_CLUB_MULT := 0.6               # ... and the burst does this instead of CLUB_MULT
+const TR_HEART := 0.8
 const TR_HEART_R := 130.0
+const TR_FOUR := 3                     # cards after a trick that have all four effects
 const TR_BIRDS := 2
 const TR_JUMP := 0.6
 const TR_PAPER := 1.2
-const TR_HIDE := 0.5
-const TR_HIDE_T := 2.0
+const TR_HIDE_T := 1.2                # seconds the hat covers him after the trick: nothing hurts him under it
 const TR_SEVEN := 7
 # ---- handed down to another job ----------------------------------------------------------------------------------------
 const LEG_FACE_N := 5
@@ -82,7 +83,7 @@ const LEG_EVERY := 3
 const LEG_MULT := 0.55
 const LEG_RANGE := 460.0
 const LEG_SK_CD := 12.0
-const LEG_SK_MULT := 2.6
+const LEG_SK_MULT := 3.4
 const LEG_SK_LEN := 46.0
 const LEG_SK_T := 18.0
 
@@ -317,7 +318,7 @@ var _dealt: int = 0                  # cards that have flown in this run
 var _seed: int = 1
 var _q := PackedInt32Array()         # the next AHEAD faces ...
 var _q_two := PackedByteArray()      # ... 1 = it is the same face as the one before it
-var _four: bool = false              # the next card has all four effects
+var _four: int = 0                   # that many of the next cards have all four effects
 var _fx_step: int = -1                # the throw whose first card has not been seen yet
 var _thrown_t: float = -9.0          # when a card last left his hand
 var _club_t: float = -9.0            # the last clover line on the floor ...
@@ -330,7 +331,7 @@ var _last: int = -1                  # the last trick
 var _toss_t: float = -9.0            # it left his hand
 var _toss_at: Vector2 = Vector2.ZERO # ... here (figure space), its crown this way
 var _toss_a: float = 0.0
-var _hover_until: float = -9.0       # 모자 밑에 숨기: it stays in the air above him
+var _cover_until: float = -9.0       # 모자 밑에 숨기: as large as he is, and he under it
 var _jolt_t: float = -9.0            # something came out of it
 var _sway: float = 0.0
 var _sway_v: float = 0.0
@@ -340,6 +341,7 @@ var _head_was: Vector2 = Vector2.ZERO
 # where it is on this frame (_hat_place)
 var _h_o: Vector2 = Vector2.ZERO
 var _h_up: Vector2 = Vector2.UP
+var _h_s: float = 1.0                  # times its size
 
 # as a sub job: one instance keeps every legacy of the run (p.vars), the others only draw
 var _legacy_mode: bool = false
@@ -369,6 +371,8 @@ func _init() -> void:
 	run_style = RUN_M
 	moves = {&"start": [M_START, 0.24], &"stop": [M_STOP, 0.62], &"turn": [M_TURN, 0.32], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.75, "accel": 1.2, "stop": 1.0}          # light on his feet: there at once, no weight in it
+	awake_gain = {"max_hp": 35.0, "atk": 0.20, "aspd": 0.10}
+	awake_heal = 0.35
 	awaken_name = "대마술사"
 	awaken_title = "마술사 각성"
 	awaken_tagline = "모자가 훌쩍 높아지고, 마술이 둘씩 나온다."
@@ -408,17 +412,16 @@ func equip(p: Player) -> void:
 	_pl = p
 	_legacy_mode = false
 	_dealt = 0
-	_four = false
+	_four = 0
 	_casts = 0
 	_last = -1
 	_seed = G.seed_base
 	_fill()
-	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
 	p.keep(&"magic_dealt", func() -> float: return float(_dealt), _set_dealt)
 	p.keep(&"magic_trick", func() -> float: return float(_casts * 4 + _last + 1), _set_trick)
-	p.keep(&"magic_four", func() -> float: return 1.0 if _four else 0.0, func(x: float) -> void: _four = x > 0.5)
-	p.keep_vars(&"magic_hide", self, [], [&"_hover_until"])
+	p.keep(&"magic_four", func() -> float: return float(_four), func(x: float) -> void: _four = int(x))
+	p.keep_vars(&"magic_hide", self, [], [&"_cover_until"])
 
 
 func _set_dealt(x: float) -> void:
@@ -556,6 +559,22 @@ static func _toe_leg(out: PackedFloat32Array, front: bool, ph: float, hip: float
 	Rig.leg_ik(out, front, x - hip_x, hip - up)
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("카드 던지기", "카드가 적을 쫓아간다. 한 장, 한 장, 그리고 한꺼번에 여러 장. 무늬마다 하는 일이 다르다.",
+			[["첫째", B_MULT[0]], ["둘째", B_MULT[1]], ["셋째", "%s × %d" % [pct(B_MULT[2]), B3_N]]], [["닿는 거리", share(RANGE)]]),
+		fact("특성", "카드 뽑기", "카드의 무늬는 던질 때마다 저절로 정해진다.",
+			[["다이아몬드", "피해 +" + pct(DIA_UP), "t_dia"], ["하트", sec(HEART_T) + " 멈춤", "t_heart"], ["클로버", "둘레에 " + pct(CLUB_MULT), "t_club"], ["스페이드", "모두 꿰뚫음"]]),
+		fact("스킬", skill_label, "모자를 두드리면 셋 가운데 하나가 나온다. 무엇이 나올지는 모른다.",
+			[["비둘기 %d마리" % BIRD_N, "한 마리에 " + pct(BIRD_MULT)], ["큰 토끼", "%s, %s 멈춤" % [pct(RAB_MULT), sec(RAB_STUN)]], ["둘레에 폭죽", pct(PAPER_MULT) + ", 밀어냄"], ["쿨타임", sec(skill_cd), "cd"]]),
+		fact("각성", awaken_name, "모자가 높아져 서로 다른 마술이 둘씩 나온다. 세 번째 평타가 카드 다섯 장을 던진다.",
+			gain_nums(awake_gain, awake_heal) + [["셋째 평타", "%s × %d" % [pct(B_MULT[2]), AW_N]]]),
+		fact("강점", "", "멀리서 무엇이든 조금씩 다 한다. 꿰뚫고, 멈추고, 터뜨리고, 밀어낸다."),
+		fact("약점", "", "필요할 때 필요한 것이 나온다는 보장이 없다. 몸도 약하다."),
+	]
+
+
 func card_lines() -> Array[String]:
 	return ["평타: 카드를 던진다. 세 번째는 세 장", "특성 · 카드 뽑기: 카드 무늬마다 효과가 다르다", "스킬 · 모자 마술: 비둘기, 토끼, 폭죽 중 하나"]
 
@@ -587,11 +606,11 @@ func _fill() -> void:
 
 ## The face of the card `k` places from the top (0 = the next one to fly).
 func next_face(k: int = 0) -> int:
-	return Look.FOUR if k == 0 and _four else _q[mini(k, AHEAD - 1)]
+	return Look.FOUR if k < _four else _q[mini(k, AHEAD - 1)]
 
 
 func _next_two(k: int) -> bool:
-	return _q_two[mini(k, AHEAD - 1)] == 1 and not (k == 0 and _four) and has_trait(&"twice")
+	return _q_two[mini(k, AHEAD - 1)] == 1 and k >= _four and has_trait(&"twice")
 
 
 ## The seventh, the fourteenth ... card of the run.
@@ -690,7 +709,7 @@ func _deal(p: Player, step: int, swing: int, t: Enemy, k: int, bend: float) -> v
 	var f := next_face()
 	var two := _next_two(0)
 	var again := _next_seven(0)
-	_four = false
+	_four = maxi(_four - 1, 0)
 	_dealt += 1
 	_fill()
 	var fl := 0
@@ -777,8 +796,10 @@ func _club(at: Vector2, m: float, who: StringName = &"") -> void:
 		return
 	var r := CLUB_R * p.area() * (TR_CLUB if has_trait(&"club") else 1.0)
 	_fx_club(at, r)
-	var h := Hit.make(&"proc", m, &"light").with_tag(&"magic_club").with_origin(at).with_knock(14.0).with_accent(Pal.MAGIC).with_by(who)
+	var up := TR_CLUB_MULT / CLUB_MULT if has_trait(&"club") else 1.0
+	var h := Hit.make(&"proc", m * up, &"light").with_tag(&"magic_club").with_origin(at).with_knock(14.0).with_accent(Pal.MAGIC).with_by(who)
 	Tally.made(h, &"trait:magic:twice", m / CLUB_MULT)
+	Tally.made(h, &"trait:magic:club", up)
 	h.melee = false
 	p.world.strike_circle(at, r, h)
 
@@ -827,7 +848,7 @@ func _hat_tap(p: Player) -> void:
 		T_RABBIT: _rabbit(mouth, RAB_MULT, 2 if has_trait(&"more") else 1)
 		_: _paper(p, mouth)
 	if has_trait(&"four"):
-		_four = true
+		_four = TR_FOUR
 
 
 ## The mouth of the hat in his hand (world).
@@ -945,7 +966,8 @@ func _toss(p: Player) -> void:
 	_toss_at = p.j.hand(true) - _hat_fw(Vector2(sin(a), cos(a))) * GRIP
 	_toss_t = G.t
 	if has_trait(&"hide"):
-		_hover_until = G.t + TR_HIDE_T
+		_cover_until = G.t + TR_HIDE_T
+		p.set_invuln(TR_HIDE_T)
 
 
 ## Cut short (a blow, a round's end) while the hat was still in his hand: it flies back all the same.
@@ -954,24 +976,8 @@ func _hat_end(p: Player, interrupted: bool) -> void:
 		_toss(p)
 
 
-## Is it off his head (in his hand, in the air, hovering over him)?
-func hat_is_off() -> bool:
-	var p := _pl
-	if p == null or not is_instance_valid(p):
-		return false
-	if p.acting() and p.act.get("id", &"") == &"magic_hat" and p.act_t >= SK_GRAB * F:
-		return true
-	return G.t < _hover_until
-
-
-## 모자 밑에 숨기.
-func _on_pre_hurt(h: Hit) -> void:
-	if has_trait(&"hide") and hat_is_off():
-		h.amount *= 1.0 - TR_HIDE
-
-
 func _on_stage(_stage: int) -> void:
-	_hover_until = -9.0
+	_cover_until = -9.0
 	_toss_t = -9.0
 
 
@@ -982,12 +988,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look_awake = true
-	var s := p.stats
-	s.add_base(&"max_hp", 35.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
-	s.add_base(&"aspd", 0.10)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.35, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 
 
@@ -1011,7 +1012,7 @@ func awaken_cinematic(p: Player) -> float:
 func _cine_start(p: Player) -> void:
 	p.aim = Vector2(p.facing, 0.0)
 	p.vel = Vector2.ZERO
-	_hover_until = -9.0
+	_cover_until = -9.0
 	_toss_t = -9.0
 	Sfx.play(&"awaken_charge", 0.8)
 	_fx_cine_begin(p)
@@ -1082,19 +1083,19 @@ func _cine_end(_p: Player, _interrupted: bool) -> void:
 func traits() -> Array[Dictionary]:
 	return [
 		{"id": &"twice", "name": "똑같은 카드", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "같은 무늬가 이어지면 효과가 두 배", "detail": "앞 카드와 무늬가 같으면 다이아몬드는 피해 +120%, 하트는 0.8초 멈춤, 클로버는 공격력 90%가 된다. 스페이드는 화면 끝에서 되돌아오며 또 맞힌다."},
+			"desc": "같은 무늬가 이어지면 효과가 두 배", "detail": "앞 카드와 무늬가 같으면 다이아몬드는 피해 +%s, 하트는 %s 멈춤, 클로버는 공격력 %s가 된다. 스페이드는 화면 끝에서 되돌아오며 또 맞힌다." % [pct(DIA_UP * 2.0), sec(HEART_T * 2.0), pct(CLUB_MULT * 2.0)]},
 		{"id": &"line", "name": "줄줄이 스페이드", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "스페이드가 뚫을 때마다 20% 세진다", "detail": "늘어나는 몫은 처음 피해의 20%다. 둘째 적은 120%, 셋째 적은 140% 피해를 받고, 그 뒤로도 뚫는 만큼 계속 는다."},
+			"desc": "스페이드가 뚫을 때마다 %s 세진다" % pct(TR_LINE), "detail": "늘어나는 몫은 처음 피해의 %s다. 둘째 적은 %s, 셋째 적은 %s 피해를 받고, 그 뒤로도 뚫는 만큼 계속 는다." % [pct(TR_LINE), pct(1.0 + TR_LINE), pct(1.0 + TR_LINE * 2.0)]},
 		{"id": &"club", "name": "커다란 클로버", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "클로버가 절반 더 넓게 터진다", "detail": "클로버가 맞은 적 둘레로 터지는 거리가 화면 폭의 1/7쯤에서 1/5쯤으로 늘어난다. 피해는 공격력 45%다. 네 무늬 카드의 폭발도 넓어진다."},
+			"desc": "클로버가 더 넓게 터진다. %s" % pct(TR_CLUB_MULT), "detail": "클로버가 맞은 적 둘레로 터지는 거리가 화면 폭의 1/7쯤에서 1/5쯤으로 늘어나고, 피해도 공격력 %s에서 %s로 오른다. 네 무늬 카드의 폭발도 넓어진다." % [pct(CLUB_MULT), pct(TR_CLUB_MULT)]},
 		{"id": &"heart", "name": "하트는 둘에게", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "하트가 옆 적까지 0.6초 멈춘다", "detail": "하트에 맞은 적과, 그 적에게서 화면 폭의 1/5쯤 안의 가장 가까운 적이 0.4초 대신 0.6초 멈춘다. 네 무늬 카드도 된다."},
+			"desc": "하트가 옆 적까지 %s 멈춘다" % sec(TR_HEART), "detail": "하트에 맞은 적과, 그 적에게서 화면 폭의 1/5쯤 안의 가장 가까운 적이 %s 대신 %s 멈춘다. 네 무늬 카드도 된다." % [sec(HEART_T), sec(TR_HEART)]},
 		{"id": &"four", "name": "네 무늬 카드", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "스킬 뒤 첫 카드는 네 효과를 다 낸다", "detail": "꿰뚫고 지나가며, 맞은 적마다 피해가 60% 늘고 0.4초 멈춘다. 둘레로 터지는 피해는 공격력 45%다. 다음 스테이지에도 남는다."},
+			"desc": "스킬 뒤 카드 %s 장은 네 효과를 낸다" % cnt(TR_FOUR), "detail": "꿰뚫고 지나가며, 맞은 적마다 피해가 %s 늘고 %s 멈춘다. 둘레로 터지는 피해는 공격력 %s다. 다음 스테이지에도 남는다." % [pct(DIA_UP), sec(HEART_T), pct(CLUB_MULT)]},
 		{"id": &"more", "name": "가득 찬 모자", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "비둘기 +2마리, 토끼는 두 번 뛴다", "detail": "비둘기는 모두 8마리다. 토끼는 적이 많은 곳으로 한 번 더 뛰어, 처음과 똑같이 멈추게 한다. 폭죽은 20% 더 멀리까지 터진다."},
+			"desc": "비둘기 +%s마리, 토끼는 두 번 뛴다" % str(TR_BIRDS), "detail": "비둘기는 모두 %s마리다. 토끼는 적이 많은 곳으로 한 번 더 뛰어, 처음과 똑같이 멈추게 한다. 폭죽은 %s 더 멀리까지 터진다." % [str(BIRD_N + TR_BIRDS), pct(TR_PAPER - 1.0)]},
 		{"id": &"hide", "name": "모자 밑에 숨기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "모자를 벗은 동안 받는 피해 -50%", "detail": "스킬로 모자를 벗는 순간부터, 모자가 머리 위에 2초 더 떠 있다가 내려올 때까지다. 2.6초쯤이고, 각성하면 2.9초쯤이다."},
+			"desc": "스킬 뒤 모자를 뒤집어써 %s 무적" % sec(TR_HIDE_T), "detail": "스킬이 끝나며 날아온 모자가 커져서 온몸을 덮는다. 덮고 있는 %s 동안은 무엇에 맞아도 다치지 않고, 움직이고 카드를 던지는 것은 그대로다." % sec(TR_HIDE_T)},
 		{"id": &"seven", "name": "일곱 번째 카드", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "일곱 장마다 카드가 한 번 더 나간다", "detail": "던진 카드를 한 장씩 세어, 일곱 장째마다 0.1초 뒤 같은 무늬, 같은 피해로 한 장 더 나간다. 스테이지가 바뀌어도 이어서 센다."},
 	]
@@ -1105,18 +1106,18 @@ func traits() -> Array[Dictionary]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"face", "kind": "trait", "name": "카드 뽑기", "desc": "평타를 5번 맞힐 때마다 카드 효과 하나",
-			"detail": "셋 중 하나가 나온다. 둘레 화면 폭의 1/7쯤까지 공격력 45% 피해, 그 평타 피해 +60%, 0.4초 멈춤이다. 스테이지가 바뀌어도 이어서 센다.",
+			"id": &"face", "kind": "trait", "name": "카드 뽑기", "desc": "평타를 %s번 맞힐 때마다 카드 효과 하나" % str(LEG_FACE_N),
+			"detail": "셋 중 하나가 나온다. 둘레 화면 폭의 1/7쯤까지 공격력 %s 피해, 그 평타 피해 +%s, %s 멈춤이다. 스테이지가 바뀌어도 이어서 센다." % [pct(CLUB_MULT), pct(DIA_UP), sec(HEART_T)],
 			"apply": func(p: Player) -> void: _legacy(p, &"face"),
 		},
 		{
-			"id": &"card", "kind": "basic", "name": "카드 던지기", "desc": "평타 3번마다 카드가 나간다. 55%",
-			"detail": "헛친 평타도 센다. 가장 가까운 적에게 날아가 공격력 55% 피해를 준다. 특성·프리즘 피해로 친다.",
+			"id": &"card", "kind": "basic", "name": "카드 던지기", "desc": "평타 %s번마다 카드가 나간다. %s" % [str(LEG_EVERY), pct(LEG_MULT)],
+			"detail": "헛친 평타도 센다. 가장 가까운 적에게 날아가 공격력 %s 피해를 준다. 특성·프리즘 피해로 친다." % pct(LEG_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"card"),
 		},
 		{
-			"id": &"rabbit", "kind": "skill", "name": "토끼 꺼내기", "desc": "큰 토끼가 적 위로 떨어진다. 260%, 쿨타임 12초",
-			"detail": "적이 가장 많은 곳(정예는 2명, 보스는 4명으로 친다)에 떨어져, 화면 폭의 1/5쯤 안의 적을 0.6초 멈추고 밀어낸다.",
+			"id": &"rabbit", "kind": "skill", "name": "토끼 꺼내기", "desc": "큰 토끼가 적 위로 떨어진다. %s, 쿨타임 %s" % [pct(LEG_SK_MULT), sec(LEG_SK_CD)],
+			"detail": "적이 가장 많은 곳(정예는 2명, 보스는 4명으로 친다)에 떨어져, 화면 폭의 1/5쯤 안의 적을 %s 멈추고 밀어낸다." % sec(RAB_STUN),
 			"apply": func(p: Player) -> void: _legacy(p, &"rabbit"),
 		},
 	]
@@ -1268,7 +1269,8 @@ func _snd_tap() -> void:
 const GRIP := 15.0                   # px from the hand to the middle of the hat's brim
 const TOSS_T := 0.26                 # seconds from his hand to his head
 const LIFT_T := 0.07                 # ... and for the hand to have it
-const HOVER := 26.0
+const COVER_S := 2.5                  # 모자 밑에 숨기: the hat over all of him, times its size
+const COVER_AT := Vector2(1.0, 3.0)   # ... and where its brim is then, from his hip
 const FAN_S := 1.02                  # size of the cards in his hand
 const FLY_S := 1.5                   # ... and in the air
 const LEG_HAT := Vector2(44.0, -2.0) # where the hat of the legacy stands (upside down, on its crown)
@@ -1315,6 +1317,7 @@ func _hat_seat(j: Rig.Joints) -> void:
 ## ... and where it is now, on the hero: out of the current move and the clock.
 func _hat_place(p: Player, j: Rig.Joints, bow: float = -1.0) -> void:
 	_hat_seat(j)
+	_h_s = 1.0
 	if p.dead:
 		return
 	if bow >= 0.0:
@@ -1339,12 +1342,13 @@ func _hat_place(p: Player, j: Rig.Joints, bow: float = -1.0) -> void:
 		elif p.act_t < CINE_SLAM:
 			_hat_held(j, false, clampf((CINE_SLAM - p.act_t) / 0.06, 0.0, 1.0))
 		return
-	# above him, dropping onto him, or on its way there
-	var left := G.t - _hover_until
-	if left < 0.09:
-		var k := 1.0 if left < 0.0 else 1.0 - left / 0.09
-		_h_o += Vector2(0.0, -(HOVER + 3.0 * sin(G.t * 5.0)) * k * j.s)
 	var u := (G.t - _toss_t) / TOSS_T
+	# 모자 밑에 숨기: it has grown on its way and comes down over all of him; at the end it jumps back to its size on his head
+	var cover := clampf((_cover_until - G.t) / 0.10, 0.0, 1.0) * clampf(u * 1.4 - 0.4, 0.0, 1.0)
+	if cover > 0.0:
+		_h_s = lerpf(1.0, COVER_S, cover)
+		_h_o = _h_o.lerp(j.p[Rig.J_HIP] + COVER_AT * j.s, cover)
+		_h_up = _h_up.slerp(Vector2.UP.rotated(0.05 * sin(G.t * 9.0)), cover)
 	if u >= 0.0 and u < 1.0:
 		var seat := _h_o
 		var e := u * (1.7 - 0.7 * u)
@@ -1478,7 +1482,9 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var sq := _puff
 	if jolt >= 0.0 and jolt < 1.0:
 		sq += 0.34 * sin(jolt * PI * 1.6) * (1.0 - jolt)
-	Look.hat(ci, _h_o, _h_up, j.s, awake, _sway, sq)
+	if _h_s > 1.6:
+		Look.peek(ci, _h_o, _h_up, j.s * _h_s)
+	Look.hat(ci, _h_o, _h_up, j.s * _h_s, awake, _sway, sq)
 	var n := _picked(p)
 	if n == 1:
 		var d := j.weapon_dir(true)

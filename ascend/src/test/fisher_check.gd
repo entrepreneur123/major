@@ -344,7 +344,7 @@ func _often() -> void:
 			if p.job.basic(p, i % 3).id == &"fisher_fish" and first == 0:
 				first = i + 1
 			await swing(i % 3)
-		check("often", "the fish comes with basic no.%s" % ("" if with else " (without the card)"), 5.0 if with else 6.0, float(first))
+		check("often", "the fish comes with basic no.%s" % ("" if with else " (without the card)"), float(F.TR_OFTEN if with else F.FISH_EVERY), float(first))
 
 
 func _hold() -> void:
@@ -353,7 +353,7 @@ func _hold() -> void:
 		var e := loose(HOME + Vector2(200.0, 0.0))
 		await cast()
 		await until_hit(&"fisher_net")
-		check("hold", "seconds held%s" % ("" if with else ", without the card"), 2.1 if with else 1.5, e.stun_t, 0.03)
+		check("hold", "seconds held%s" % ("" if with else ", without the card"), F.NET_HOLD + (F.TR_HOLD if with else 0.0), e.stun_t, 0.03)
 
 
 ## Damage of a plain blow on `e`, x attack.
@@ -403,7 +403,7 @@ func _inside() -> void:
 		await cast()
 		await until_hit(&"fisher_net")
 		await run(0.1)
-		check("inside", "a blow on one in the net%s, x" % ("" if with else ", without the card"), 1.2 if with else 1.0, _blow(e))
+		check("inside", "a blow on one in the net%s, x" % ("" if with else ", without the card"), 1.0 + F.TR_INSIDE if with else 1.0, _blow(e))
 		await run(1.6)
 		check("inside", "and when it is free again, x", 1.0, _blow(e))
 
@@ -435,10 +435,10 @@ func _hide() -> void:
 		var bare := struck(20.0)
 		await cast()
 		await run(0.15)
-		check("hide", "a blow while he throws%s, x" % ("" if with else ", without the card"), 0.6 if with else 1.0, struck(20.0) / bare)
+		check("hide", "a blow while he throws%s, x" % ("" if with else ", without the card"), 1.0 - F.TR_HIDE if with else 1.0, struck(20.0) / bare)
 		await until_hit(&"fisher_net")
 		await run(1.2)
-		check("hide", "and with the net on them, x", 0.6 if with else 1.0, struck(20.0) / bare)
+		check("hide", "and with the net on them, x", 1.0 - F.TR_HIDE if with else 1.0, struck(20.0) / bare)
 		await run(0.6)
 		check("hide", "and when it is gone, x", 1.0, struck(20.0) / bare)
 
@@ -451,7 +451,8 @@ func _flop() -> void:
 		full()
 		p.start_action(p.job.basic(p, 0))
 		await until_hit(&"fisher_fish")
-		check("flop", "seconds of stun%s" % ("" if with else ", without the card"), 0.9 if with else 0.4, e.stun_t, 0.05)
+		check("flop", "seconds of stun%s" % ("" if with else ", without the card"), F.TR_FLOP_STUN if with else F.FISH_STUN, e.stun_t, 0.05)
+		check("flop", "the fish, x attack%s" % ("" if with else ", without the card"), F.FISH_MULT * (1.0 + F.TR_FLOP_DMG if with else 1.0), on(e, &"fisher_fish"))
 		var was := o.position
 		await run(0.5)
 		var px := o.position.distance_to(was)
@@ -506,7 +507,7 @@ func _leg_net() -> void:
 	await cast(&"sub")
 	check("leg_net", "cooldown", 12.0, p.cd_sub.left() + 0.03, 0.02)
 	await until_hit(&"fisher_sub_net")
-	check("leg_net", "x attack", 1.8, dealt(&"fisher_sub_net"))
+	check("leg_net", "x attack", F.LEG_NET_MULT, dealt(&"fisher_sub_net"))
 	check("leg_net", "all four", 4.0, float(count(&"fisher_sub_net")))
 	check("leg_net", "seconds held", 1.0, ring[0].stun_t, 0.04)
 	await run(0.45)
@@ -524,15 +525,15 @@ func _numbers() -> void:
 	var lines := j.card_lines()
 	yes("texts2", "job card", ("%d번째" % F.FISH_EVERY) in lines[1] and pc.call(F.FISH_MULT) in lines[1] and pc.call(F.NET_MULT) in lines[2])
 	var want := {
-		"often": [["5번째", F.TR_OFTEN == 5], ["여섯 번째", F.FISH_EVERY == 6]],
-		"hold": [["%.1f초" % F.TR_HOLD, true], ["%.1f초" % F.NET_HOLD, true], ["%.1f초" % (F.NET_HOLD + F.TR_HOLD), true]],
+		"often": [["4번째", F.TR_OFTEN == 4], ["여섯 번째", F.FISH_EVERY == 6]],
+		"hold": [[F.sec(F.TR_HOLD), true], [F.sec(F.NET_HOLD), true], [F.sec(F.NET_HOLD + F.TR_HOLD), true]],
 		"sharp": [["+" + pc.call(F.TR_SHARP), true], ["%d초" % roundi(F.TR_SHARP_T), true]],
 		"second": [[pc.call(F.TR_SECOND), true]],
 		"inside": [["+" + pc.call(F.TR_INSIDE), true]],
-		"many": [["%.1f초" % F.TR_MANY, true], ["%d초까지" % roundi(F.TR_MANY_MAX), true]],
+		"many": [[F.sec(F.TR_MANY), true], ["%d초까지" % roundi(F.TR_MANY_MAX), true]],
 		"hide": [["-" + pc.call(F.TR_HIDE), true]],
-		"flop": [["%.1f초" % F.TR_FLOP_STUN, true], ["%.1f초" % F.FISH_STUN, true]],
-		"fish": [[pc.call(F.LEG_FISH_MULT), true], ["%d번" % F.LEG_FISH_EVERY, true], ["%.1f초" % F.FISH_STUN, true]],
+		"flop": [["+" + pc.call(F.TR_FLOP_DMG), true], [F.sec(F.TR_FLOP_STUN), true], [F.sec(F.FISH_STUN), true]],
+		"fish": [[pc.call(F.LEG_FISH_MULT), true], ["%d번" % F.LEG_FISH_EVERY, true], [F.sec(F.FISH_STUN), true]],
 		"hook": [[pc.call(F.LEG_HOOK_MULT), true], ["%d번" % F.LEG_HOOK_EVERY, true]],
 		"net": [[pc.call(F.LEG_NET_MULT), true], ["쿨타임 %d초" % roundi(F.LEG_NET_CD), true], [" %d초 동안" % roundi(F.LEG_NET_HOLD), true]],
 	}

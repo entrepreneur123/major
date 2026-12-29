@@ -159,17 +159,17 @@ func _main() -> void:
 		Save.meet_enemy(k)
 	for id in JobDB.playable():
 		Save.play_job(id)
-	G.ui.open_codex(0)
+	G.ui.open_codex(1)
 	var foe: int = (G.ui.screen.get("_kinds") as Array).find(StringName(String(G.args.get("sc-foe", "brute"))))
 	G.ui.close_screen()
 	if _want("crown"):
-		G.ui.open_codex(0)
+		G.ui.open_codex(1)
 		G.ui.screen.call(&"_step", -1)
 		await _wait(1.0)
 		await _pic("crown", 24)
 		G.ui.close_screen()
-	await _codex(0, "foes", "foe", foe)
-	await _codex(1, "jobs", "job", JobDB.playable().find(StringName(String(G.args.get("sc-job", "knight")))))
+	await _codex(1, "foes", "foe", foe)
+	await _codex(0, "jobs", "job", JobDB.playable().find(StringName(String(G.args.get("sc-job", "knight")))))
 	await _codex(2, "cards", "card", 0)
 	if _want("skins"):
 		G.ui.open_skins()

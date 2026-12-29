@@ -162,6 +162,15 @@ func struck(amount: float = 40.0) -> float:
 	return lost
 
 
+## The same without a word about what protects him just now (struck() takes every protection but a move's own off him first).
+func struck_now(amount: float = 40.0) -> float:
+	var was := p.hp
+	w.hurt_player(amount, p.position + Vector2(60.0, 0.0))
+	var lost := was - p.hp
+	p.hp = was
+	return lost
+
+
 ## One real swing of the combo, to its end.
 func swing(step: int) -> void:
 	p.cancel_action()
@@ -404,6 +413,16 @@ func _begin(what: String) -> void:
 			var e := w.spawn_enemy(&"grunt", p.position + Vector2(120.0 + 40.0 * float(i % 3), 0.0).rotated(float(i) * 0.33 - 1.5), {"instant": true, "stage": 5})
 			e.targetable = true
 		auto()
+	elif what == "guard":
+		# he casts and is struck all the while: what stands round him when nothing can hurt him?
+		if String(G.args.get("kit-cards", "")).contains("guard") and job_id() == &"boxer":
+			p.hp = p.max_hp * 0.36
+		else:
+			Pad.press(&"skill")
+		for i in 12:
+			get_tree().create_timer(0.06 + 0.15 * float(i)).timeout.connect(func() -> void:
+				if not p.dead:
+					w.hurt_player(12.0, p.position + Vector2(70.0, 0.0).rotated(float(i))))
 	else:
 		begin_strip(what)
 

@@ -22,6 +22,14 @@ const KegScript := preload("res://src/jobs/pirate_keg.gd")
 const POWDER := &"powder"
 const POWDER_MAX := 5
 const POWDER_DUR := 6.0
+const B_MULT: Array[float] = [0.9, 0.9, 1.2, 1.0]        # three cuts and the bullet ...
+const BLAST_MULT := 0.6              # ... and what bursts where the bullet ends
+const WAVE_MULT := 0.5               # awakened: the slam runs on along the ground
+const IGNITE_MULT := 0.2             # one 화약 that catches fire
+const BIG_MULT := 1.5                # five of them at once
+const YUPOK_R := 80.0
+const YUPOK_MULT := 0.7
+const POP_MULT := 1.5                # an elite or a boss that has lost a piece of its life
 const IGNITE_GAP := 0.2              # one 점화 per enemy per 0.2 s
 const BIG_R_AWAKE := 120.0
 const BIG_KNOCK := 60.0
@@ -37,6 +45,7 @@ const YUPOK_MULT_AWAKE := 1.0
 const CHAIN_STOP := 0.025
 const CHAIN_STOP_GAP := 0.08
 const CHAIN_SHAKE := 0.15
+const AWAKE_CD := 8.0
 const AWAKE_REFUND := 0.4            # skill cooldown cut per 유폭 / 대폭발 once awakened ...
 const AWAKE_REFUND_CAP := 2.4        # ... and all of them together, from one cast to the next
 # ---- basic combo (durations at attack speed 1; cw / strike are fractions) ------------------------------
@@ -99,6 +108,9 @@ const SHELL_SHAKE := 0.30
 const SHELL_SEEK := 150.0            # a shell looks this far from its slot for something to land on …
 const SHELL_NUDGE := 70.0            # … and shifts at most this far toward it (decided when its marker appears)
 # ---- legacy skill: 화약통 투척 ---------------------------------------------------------------------------
+const LEG_YUPOK := 0.5             # legacies: a fallen body bursts; a body hit by five basics bursts
+const LEG_POWDER := 0.45
+const SUB_CD := 12.0
 const SUB_DUR := 0.30
 const SUB_T_RELEASE := 0.15
 const SUB_RANGE := 300.0
@@ -107,7 +119,7 @@ const SUB_FLY := 0.35
 const SUB_APEX := 80.0
 const SUB_FUSE := 0.40
 const SUB_R := 110.0
-const SUB_MULT := 3.0
+const SUB_MULT := 4.0
 const SUB_LAUNCH := 70.0
 const SUB_KNOCK := 180.0
 const SUB_STOP := 0.080
@@ -121,10 +133,10 @@ const TR_PULL_R := 240.0             # 끌어오는 화약통: who is pulled (×
 const TR_PULL := 120.0               # ... and how far at most
 const TR_SHOT2 := 0.8                # 두 발 쏘기: the second shot's share ...
 const TR_SHOT2_T := 0.50             # ... at this fraction of S4
-const TR_POWDER := 2.0               # 센 화약: × the damage of 점화 and 대폭발 ...
+const TR_POWDER := 1.7               # 센 화약: × the damage of 점화 and 대폭발 ...
 const TR_POWDER_R := 1.3             # ... and × the radius of a 대폭발
 const TR_POP := 1.4                  # 더 큰 폭발: × the radius and × the damage of 유폭
-const TR_RUM := 0.006                # 터뜨리고 회복: share of max health per body the keg hit ...
+const TR_RUM := 0.008                # 터뜨리고 회복: share of max health per body the keg hit ...
 const TR_RUM_MAX := 5                # ... for at most so many bodies a cast
 const TR_STEADY := 0.40              # 버티며 쏘기: damage cut during S3 and S4
 const TR_RUSH := 0.30                # 터지면 빨라지기: running speed ...
@@ -316,11 +328,11 @@ var _pl: Player = null
 var _legacy_mode: bool = false       # true = this instance only serves a legacy on another main job
 # 유폭 rule
 var tr_on: bool = false
-var tr_r: float = 80.0
-var tr_mult: float = 0.7
+var tr_r: float = YUPOK_R
+var tr_mult: float = YUPOK_MULT
 var tr_hp_bonus: bool = true
 var tr_step: float = 0.20            # boss / elite: one pop per this share of max HP lost
-var tr_pop_mult: float = 1.5
+var tr_pop_mult: float = POP_MULT
 var _refund_left: float = AWAKE_REFUND_CAP
 var tr_knock: float = 120.0
 var _pop_k: float = 1.0              # 더 큰 폭발: × the radius and the damage
@@ -329,9 +341,9 @@ var pw_on: bool = false
 var pw_k: float = 1.0                # 센 화약: × the damage of the powder
 var pw_rk: float = 1.0               # ... and × the radius of a 대폭발
 var pw_auto: bool = false            # legacy: five stacks detonate by themselves, no partial 점화
-var pw_per_stack: float = 0.2
+var pw_per_stack: float = IGNITE_MULT
 var pw_big_r: float = 90.0
-var pw_big_mult: float = 1.5
+var pw_big_mult: float = BIG_MULT
 var pw_big_launch: float = 60.0
 
 var _acts: Array[Dictionary] = []
@@ -381,6 +393,8 @@ func _init() -> void:
 	run_style = RUN_P
 	moves = {&"start": [M_START, 0.3], &"stop": [M_STOP, 0.66], &"turn": [M_TURN, 0.36], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.6, "accel": 0.95, "stop": 0.85}
+	awake_gain = {"max_hp": 37.5, "atk": 0.20, "aspd": 0.10, "area": 0.15}
+	awake_heal = 0.3
 	awaken_name = "유령선장"
 	awaken_title = "해적 각성"            # small label over the name (job.gd convention: "닌자 각성")
 	awaken_tagline = "화약통 뒤에 유령선이 포격한다. 폭발마다 스킬이 빨리 돌아온다."
@@ -568,29 +582,47 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 	out[Rig.ELBOW_B] = 28.0 + 14.0 * roll
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("칼 세 번, 총 한 발", "맞은 적에게 화약이 하나씩 묻는다. 총이나 폭발에 맞으면 묻은 화약이 터진다.",
+			[["첫째 베기", B_MULT[0], "b1"], ["둘째 베기", B_MULT[1], "b2"], ["내려찍기", B_MULT[2], "b3"], ["총알과 폭발", "%s + %s" % [pct(B_MULT[3]), pct(BLAST_MULT)], "b4"]],
+			[["칼이 닿는 거리", share(S_REACH[0])], ["총이 닿는 거리", share(S4_RANGE)], ["화약 하나가 터지면", pct(IGNITE_MULT)], ["화약 %d개가 터지면" % POWDER_MAX, pct(BIG_MULT)]]),
+		fact("특성", "이어 터지기", "쓰러진 적이 터져 옆의 적을 친다. 거기에 쓰러진 적도 또 터진다. 정예와 보스는 체력이 깎일 때 터진다.",
+			[["터지는 피해", pct(YUPOK_MULT), "t_pop"], ["거기에 더해", "쓰러진 적 체력의 %s (최대 %s)" % [pct(YUPOK_HP_FRAC), pct(YUPOK_BONUS_CAP)]], ["터지는 넓이", share(YUPOK_R)], ["정예와 보스", pct(POP_MULT)]]),
+		fact("스킬", skill_label, "화약통을 적이 모인 곳에 차 넣고 총으로 쏘아 터뜨린다. 넓게 띄우고 밀어낸다.",
+			[["한 적에게", pct(KEG_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["터지는 넓이", share(KEG_R)], ["차는 거리", share(KEG_RANGE)]]),
+		fact("각성", awaken_name, "총알이 세 갈래로 나가고, 화약통 뒤에 유령선이 대포를 쏜다. 적이 터질 때마다 스킬이 빨리 찬다.",
+			gain_nums(awake_gain, awake_heal) + [["내려찍기의 충격", "+" + pct(WAVE_MULT)], ["이어 터지는 피해", pct(YUPOK_MULT_AWAKE)], ["화약통", pct(KEG_MULT_AWAKE)], ["대포 %d발" % SHELL_OFFSETS.size(), "한 발에 " + pct(SHELL_MULT)],
+			["쿨타임", sec(AWAKE_CD), "a_cd"], ["터질 때마다", "쿨타임 -%s (최대 %s)" % [sec(AWAKE_REFUND), sec(AWAKE_REFUND_CAP)]]]),
+		fact("강점", "", "떼로 몰려온 적에게 세다. 하나가 터지면 줄줄이 이어 터진다."),
+		fact("약점", "", "칼이 짧다. 보스처럼 혼자 남은 적에게는 이어 터질 것이 없다."),
+	]
+
+
 func card_lines() -> Array[String]:
-	return ["평타: 칼로 세 번 베고 총을 쏜다. 화약이 묻는다", "특성 · 이어 터지기: 쓰러진 적이 터지고, 옆으로 이어진다", "스킬 · 화약통 폭파: 넓게 420%, 띄운다. 쿨타임 9초"]
+	return ["평타: 칼로 세 번 베고 총을 쏜다. 화약이 묻는다", "특성 · 이어 터지기: 쓰러진 적이 터지고, 옆으로 이어진다", "스킬 · 화약통 폭파: 넓게 %s, 띄운다. 쿨타임 %s" % [pct(KEG_MULT), sec(skill_cd)]]
 
 
 func awaken_lines() -> Array[String]:
-	return ["내려찍으면 땅이 울리고, 총알이 세 갈래로 나간다", "화약통이 터진 뒤 유령선이 대포 5발을 쏜다", "더 넓고 세게 터진다. 터지면 쿨타임 -0.4초(최대 -2.4초)"]
+	return ["내려찍으면 땅이 울리고, 총알이 세 갈래로 나간다", "화약통이 터진 뒤 유령선이 대포 5발을 쏜다", "더 넓고 세게 터진다. 터지면 쿨타임 -%s(최대 -%s)" % [sec(AWAKE_REFUND), sec(AWAKE_REFUND_CAP)]]
 
 
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"yupok", "kind": "trait", "name": "터지는 적", "desc": "쓰러진 적이 터진다. 공격력 50%",
+			"id": &"yupok", "kind": "trait", "name": "터지는 적", "desc": "쓰러진 적이 터진다. 공격력 %s" % pct(LEG_YUPOK),
 			"detail": "0.15초 뒤 화면 폭의 1/9쯤 안에 피해를 준다. 거기에 쓰러진 적도 터진다. 정예와 보스는 체력이 깎여 터질 때 공격력 100%다.",
 			"apply": func(p: Player) -> void: _legacy_trait(p),
 		},
 		{
-			"id": &"powder", "kind": "basic", "name": "화약 묻히기", "desc": "평타가 다섯 번 맞은 적은 터진다. 100%",
-			"detail": "그 적과 화면 폭의 1/7쯤 안의 적이 공격력 100% 피해를 받고 뜬다.",
+			"id": &"powder", "kind": "basic", "name": "화약 묻히기", "desc": "평타가 다섯 번 맞은 적은 터진다. %s" % pct(LEG_POWDER),
+			"detail": "그 적과 화면 폭의 1/7쯤 안의 적이 공격력 %s 피해를 받고 뜬다." % pct(LEG_POWDER),
 			"apply": func(p: Player) -> void: _legacy_powder(p),
 		},
 		{
-			"id": &"keg", "kind": "skill", "name": "화약통", "desc": "화약통을 던진다. 넓게 300%, 쿨타임 12초",
-			"detail": "화면 폭의 절반 안의 가장 가까운 적에게 던지고, 없으면 앞으로 던진다. 떨어지고 0.4초 뒤 화면 폭의 1/5쯤 안을 터뜨려 띄우고 밀어낸다.",
+			"id": &"keg", "kind": "skill", "name": "화약통", "desc": "화약통을 던진다. 넓게 %s, 쿨타임 %s" % [pct(SUB_MULT), sec(SUB_CD)],
+			"detail": "화면 폭의 절반 안의 가장 가까운 적에게 던지고, 없으면 앞으로 던진다. 떨어지고 %s 뒤 화면 폭의 1/5쯤 안을 터뜨려 띄우고 밀어낸다." % sec(SUB_FUSE),
 			"apply": func(p: Player) -> void: _legacy_keg(p),
 		},
 	]
@@ -786,7 +818,7 @@ func _s1_swing(p: Player) -> void:
 
 
 func _s1_strike(p: Player) -> void:
-	var h := Hit.make(&"basic", 0.8, &"blade").with_tag(&"pirate_s1").with_knock(60.0)
+	var h := Hit.make(&"basic", B_MULT[0], &"blade").with_tag(&"pirate_s1").with_knock(60.0)
 	var n := p.melee(h, S_REACH[0], S_HALF[0])
 	if n > 0:
 		_stop_basic(p, S_STOP[0])
@@ -799,7 +831,7 @@ func _s2_swing(p: Player) -> void:
 
 
 func _s2_strike(p: Player) -> void:
-	var h := Hit.make(&"basic", 0.8, &"blade").with_tag(&"pirate_s2").with_knock(30.0, 40.0)
+	var h := Hit.make(&"basic", B_MULT[1], &"blade").with_tag(&"pirate_s2").with_knock(30.0, 40.0)
 	var n := p.melee(h, S_REACH[1], S_HALF[1])
 	if n > 0:
 		_stop_basic(p, S_STOP[1])
@@ -814,7 +846,7 @@ func _s3_swing(p: Player) -> void:
 func _s3_strike(p: Player) -> void:
 	p.pop_squash(1.08, 0.92)
 	var reach := S_REACH[2] * p.area()
-	var h := Hit.make(&"basic", 1.1, &"blade_heavy").with_tag(&"pirate_s3").with_knock(40.0, 14.0)
+	var h := Hit.make(&"basic", B_MULT[2], &"blade_heavy").with_tag(&"pirate_s3").with_knock(40.0, 14.0)
 	var n := p.melee(h, S_REACH[2], S_HALF[2])
 	_fx_s3_slam(p, p.position + p.aim * reach * 0.72, p.aim, n)
 	if n > 0:
@@ -833,7 +865,7 @@ func _s3_wave(p: Player, from: Vector2, dir: Vector2, sid: int) -> void:
 		return
 	var to := from + dir * WAVE_LEN
 	var half := WAVE_HALF * p.area()
-	var h := Hit.make(&"basic", 0.5, &"light").with_tag(&"pirate_s3_wave").with_knock(30.0, 10.0)
+	var h := Hit.make(&"basic", WAVE_MULT, &"light").with_tag(&"pirate_s3_wave").with_knock(30.0, 10.0)
 	h.swing_id = sid
 	h.melee = false
 	h.dir = dir
@@ -927,7 +959,7 @@ func _s4_fire(p: Player, sid: int, k: float) -> void:
 			shot_seen[eid] = true
 			if first == null:
 				first = e
-			var h := Hit.make(&"basic", 0.9 * k, &"shot").with_tag(&"pirate_s4").with_knock(40.0)
+			var h := Hit.make(&"basic", B_MULT[3] * k, &"shot").with_tag(&"pirate_s4").with_knock(40.0)
 			h.swing_id = sid
 			h.melee = false
 			h.dir = dir
@@ -943,7 +975,7 @@ func _s4_fire(p: Player, sid: int, k: float) -> void:
 			if not blast_seen.has(e.get_instance_id()):    # … one blast per enemy per S4
 				blast_seen[e.get_instance_id()] = true
 				targets.append(e)
-		var hb := Hit.make(&"basic", 0.6 * k, &"blast").with_tag(&"pirate_s4_blast").with_knock(240.0).as_explosion()
+		var hb := Hit.make(&"basic", BLAST_MULT * k, &"blast").with_tag(&"pirate_s4_blast").with_knock(240.0).as_explosion()
 		hb.swing_id = sid
 		hb.origin = c
 		var nb := G.world.strike_list(targets, hb)         # … then the blast, which ignites it
@@ -1230,33 +1262,33 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"twin_keg", "name": "화약통 두 개", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
-			"desc": "화약통을 하나 더 찬다. 피해는 70%",
-			"detail": "0.16초 뒤에 터진다. 내게서 화면 폭의 2/3쯤 안, 첫 통과 화면 폭의 1/4 넘게 떨어진 가장 큰 무리로 간다. 없으면 바로 옆에 떨어진다. 두 통에 다 맞을 수도 있다.",
+			"desc": "화약통을 하나 더 찬다. 피해는 %s" % pct(TR_KEG2),
+			"detail": "%s 뒤에 터진다. 내게서 화면 폭의 2/3쯤 안, 첫 통과 화면 폭의 1/4 넘게 떨어진 가장 큰 무리로 간다. 없으면 바로 옆에 떨어진다. 두 통에 다 맞을 수도 있다." % sec(TR_KEG2_GAP),
 		},
 		{
 			"id": &"double_shot", "name": "두 발 쏘기", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
-			"desc": "총을 두 번 쏜다. 둘째 발은 피해 80%",
-			"detail": "네 번째 평타다. 총알과 폭발 모두 80%이고 화약도 묻힌다. 첫 적이 쓰러졌으면 화면 폭의 절반쯤 안의 가장 가까운 적을 쏜다.",
+			"desc": "총을 두 번 쏜다. 둘째 발은 피해 %s" % pct(TR_SHOT2),
+			"detail": "네 번째 평타다. 총알과 폭발 모두 %s이고 화약도 묻힌다. 첫 적이 쓰러졌으면 화면 폭의 절반쯤 안의 가장 가까운 적을 쏜다." % pct(TR_SHOT2),
 		},
 		{
 			"id": &"strong_powder", "name": "센 화약", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
-			"desc": "적에게 묻힌 화약이 2배로 세게 터진다",
-			"detail": "작은 폭발은 화약 하나에 공격력 20%에서 40%로, 화약 5개의 대폭발은 150%에서 300%로 는다. 대폭발은 30% 더 넓다.",
+			"desc": "적에게 묻힌 화약이 %s배로 세게 터진다" % num(TR_POWDER),
+			"detail": "작은 폭발은 화약 하나에 공격력 %s에서 %s로, 화약 %s개의 대폭발은 %s에서 %s로 는다. 대폭발은 %s 더 넓다." % [pct(IGNITE_MULT), pct(IGNITE_MULT * TR_POWDER), str(POWDER_MAX), pct(BIG_MULT), pct(BIG_MULT * TR_POWDER), pct(TR_POWDER_R - 1.0)],
 		},
 		{
 			"id": &"wide_pop", "name": "더 큰 폭발", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "쓰러진 적이 40% 더 넓고 세게 터진다",
-			"detail": "공격력 70%가 98%로, 각성 뒤에는 100%가 140%로 는다. 정예와 보스가 체력이 깎여 터질 때는 150%가 210%로 는다.",
+			"desc": "쓰러진 적이 %s 더 넓고 세게 터진다" % [pct(TR_POP - 1.0)],
+			"detail": "공격력 %s가 %s로, 각성 뒤에는 %s가 %s로 는다. 정예와 보스가 체력이 깎여 터질 때는 %s가 %s로 는다." % [pct(YUPOK_MULT), pct(YUPOK_MULT * TR_POP), pct(YUPOK_MULT_AWAKE), pct(YUPOK_MULT_AWAKE * TR_POP), pct(POP_MULT), pct(POP_MULT * TR_POP)],
 		},
 		{
 			"id": &"steady", "name": "버티며 쏘기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "내려찍고 쏘는 동안 받는 피해 -40%",
+			"desc": "내려찍고 쏘는 동안 받는 피해 -%s" % pct(TR_STEADY),
 			"detail": "세 번째 내려찍기와 네 번째 사격을 시작할 때부터 끝날 때까지다.",
 		},
 		{
 			"id": &"rum", "name": "터뜨리고 회복", "group": "방", "build": "생존", "rarity": Rarity.EPIC,
-			"desc": "화약통에 맞은 적마다 체력 0.6% 회복",
-			"detail": "한 명마다 최대 체력의 0.6%가 찬다. 통이 둘이면 두 통에 맞은 적을 합쳐 센다. 흡혈과 한도를 함께 쓴다.",
+			"desc": "화약통에 맞은 적마다 체력 %s 회복" % pct(TR_RUM),
+			"detail": "한 명마다 최대 체력의 %s가 찬다. 통이 둘이면 두 통에 맞은 적을 합쳐 센다. 흡혈과 한도를 함께 쓴다." % pct(TR_RUM),
 		},
 		{
 			"id": &"bait_keg", "name": "끌어오는 화약통", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
@@ -1265,8 +1297,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"blast_run", "name": "터지면 빨라지기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
-			"desc": "적이나 화약통이 터지면 이동 속도 +30%",
-			"detail": "쓰러진 적, 정예와 보스, 대폭발, 화약통이 터질 때 2초 동안 빨라진다.",
+			"desc": "적이나 화약통이 터지면 이동 속도 +%s" % pct(TR_RUSH),
+			"detail": "쓰러진 적, 정예와 보스, 대폭발, 화약통이 터질 때 %s 동안 빨라진다." % sec(TR_RUSH_TIME),
 		},
 	]
 
@@ -1302,16 +1334,10 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look = 1.0
-	var s := p.stats
-	s.add_base(&"max_hp", float(s.base[&"max_hp"]) * 0.25)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
-	s.add_base(&"aspd", 0.1)
-	s.add_base(&"area", 0.15)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.30, false)
+	gain(p, awake_gain, awake_heal)
 	skill_label = "일제 포격"
 	skill_icon = &"pirate_broadside"
-	skill_cd = 8.0
+	skill_cd = AWAKE_CD
 	p.cd_skill.reset()
 
 
@@ -1416,7 +1442,7 @@ func _legacy_trait(p: Player) -> void:
 	_bind_legacy(p)
 	tr_on = true
 	tr_r = 70.0
-	tr_mult = 0.5
+	tr_mult = LEG_YUPOK
 	tr_hp_bonus = false
 	tr_step = 0.25
 	tr_pop_mult = 1.0
@@ -1431,7 +1457,7 @@ func _legacy_powder(p: Player) -> void:
 	pw_auto = true
 	pw_per_stack = 0.0
 	pw_big_r = 80.0
-	pw_big_mult = 1.0
+	pw_big_mult = LEG_POWDER
 	pw_big_launch = 40.0
 	p.on(&"basic_hit", _on_basic_hit, &"legacy")
 
@@ -1453,7 +1479,7 @@ func _legacy_keg(p: Player) -> void:
 		"aim": "keep", "aim_pose": 0.0, "cancel": 0.85, "on_start": _sub_start, "on_end": _sub_end,
 		"events": [{"t": rel, "fn": _sub_release}],
 	}
-	p.set_sub_skill("화약통", 12.0, _sub_cast, &"sub_keg")
+	p.set_sub_skill("화약통", SUB_CD, _sub_cast, &"sub_keg")
 
 
 func _sub_cast(_p: Player) -> Dictionary:

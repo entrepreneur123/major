@@ -3,9 +3,10 @@ extends "res://src/test/job_kit.gd"
 ## above it, every card with it, without it and with its condition off, the awakened numbers, and the three
 ## legacies on another main job. Run with  --tool=axe_check --job=axe  (the rest as in job_kit.gd).
 
+const A := preload("res://src/jobs/axe.gd")
 const LIFE := 10000.0             # one of his blows takes under 1 % of it
-const CHOP := 1.35
-const FLAT := 1.15
+const CHOP: float = A.MULT[0]
+const FLAT: float = A.MULT[1]
 
 
 func job_id() -> StringName:
@@ -192,13 +193,13 @@ func _ring() -> void:
 
 func _elite() -> void:
 	fresh(["elite"])
-	yes("elite", "an elite at 8.05 % falls", await falls(0.0805, true))
+	yes("elite", "an elite just above its line falls", await falls(A.TR_ELITE + 0.0005, true))
 	fresh(["elite"])
-	yes("elite", "an elite at 9 % stands", not await falls(0.09, true))
+	yes("elite", "an elite a little above it stands", not await falls(A.TR_ELITE + 0.01, true))
 	fresh(["elite"])
 	yes("elite", "a boss at 3 % stands", not await falls(0.03, true, true))
 	fresh(["elite"])
-	yes("elite", "the leader of a boss round at 8.05 % stands", not await falls(0.0805, false, false, 0, true))
+	yes("elite", "the leader of a boss round at the same stands", not await falls(A.TR_ELITE + 0.0005, false, false, 0, true))
 	fresh(["elite"])
 	yes("elite", "and at 3 % too", not await falls(0.03, false, false, 0, true))
 	fresh(["elite"])
@@ -263,18 +264,18 @@ func _weak() -> void:
 	for on: bool in [false, true]:
 		fresh(["weak"] if on else [])
 		await falls(0.49)
-		check("weak", "basic at 49 %%, %s" % ("with it" if on else "without"), CHOP * (1.15 if on else 1.0), dealt(&"axe_1"), 0.02)
+		check("weak", "basic at 49 %%, %s" % ("with it" if on else "without"), CHOP * (1.0 + A.TR_WEAK if on else 1.0), dealt(&"axe_1"), 0.02)
 	fresh(["weak"])
 	await falls(0.6)
 	check("weak", "basic at 60 %", CHOP, dealt(&"axe_1"), 0.02)
 	fresh(["weak"])
 	await falls(0.49, false, true)
-	check("weak", "a boss at 49 %", CHOP * 1.15, dealt(&"axe_1"), 0.02)
+	check("weak", "a boss at 49 %", CHOP * (1.0 + A.TR_WEAK), dealt(&"axe_1"), 0.02)
 	fresh(["weak"])
 	worn(0.49, HOME + Vector2(150.0, 0.0))
 	await cast()
 	await run(0.7)
-	check("weak", "the skill at 49 %", 3.8 * 1.15, dealt(&"axe_slam"), 0.02)
+	check("weak", "the skill at 49 %", 3.8 * (1.0 + A.TR_WEAK), dealt(&"axe_slam"), 0.02)
 
 
 # --- awakened ------------------------------------------------------------------------------------------------------------------
@@ -294,7 +295,7 @@ func _woken() -> void:
 	await cast()
 	await run(1.5)
 	check("woken", "three slams on the same enemy", 3.0, float(count(&"axe_slam")))
-	check("woken", "240 % each", 7.2, dealt(&"axe_slam", true), 0.02)
+	check("woken", "what each does", A.SK3_MULT * 3.0, dealt(&"axe_slam", true), 0.02)
 	fresh([], true)
 	await cast()
 	await run(1.6)
@@ -347,7 +348,7 @@ func _leg_slam() -> void:
 	post(HOME + Vector2(150.0, 0.0))
 	await cast(&"sub")
 	await run(0.7)
-	check("leg_slam", "280 %", 2.8, dealt(&"axe_sub_slam", true), 0.02)
+	check("leg_slam", "x attack", A.LEG_SK_MULT, dealt(&"axe_sub_slam", true), 0.02)
 	await finish()
 	check("leg_slam", "cooldown", 12.0, p.cd_sub.total, 0.02)
 	fresh(["legacy:axe:slam"], false, StringName(host))

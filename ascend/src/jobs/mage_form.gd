@@ -25,6 +25,7 @@ var accent_b: Color = Pal.MAGE_B      # its pale sibling: flat cores only, never
 var skill_label: String = ""          # the awakened skill's NAME
 var skill_icon: StringName = &""      # ... and its picture (src/ui/skill_icons.gd)
 var skill_cd: float = 8.0
+var gain: Dictionary = {"atk": 0.20, "aspd": 0.10}        # what it adds to his stats (as Job.awake_gain)
 var heal: float = 0.35                # share of max health given back once (0.30 - 0.40)
 var bolt_speed: float = 1.0           # × the mage's bolt speed
 var bolt_turn: float = 1.0            # × how hard a bolt bends toward its target
@@ -44,12 +45,14 @@ func setup(base_stance: PackedFloat32Array) -> void:
 	stance = base_stance
 
 
-## The element's own base-stat bumps (same range as the other jobs' awaken(): pirate max_hp +25 %,
-## atk +20 %, aspd +0.1, area +0.15). mage.gd then heals `heal`, swaps the skill and resets its cooldown.
+## The element's own base-stat bumps (`gain`). mage.gd then heals `heal`, swaps the skill and resets its cooldown.
 func awaken_stats(p: Player) -> void:
-	var s := p.stats
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
-	s.add_base(&"aspd", 0.10)
+	Job.add_gain(p, gain)
+
+
+## What this element does, as rows [label, value] for the mage's facts() (made of its constants, see job.gd).
+func facts() -> Array:
+	return []
 
 
 ## Every world step while the form is awake (damage over time, timers). No allocations.

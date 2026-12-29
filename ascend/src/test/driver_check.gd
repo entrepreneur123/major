@@ -245,7 +245,7 @@ func _car() -> void:
 	yes("car", "and it can again afterwards", not p.is_invuln())
 	yes("car", "%.2f s in all" % (G.t - t0), G.t - t0 < 1.3)
 	check("car", "he drove this far", 430.0, from.distance_to(p.position), 0.03)
-	check("car", "x attack", 3.0, dealt(&"driver_car"))
+	check("car", "x attack", D.SK_MULT, dealt(&"driver_car"))
 	check("car", "bodies on the way, once each", 4.0, float(count(&"driver_car")))
 	yes("car", "nobody off the way", hits.filter(func(h: Dictionary) -> bool: return h.e == off).is_empty())
 	check("car", "he gets out in gear", 5.0, float(gear()))
@@ -300,7 +300,7 @@ func _racer() -> void:
 	var at := p.position
 	await cast()
 	await finish()
-	check("racer", "x attack, each way", 2.6, dealt(&"driver_car"))
+	check("racer", "x attack, each way", D.SK2_MULT, dealt(&"driver_car"))
 	check("racer", "three bodies, there and back", 6.0, float(count(&"driver_car")))
 	check("racer", "he is back where he was", 0.0, at.distance_to(p.position) / 100.0, 0.05)
 	check("racer", "he gets out in gear", 5.0, float(gear()))
@@ -322,7 +322,7 @@ func _start() -> void:
 	for with: bool in [false, true]:
 		fresh(["start"] if with else [])
 		p.emit1(&"stage_start", 6)
-		check("start", "gear when the round starts%s" % ("" if with else ", without the card"), 3.0 if with else 0.0, float(gear()))
+		check("start", "gear when the round starts%s" % ("" if with else ", without the card"), float(D.TR_START) if with else 0.0, float(gear()))
 	geared(5)
 	p.emit1(&"stage_start", 7)
 	check("start", "already in fifth: he keeps it", 5.0, float(gear()))
@@ -333,17 +333,21 @@ func _start() -> void:
 	await run(2.5)
 	p.input_locked = false
 	await run(0.05)
-	check("start", "gear when he may move, 2.5 s later", 3.0, float(gear()))
+	check("start", "gear when he may move, 2.5 s later", float(D.TR_START), float(gear()))
+	check("start", "his arms are quicker, x", 1.0 + D.TR_START_ASPD, p.stats.get_stat(&"aspd") / p.stats.base[&"aspd"])
 	check("start", "standing on: seconds to the first one lost", D.GEAR_HOLD + D.GEAR_DOWN, 0.05 + await until_shift(4.0), 0.12)
+	await run(D.TR_START_T - 1.0)
+	check("start", "... and no longer when that time is over, x", 1.0, p.stats.get_stat(&"aspd") / p.stats.base[&"aspd"])
 
 
 func _keep() -> void:
 	for with: bool in [false, true]:
 		fresh(["keep"] if with else [])
 		geared(5)
-		await until_shift(4.0)
-		var t := await until_shift(4.0)
-		check("keep", "standing: seconds for one gear%s" % ("" if with else ", without the card"), 1.0 if with else 0.5, t, 0.05)
+		await run(D.GEAR_HOLD + D.GEAR_DOWN * 2.0 + 0.1)
+		check("keep", "gear after standing for a while%s" % ("" if with else ", without the card"), 5.0 if with else 3.0, float(gear()))
+		geared(4)
+		check("keep", "all he does in fourth gear%s, x" % ("" if with else ", without the card"), 1.0 + 4.0 * (D.TR_KEEP if with else D.GEAR_DMG), p.stats.get_stat(&"dmg_mul"))
 
 
 func _firm() -> void:
@@ -352,20 +356,21 @@ func _firm() -> void:
 		geared(5)
 		var lost := struck(10.0)
 		check("firm", "gear after a hit%s" % ("" if with else ", without the card"), 5.0 if with else 4.0, float(gear()))
-		yes("firm", "the hit itself still hurts", lost > 0.0)
+		geared(4)
+		check("firm", "what a blow does at full speed%s, x" % ("" if with else ", without the card"), 1.0 - D.TR_FIRM if with else 1.0, lost / struck(10.0))
 
 
 func _six() -> void:
 	fresh(["six"])
 	var move0 := p.stats.get_stat(&"move")
-	await walk(4.4)
-	check("six", "top gear", 6.0, float(gear()))
-	check("six", "moving, x", 1.18, p.stats.get_stat(&"move") / move0)
+	await walk(D.GEAR_UP * float(D.GEAR_TOP + D.TR_SIX) + 0.2)
+	check("six", "top gear", float(D.GEAR_TOP + D.TR_SIX), float(gear()))
+	check("six", "moving, x", 1.0 + D.GEAR_MOVE * float(D.GEAR_TOP + D.TR_SIX), p.stats.get_stat(&"move") / move0)
 	post(HOME + Vector2(80.0, 0.0))
-	geared(6)
+	geared(D.GEAR_TOP + D.TR_SIX)
 	hits.clear()
 	await swing(0)
-	check("six", "first basic, x attack", D.MULT[0] * 1.3, dealt(&"driver_1"))
+	check("six", "first basic, x attack", D.MULT[0] * (1.0 + D.GEAR_DMG * float(D.GEAR_TOP + D.TR_SIX)), dealt(&"driver_1"))
 
 
 func _roll() -> void:
@@ -381,19 +386,19 @@ func _slow() -> void:
 		await cast()
 		while count(&"driver_car") == 0 and p.acting():
 			await run(0.016)
-		check("slow", "speed of the one run over%s, x" % ("" if with else ", without the card"), 0.6 if with else 1.0, e.speed_mul())
+		check("slow", "speed of the one run over%s, x" % ("" if with else ", without the card"), 1.0 - D.TR_SLOW if with else 1.0, e.speed_mul())
 		if with:
-			await run(1.85)
-			check("slow", "1.85 s later", 0.6, e.speed_mul())
+			await run(D.TR_SLOW_T - 0.15)
+			check("slow", "shortly before its end", 1.0 - D.TR_SLOW, e.speed_mul())
 			await run(0.3)
-			check("slow", "2.15 s later", 1.0, e.speed_mul())
+			check("slow", "shortly after it", 1.0, e.speed_mul())
 	fresh(["slow"])
 	var boss := post(HOME + Vector2(110.0, 0.0))
 	boss.is_boss = true
 	await cast()
 	while count(&"driver_car") == 0 and p.acting():
 		await run(0.016)
-	check("slow", "speed of a boss run over, x", 0.8, boss.speed_mul())
+	check("slow", "speed of a boss run over, x", 1.0 - D.TR_SLOW_BOSS, boss.speed_mul())
 	fresh(["slow"])
 	var f := post(HOME + Vector2(80.0, 0.0))
 	await swing(0)
@@ -419,7 +424,7 @@ func _wide() -> void:
 
 func _refund() -> void:
 	for with: bool in [false, true]:
-		for n: int in [3, 4]:
+		for n: int in [D.TR_EVERY - 1, D.TR_EVERY]:
 			fresh(["refund"] if with else [])
 			for i in n:
 				post(HOME + Vector2(70.0 + 80.0 * float(i), 0.0))
@@ -427,9 +432,9 @@ func _refund() -> void:
 			var t0 := G.t
 			var left0 := p.cd_skill.left()
 			await finish()
-			check("refund", "%d run over%s: seconds taken off" % [n, "" if with else ", without the card"], 1.0 if with and n == 4 else 0.0,
+			check("refund", "%d run over%s: seconds taken off" % [n, "" if with else ", without the card"], D.TR_REFUND if with and n == D.TR_EVERY else 0.0,
 				left0 - (G.t - t0) - p.cd_skill.left(), 0.03)
-			if with and n == 3:
+			if with and n < D.TR_EVERY:
 				# the count goes on in the next drive
 				p.position = HOME
 				p.cd_skill.reset()
@@ -437,7 +442,7 @@ func _refund() -> void:
 				t0 = G.t
 				left0 = p.cd_skill.left()
 				await finish()
-				check("refund", "three more in the next drive: seconds taken off", 1.0, left0 - (G.t - t0) - p.cd_skill.left(), 0.03)
+				check("refund", "as many more in the next drive: seconds taken off", D.TR_REFUND, left0 - (G.t - t0) - p.cd_skill.left(), 0.03)
 
 
 # --- handed down -------------------------------------------------------------------------------------------------------------
@@ -495,7 +500,7 @@ func _leg_car() -> void:
 	await cast(&"sub")
 	check("leg_car", "cooldown", 13.0, p.cd_sub.left() + 0.03, 0.02)
 	await finish()
-	check("leg_car", "x attack", 2.2, dealt(&"driver_sub_car"))
+	check("leg_car", "x attack", D.LEG_SK_MULT, dealt(&"driver_sub_car"))
 	check("leg_car", "bodies on the way, once each", 3.0, float(count(&"driver_sub_car")))
 	check("leg_car", "no gears without that card: damage, x", 1.0, p.stats.get_stat(&"dmg_mul"))
 	fresh(["legacy:driver:gear", "legacy:driver:car"], false, StringName(host))

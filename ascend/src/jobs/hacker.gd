@@ -48,7 +48,7 @@ const B_FROM: Array[Vector2] = [Vector2(43.0, -54.0), Vector2(36.0, -72.0), Vect
 ## the two of a double click almost straight.
 const B_BOW: Array[float] = [46.0, -62.0, 14.0, -14.0]
 const WIN_R := 120.0                 # the window a double click opens
-const WIN_MULT := 1.0
+const WIN_MULT := 1.25
 const B3_KNOCK := 16.0
 # ---- trait: 바이러스 ------------------------------------------------------------------------------------------------
 const V_MAX := 5
@@ -60,13 +60,13 @@ const V_JUMP_R := 330.0
 const SK_LEN := 56.0                 # frames
 const SK_T := 26.0
 const SK_OPEN := 6.0
-const SK_MULT := 1.2
+const SK_MULT := 1.5
 const SK_PER := 0.4
 const SK_STOP := 1.5
 const SK_FEW := 3                    # with nobody infected: this many of the nearest
 # ---- awakened ------------------------------------------------------------------------------------------------------
 const AW_STOP := 2.2
-const AW_BURST := 0.9
+const AW_BURST := 1.2
 const AW_BURST_R := 92.0
 const AW_SIDE := 0.45
 const CINE_MULT := 3.0
@@ -88,7 +88,7 @@ const LEG_EVERY := 3
 const LEG_MULT := 0.6
 const LEG_RANGE := 460.0
 const LEG_SK_CD := 12.0
-const LEG_SK_MULT := 1.8
+const LEG_SK_MULT := 2.6
 const LEG_SK_STOP := 1.0
 const LEG_SK_N := 5
 const LEG_SK_LEN := 46.0
@@ -371,7 +371,7 @@ func _init() -> void:
 	tags = "원거리 / 바이러스 / 여럿"
 	tagline = "바이러스를 옮기고, 한꺼번에 꺼 버린다."
 	glyph = "해"
-	base_stats = {"max_hp": 84.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 94.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}
 	skill_label = "강제 종료"
 	skill_icon = &"hacker_quit"
 	skill_cd = 9.0
@@ -382,6 +382,8 @@ func _init() -> void:
 	run_style = RUN_H
 	moves = {&"start": [M_START, 0.22], &"stop": [M_STOP, 0.62], &"turn": [M_TURN, 0.30], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.6, "accel": 1.0, "stop": 1.0}
+	awake_gain = {"max_hp": 45.0, "atk": 0.28, "aspd": 0.10}
+	awake_heal = 0.35
 	awaken_name = "관리자"
 	awaken_title = "해커 각성"
 	awaken_tagline = "화면이 하나 더 열리고, 갇힌 적은 터진다."
@@ -549,12 +551,28 @@ static func _level(out: PackedFloat32Array) -> void:
 	out[Rig.WEAPON_F] = LID - out[Rig.ARM_F] - out[Rig.ELBOW_F]
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("커서 쏘기", "커서가 적을 쫓아가 누른다. 세 번째는 두 번 누르고, 거기서 창이 열려 둘레의 적도 친다.",
+			[["첫째", B_MULT[0], "b1"], ["둘째", B_MULT[1], "b2"], ["두 번 누르기", "%s + %s" % [pct(B_MULT[2]), pct(B_MULT[3])], "b3"]], [["열린 창, 둘레의 적에게", pct(WIN_MULT)], ["닿는 거리", share(RANGE)]]),
+		fact("특성", "바이러스", "맞은 적에게 바이러스가 쌓여 모든 피해를 더 받는다. 그 적이 쓰러지면 옆의 적에게 옮는다.",
+			[["하나에 받는 피해", "+" + pct(V_DMG), "t_vuln"], ["쌓이는 수", "%d개까지" % V_MAX, "t_max"], ["옮는 적", "%d명" % V_JUMP], ["옮는 거리", share(V_JUMP_R)], ["남는 시간", sec(V_DUR)]]),
+		fact("스킬", skill_label, "바이러스에 걸린 적을 모두 멈춰 세우고 친다. 많이 쌓인 적일수록 아프다. 걸린 적이 없으면 가까운 %s 명." % cnt(SK_FEW),
+			[["기본 피해", pct(SK_MULT), "skill"], ["바이러스 하나마다", "+" + pct(SK_PER)], ["멈추는 시간", sec(SK_STOP)], ["쿨타임", sec(skill_cd), "cd"]]),
+		fact("각성", awaken_name, "화면이 하나 더 열려 커서가 하나씩 더 나간다. 멈춘 채 쓰러진 적은 터진다.",
+			gain_nums(awake_gain, awake_heal) + [["둘째 화면의 커서", pct(AW_SIDE)], ["멈추는 시간", sec(AW_STOP)], ["터지는 피해", pct(AW_BURST)], ["터지는 넓이", share(AW_BURST_R)]]),
+		fact("강점", "", "화면에 흩어진 적을 한꺼번에 멈춘다. 적이 많을수록 바이러스가 빨리 퍼진다."),
+		fact("약점", "", "몸이 약하다. 적이 하나뿐이면 옮길 곳이 없고, 처음 몇 초는 힘이 안 난다."),
+	]
+
+
 func card_lines() -> Array[String]:
-	return ["평타: 커서를 쏜다. 세 번째는 두 번 누르기", "특성 · 바이러스: 하나당 피해 +4%, 죽으면 옮는다", "스킬 · 강제 종료: 감염된 적을 모두 멈춘다"]
+	return ["평타: 커서를 쏜다. 세 번째는 두 번 누르기", "특성 · 바이러스: 하나당 피해 +%s, 죽으면 옮는다" % pct(V_DMG), "스킬 · 강제 종료: 감염된 적을 모두 멈춘다"]
 
 
 func awaken_lines() -> Array[String]:
-	return ["첫째, 둘째 평타에 커서가 하나씩 더 나간다", "강제 종료가 2.2초 동안 멈춰 세운다", "멈춘 채로 쓰러진 적은 터진다. 피해 90%"]
+	return ["첫째, 둘째 평타에 커서가 하나씩 더 나간다", "강제 종료가 %s 동안 멈춰 세운다" % sec(AW_STOP), "멈춘 채로 쓰러진 적은 터진다. 피해 %s" % pct(AW_BURST)]
 
 
 # --- 바이러스 -----------------------------------------------------------------------------------------------------------------
@@ -932,12 +950,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look_awake = true
-	var s := p.stats
-	s.add_base(&"max_hp", 20.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
-	s.add_base(&"aspd", 0.10)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.35, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 
 
@@ -1023,21 +1036,21 @@ func _cine_end(_p: Player, _interrupted: bool) -> void:
 func traits() -> Array[Dictionary]:
 	return [
 		{"id": &"spread", "name": "셋에게 옮기기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "바이러스가 적 3명에게 옮는다", "detail": "원래는 2명이다. 화면 폭의 절반쯤 안에서 가까운 적들이, 쓰러진 적이 가졌던 수만큼 바이러스를 받는다."},
+			"desc": "바이러스가 적 %s명에게 옮는다" % str(TR_JUMP), "detail": "원래는 %s명이다. 화면 폭의 절반쯤 안에서 가까운 적들이, 쓰러진 적이 가졌던 수만큼 바이러스를 받는다." % str(V_JUMP)},
 		{"id": &"more", "name": "바이러스 일곱", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "바이러스가 7개까지 쌓인다", "detail": "원래는 5개까지다. 하나마다 그 적에게 주는 피해는 4%, 강제 종료의 피해는 공격력의 40%만큼 늘어난다."},
+			"desc": "바이러스가 %s개까지 쌓인다" % str(TR_MAX), "detail": "원래는 %s개까지다. 하나마다 그 적에게 주는 피해는 %s, 강제 종료의 피해는 공격력의 %s만큼 늘어난다." % [str(V_MAX), pct(V_DMG), pct(SK_PER)]},
 		{"id": &"stop", "name": "오래 멈추기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "강제 종료가 0.6초 더 멈춰 세운다", "detail": "1.5초가 2.1초로, 각성 뒤에는 2.2초가 2.8초로 늘어난다. 정예도 똑같이 멈춘다."},
+			"desc": "강제 종료가 %s 더 멈춰 세운다" % sec(TR_STOP), "detail": "%s가 %s로, 각성 뒤에는 %s가 %s로 늘어난다. 정예도 똑같이 멈춘다." % [sec(SK_STOP), sec(SK_STOP + TR_STOP), sec(AW_STOP), sec(AW_STOP + TR_STOP)]},
 		{"id": &"double", "name": "두 배로 심기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "두 번 누르기가 바이러스를 2개씩 심는다", "detail": "세 번째 평타의 커서 둘이 각각 2개씩, 그때 열리는 창도 둘레의 적에게 2개씩 심는다."},
+			"desc": "두 번 누르기가 바이러스를 %s개씩 심는다" % str(TR_DOUBLE), "detail": "세 번째 평타의 커서 둘이 각각 %s개씩, 그때 열리는 창도 둘레의 적에게 %s개씩 심는다." % [str(TR_DOUBLE), str(TR_DOUBLE)]},
 		{"id": &"weak", "name": "힘 빠진 적", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "감염된 적이 주는 피해가 12% 준다", "detail": "보스도 약해지고, 이미 준비하던 공격도 약해진다."},
+			"desc": "감염된 적이 주는 피해가 %s 준다" % pct(TR_WEAK), "detail": "보스도 약해지고, 이미 준비하던 공격도 약해진다."},
 		{"id": &"haste", "name": "옮으면 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "바이러스가 옮을 때마다 스킬 쿨타임 -0.3초", "detail": "바이러스를 받은 적 한 명마다 센다. 두 명이면 0.6초, 특성 '셋에게 옮기기'가 있으면 0.9초까지 준다."},
+			"desc": "바이러스가 옮을 때마다 스킬 쿨타임 -%s" % sec(TR_CD), "detail": "바이러스를 받은 적 한 명마다 센다. 두 명이면 %s, 특성 '셋에게 옮기기'가 있으면 %s까지 준다." % [sec(TR_CD * V_JUMP), sec(TR_CD * TR_JUMP)]},
 		{"id": &"bounce", "name": "튕기는 커서", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "첫 번째 커서가 옆 적에게 튕긴다", "detail": "화면 폭의 1/3쯤 안의 가장 가까운 다른 적에게 간다. 피해는 절반이고 바이러스도 1개 심는다."},
 		{"id": &"run", "name": "끄고 달리기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
-			"desc": "강제 종료 뒤 2초 동안 20% 빨라진다", "detail": "강제 종료로 창을 닫는 순간부터 센다. 그 뒤 0.2초쯤은 아직 서 있다."},
+			"desc": "강제 종료 뒤 %s 동안 %s 빨라진다" % [sec(TR_RUN_T), pct(TR_RUN)], "detail": "강제 종료로 창을 닫는 순간부터 센다. 그 뒤 0.2초쯤은 아직 서 있다."},
 	]
 
 
@@ -1065,17 +1078,17 @@ func _tick_weak(p: Player) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"virus", "kind": "trait", "name": "바이러스", "desc": "평타가 바이러스를 심는다. 피해 +3%씩",
+			"id": &"virus", "kind": "trait", "name": "바이러스", "desc": "평타가 바이러스를 심는다. 피해 +%s씩" % pct(LEG_DMG),
 			"detail": "내가 주는 모든 피해가 늘어난다. 쓰러지면 화면 폭의 절반쯤 안에서 가장 가까운 적에게 모두 옮는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"virus"),
 		},
 		{
-			"id": &"cursor", "kind": "basic", "name": "커서 쏘기", "desc": "평타 3번마다 커서가 나간다. 60%",
+			"id": &"cursor", "kind": "basic", "name": "커서 쏘기", "desc": "평타 %s번마다 커서가 나간다. %s" % [str(LEG_EVERY), pct(LEG_MULT)],
 			"detail": "빗나간 평타도 센다. 화면 폭의 3/4쯤 안에서 가장 가까운 적 1명이 맞는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"cursor"),
 		},
 		{
-			"id": &"quit", "kind": "skill", "name": "강제 종료", "desc": "가까운 다섯을 1초 멈춘다. 180%",
+			"id": &"quit", "kind": "skill", "name": "강제 종료", "desc": "가까운 다섯을 %s 멈춘다. %s" % [sec(LEG_SK_STOP), pct(LEG_SK_MULT)],
 			"detail": "화면에 보이는 적 가운데 가까운 순서로 고른다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"quit"),
 		},

@@ -4,6 +4,7 @@ extends "res://src/test/job_kit.gd"
 ## straight of the awakened shower, from its start), left, left-skill (the same moves the other way round).
 
 
+const B := preload("res://src/jobs/boxer.gd")
 func job_id() -> StringName:
 	return &"boxer"
 
@@ -37,8 +38,8 @@ func _base() -> void:
 		await swing(i)
 	check("base", "one-two: blows", 2.0, float(count(&"boxer_1")))
 	check("base", "one-two: 55 % each", 1.1, dealt(&"boxer_1", true))
-	check("base", "the hook", 1.0, dealt(&"boxer_2", true))
-	check("base", "the uppercut", 1.4, dealt(&"boxer_3", true))
+	check("base", "the hook", B.MULT[1], dealt(&"boxer_2", true))
+	check("base", "the uppercut", B.MULT[2], dealt(&"boxer_3", true))
 	check("base", "... holds him, s", 0.4, float(hits[-1].stun))
 	yes("base", "the one-two is one swing", hits.size() == 4 and int(hits[0].sid) == int(hits[1].sid) and int(hits[1].sid) != int(hits[2].sid))
 
@@ -101,7 +102,7 @@ func _rain() -> void:
 	await finish()
 	print("KIT the whole of 주먹 소나기: %.2f s" % (G.t - t0))
 	check("rain", "blows", 10.0, float(count(&"boxer_rain")))
-	check("rain", "... 32 % each", 3.2, dealt(&"boxer_rain", true))
+	check("rain", "... all of it", B.RAIN_MULT * 10.0, dealt(&"boxer_rain", true))
 	var held := 9.0
 	for h in hits:
 		held = minf(held, float(h.stun)) if h.tag == &"boxer_rain" else held
@@ -165,23 +166,23 @@ func _great() -> void:
 func _t_more() -> void:
 	fresh(["more"])
 	fill(20)
-	check("more", "attack speed at the end", 1.42, aspd())
+	check("more", "attack speed at the end", 1.0 + B.COUNT_ASPD * float(B.TR_MORE), aspd())
 
 
 func _t_slow() -> void:
 	fresh(["slow"])
 	fill(10)
-	await run(2.4)
-	check("slow", "after 2.4 s", 1.3, aspd())
-	await run(0.3)
-	check("slow", "after 2.7 s: one less", 1.27, aspd())
-	await run(0.5)
-	check("slow", "half a second later: two", 1.24, aspd())
-	fill(1)
-	await run(2.4)
-	check("slow", "a blow in between: the time starts over", 1.27, aspd())
-	await run(5.2)
-	check("slow", "all of it gone in the end", 1.0, aspd())
+	await run(B.COUNT_KEEP + 5.0)
+	check("slow", "long after the last blow", 1.0 + B.COUNT_ASPD * float(B.COUNT_MAX), aspd())
+	p.job.call(&"_on_stage", 6)
+	check("slow", "the next stage begins with it", 1.0 + B.COUNT_ASPD * float(B.COUNT_MAX), aspd())
+	fresh()
+	fill(10)
+	await run(B.COUNT_KEEP + 0.2)
+	check("slow", "without the card it is gone", 1.0, aspd())
+	fill(10)
+	p.job.call(&"_on_stage", 6)
+	check("slow", "... and the next stage begins without it", 1.0, aspd())
 
 
 func _t_third() -> void:
@@ -193,15 +194,15 @@ func _t_third() -> void:
 			await swing(i)
 		await swing(0)
 		var k := 1.4 if on else 1.0
-		check("third", "blow 3 (%s)" % ("with" if on else "without"), 1.0 * k, dealt(&"boxer_2"))
-		check("third", "blow 4", 1.4, dealt(&"boxer_3"))
-		check("third", "blows 1, 2, 5 and 6", 0.55 * (3.0 + k), dealt(&"boxer_1", true))
+		check("third", "blow 3 (%s)" % ("with" if on else "without"), B.MULT[1] * k, dealt(&"boxer_2"))
+		check("third", "blow 4", B.MULT[2], dealt(&"boxer_3"))
+		check("third", "blows 1, 2, 5 and 6", B.MULT[0] * (3.0 + k), dealt(&"boxer_1", true))
 	fresh(["third"])
 	hold_hero = true
 	post(HOME + Vector2(110.0, 0.0))
 	await cast()
 	await finish()
-	check("third", "the shower: three of ten", 0.32 * (7.0 + 3.0 * 1.4), dealt(&"boxer_rain", true))
+	check("third", "the shower: three of ten", B.RAIN_MULT * (7.0 + 3.0 * 1.4), dealt(&"boxer_rain", true))
 
 
 func _t_guard() -> void:
@@ -211,11 +212,29 @@ func _t_guard() -> void:
 	var full := 40.0 * (1.0 - p.stats.get_stat(&"def"))
 	await cast()
 	await run(0.3)
-	check("guard", "a blow during the shower", full * 0.6, struck())
-	await run(0.85)
-	check("guard", "... while he draws back for the straight", full * 0.6, struck())
+	check("guard", "a blow during the shower, with health left: all of it", full, struck())
 	await finish()
-	check("guard", "... afterwards", full, struck())
+	p.hp = p.max_hp * 0.35 + full + 1.0
+	struck()
+	check("guard", "a blow that leaves a little more than 35 %: the next one hurts too", full, struck())
+	p.hp = p.max_hp * 0.35 + full - 1.0
+	struck()
+	await run(0.7)                        # (past the beat every blow gives him)
+	check("guard", "under 35 %: nothing hurts him", 0.0, struck_now())
+	await run(0.7)
+	check("guard", "... 1.4 s later still", 0.0, struck_now())
+	await run(0.2)
+	check("guard", "... 1.6 s later it is over", full, struck_now())
+	await run(9.5)
+	p.hp = p.max_hp * 0.3
+	struck()
+	await run(0.7)
+	check("guard", "within 12 s it does not come again", full, struck_now())
+	await run(1.0)
+	p.hp = p.max_hp * 0.3
+	struck()
+	await run(0.7)
+	check("guard", "after 12 s it does", 0.0, struck_now())
 
 
 func _t_air() -> void:
@@ -232,7 +251,7 @@ func _t_air() -> void:
 		while p.acting() and hits.is_empty():
 			e.z = 60.0
 			await run(0.016)
-		check("air", "a blow at one in the air (%s)" % ("with" if on else "without"), 0.55 * (1.2 if on else 1.0), dealt(&"boxer_1"))
+		check("air", "a blow at one in the air (%s)" % ("with" if on else "without"), B.MULT[0] * (1.0 + B.TR_AIR if on else 1.0), dealt(&"boxer_1"))
 
 
 func _t_counter() -> void:
@@ -242,15 +261,15 @@ func _t_counter() -> void:
 	struck()
 	await swing(1)
 	await swing(1)
-	check("counter", "the next basic after a blow, and the one after it", 1.6 + 1.0, dealt(&"boxer_2", true))
+	check("counter", "the next basic after a blow, and the one after it", B.MULT[1] * (2.0 + B.TR_COUNTER), dealt(&"boxer_2", true))
 	struck()
 	await swing(0)
-	check("counter", "the one-two: both of its blows", 1.1 * 1.6, dealt(&"boxer_1", true))
+	check("counter", "the one-two: both of its blows", 1.1 * (1.0 + B.TR_COUNTER), dealt(&"boxer_1", true))
 	hits.clear()
 	struck()
 	await run(3.1)
 	await swing(1)
-	check("counter", "3.1 s later", 1.0, dealt(&"boxer_2", true))
+	check("counter", "3.1 s later", B.MULT[1], dealt(&"boxer_2", true))
 
 
 func _t_reach() -> void:
@@ -277,7 +296,7 @@ func _t_extra() -> void:
 		var n := 0
 		for h in hits:
 			n += 1 if h.e == e and h.tag == &"boxer_rain" else 0
-		check("extra", "blows with %d kills" % kills, [10.0, 12.0, 14.0, 14.0, 16.0][kills], float(n))
+		check("extra", "blows with %d kills" % kills, [12.0, 14.0, 16.0, 16.0, 16.0][kills], float(n))
 
 
 # --- handed down ----------------------------------------------------------------------------------------------------------
@@ -323,7 +342,7 @@ func _l_rain() -> void:
 	var cd := p.cd_sub.left()
 	await finish()
 	check("l_rain", "blows", 7.0, float(count(&"boxer_sub_rain")))
-	check("l_rain", "all of it", 2.8, dealt(&"boxer_sub_rain", true) + dealt(&"boxer_sub_last", true))
+	check("l_rain", "all of it", B.LEG_RAIN_MULT * float(B.LEG_RAIN_N) + B.LEG_RAIN_LAST, dealt(&"boxer_sub_rain", true) + dealt(&"boxer_sub_last", true))
 	check("l_rain", "cooldown", 12.0, cd, 0.06)
 	for elite: bool in [false, true]:
 		fresh(["legacy:boxer:rain"], false, &"knight")

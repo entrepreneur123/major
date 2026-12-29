@@ -1,9 +1,9 @@
 extends UiScreen
-## 도감: the enemies the player has met, the jobs of the game and every augment card, opened from the
-## home screen.
+## 도감: the jobs of the game, the enemies the player has met and every augment card, opened from the
+## home screen. The jobs come first: they are what a player looks up.
 ##
 ##     도감
-##     [ 적 9/14 ][ 직업 4/60 ][ 증강 43 ]
+##     [ 직업 18/60 ][ 적 9/14 ][ 증강 43 ]
 ##     ╭────╮╭────╮╭────╮╭────╮      a tile per enemy, in the order they first appear: the game's own
 ##     │ fig ││ fig ││ ?  ││ ?  │      figure and its name — or "?" and the round it is first met in
 ##     ╰────╯╰────╯╰────╯╰────╯      (an enemy enters the codex when it is met: Save.meet_enemy)
@@ -13,8 +13,9 @@ extends UiScreen
 ## A tile opens the PAGE of that entry (the list makes way for it; ‹ › step through the entries):
 ##   an enemy   its figure large, where it stands in a formation, the round it appears from, its
 ##              health / damage / speed against the rest of the roster, how it attacks and what is peculiar to it (EnemyDB.HOW)
-##   a job      the hero in that job (idling), its grade, numbers, what its attacks / trait / skill
-##              do, what its awakening changes, and what it hands down as a second job
+##   a job      the hero in that job (idling), its grade, whether it is owned and how it is got, then everything it can do in
+##              numbers (Job.facts(), laid out by job_facts.gd), its limits, and what it hands down as a second job. A job
+##              that is still locked shows all of it too: one wants what one can read
 ##
 ##   a card     its picture, the grades it comes in with each grade's numbers, how it is met, and
 ##              the long text when it has one. The cards can be narrowed by kind (강화 / 프리즘 /
@@ -47,10 +48,12 @@ const ROLE_NOTE := {
 	&"special": "늦게 움직이고 제 방식으로 덮칩니다",
 }
 
-enum { ENEMY, JOB, AUG }
+const JobFacts := preload("res://src/ui/job_facts.gd")
 
-## One line of a page: {"k": "head" | "text" | "gap" | "kv" | "bar" | "icon", ...} placed at "y".
-var _tab: int = ENEMY
+enum { JOB, ENEMY, AUG }
+
+## One line of a page: {"k": "name" | "head" | "text" | "body" | "dot" | "bar" | "grade" | "lock" | "facts", ...} placed at "y".
+var _tab: int = JOB
 var _page: int = -1                    # index into the tab's entries; -1 = the list
 var _col := Vector2(32.0, 656.0)
 var _head_at := Vector2.ZERO
@@ -61,6 +64,7 @@ var _seen: Array[bool] = []
 var _figs: Array[Enemy] = []           # a preview per kind (null while it is not met, or not read yet)
 var _due: Array[int] = []              # those met whose figure is still to come (indices into _kinds)
 var _jobs: Array[StringName] = []
+var _owned: Array[bool] = []           # ... and whether each of them is his
 var _tiles: Array[Rect2] = []          # the list's tiles (enemy or job tab)
 var _tile_name_w: PackedFloat32Array = PackedFloat32Array()
 var _tile_fs := PackedInt32Array()     # card tiles: the size their name fits at
@@ -92,8 +96,8 @@ var _b_next: UiKit.Btn
 var _b_list: UiKit.Btn
 
 
-func setup(tab: int = ENEMY) -> void:
-	_tab = clampi(tab, ENEMY, AUG)
+func setup(tab: int = JOB) -> void:
+	_tab = clampi(tab, JOB, AUG)
 	for kind: StringName in EnemyDB.DATA:
 		var at0 := EnemyDB.first_met(kind)
 		if at0 == Vector2i.ZERO or not EnemyDB.exists(kind):
@@ -112,14 +116,16 @@ func setup(tab: int = ENEMY) -> void:
 		_figs.append(_make_fig(kind, _figs.size()) if met and EnemyDB.known(kind) else null)
 		if met and _figs[-1] == null:
 			_due.append(_figs.size() - 1)
-	_jobs = JobDB.playable()
+	_jobs = JobDB.by_grade()
+	for jid in _jobs:
+		_owned.append(JobFacts.owned(jid))
 	for u: Dictionary in JobDB.UPCOMING:
 		_extra.append({"name": String(u.name), "rarity": int(u.rarity), "note": "준비 중"})
 	var rest := JobDB.JOB_GOAL - _jobs.size() - _extra.size()
 	if rest > 0:
 		_extra.append({"name": "+%d" % rest, "rarity": -1, "note": "앞으로 추가"})
-	_b_tabs.append(add_button(&"tab0", "적 %d/%d" % [_count_seen, _kinds.size()]))
-	_b_tabs.append(add_button(&"tab1", "직업 %d/%d" % [_jobs.size(), JobDB.JOB_GOAL]))
+	_b_tabs.append(add_button(&"tab0", "직업 %d/%d" % [_jobs.size(), JobDB.JOB_GOAL]))
+	_b_tabs.append(add_button(&"tab1", "적 %d/%d" % [_count_seen, _kinds.size()]))
 	_cards = CodexCards.common()
 	_wait = JobDB.playable()
 	_b_tabs.append(add_button(&"tab2", "증강"))
@@ -473,32 +479,20 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 		y += UiKit.T_NAME + 12.0
 		_add("text", y, {"s": "%s · %s" % [job.title, job.tags], "col": UiKit.GREY, "x": 0.0})
 		y += LINE_H
-		y = _add_lines(y, job.tagline, inner, UiKit.TEXT2) + 12.0
-		# its numbers, as it starts
-		var base: Dictionary = Stats.DEFAULT_BASE.duplicate()
-		for k: Variant in job.base_stats:
-			base[StringName(k)] = float(job.base_stats[k])
-		_add("kv", y, {"cells": [
-			["체력", "%d" % int(base.get(&"max_hp", 0.0))], ["공격력", "%.1f" % float(base.get(&"atk", 0.0))],
-			["공격 속도", "×%.2f" % float(base.get(&"aspd", 1.0))], ["이동 속도", "%d" % int(base.get(&"move", 0.0))],
-			["치명타 확률", "%d%%" % int(round(float(base.get(&"crit", 0.0)) * 100.0))], ["피해 감소", "%d%%" % int(round(float(base.get(&"def", 0.0)) * 100.0))],
-		]})
-		y += 34.0 * 2.0 + 14.0
-		_add("head", y, {"s": "능력", "icon": job.skill_icon, "accent": CardArt.accent_of(jid)})
-		y += LINE_H + 2.0
-		for s: String in job.card_lines():
-			y = _add_lines(y, s, inner, UiKit.TEXT2)
+		y = _add_lines(y, job.tagline, inner, UiKit.TEXT2)
+		var how := JobFacts.how_got(jid)
+		if how != "":
+			_add("lock", y, {})
+			y = _add_lines(y, how, inner, UiKit.INK, 26.0)
+		y += 12.0
+		var facts := JobFacts.lay(job, inner)
+		_add("facts", y, {"rows": facts.rows, "w": inner})
+		y += float(facts.tall)
 		y = _add_limits(y, CardLimits.of("job:%s" % jid), inner)
+		y = _add_limits(y, CardLimits.of("awaken:%s" % jid), inner, "각성의 한도")
+		for form: Dictionary in job.awaken_forms():
+			y = _add_limits(y, CardLimits.of("awaken:%s:%s" % [jid, form.id]), inner, "%s의 한도" % form.title)
 		y += 14.0
-		if job.awaken_name != "":
-			_add("head", y, {"s": "각성 · %s" % job.awaken_name, "icon": SkillIcons.awake_of(job.skill_icon), "accent": CardArt.accent_of(jid)})
-			y += LINE_H + 2.0
-			for s2: String in job.awaken_lines():
-				y = _add_lines(y, s2, inner, UiKit.TEXT2)
-			y = _add_limits(y, CardLimits.of("awaken:%s" % jid), inner)
-			for form: Dictionary in job.awaken_forms():
-				y = _add_limits(y, CardLimits.of("awaken:%s:%s" % [jid, form.id]), inner, "%s의 한도" % form.title)
-			y += 14.0
 		var left: Array[Dictionary] = job.legacies()
 		if not left.is_empty():
 			_add("head", y, {"s": "부 직업으로 물려주는 것"})
@@ -737,8 +731,10 @@ func _draw_jobs() -> void:
 			UiKit.text(self, r.get_center().x, r.end.y - 72.0, JobDB.name_of(jid), UiKit.T_BODY, UiKit.INK, false, UiKit.C)
 			var cw := Rarity.chip_w(grade, 18)
 			Rarity.chip(self, r.get_center().x + cw * 0.5, r.end.y - 38.0, grade, 18, true)
-			if Save.job_seen(jid):
-				UiKit.check(self, Vector2(r.end.x - 24.0, r.position.y + 24.0), 11.0, UiKit.INK)
+			if not _owned[at]:
+				UiKit.lock(self, Vector2(r.position.x + 28.0, r.position.y + 28.0), 1.3, UiKit.INK)
+			elif Save.job_seen(jid):
+				UiKit.check(self, Vector2(r.position.x + 26.0, r.position.y + 24.0), 11.0, UiKit.INK)
 		else:
 			var e: Dictionary = _extra[at - _jobs.size()]
 			UiKit.tile(self, r, UiKit.SOFT, UiKit.RADIUS_S)
@@ -826,12 +822,7 @@ func _draw_words(ci: CanvasItem) -> void:
 				UiKit.mark(ci, Rect2(bx, y + 8.0, bw, 12.0), UiKit.FAINT)
 				UiKit.mark(ci, Rect2(bx, y + 8.0, maxf(12.0, bw * clampf(float(row.v) / maxf(float(row.max), 1.0), 0.0, 1.0)), 12.0), UiKit.INK)
 				UiKit.text(ci, right, y + 2.0, str(int(round(float(row.v)))), UiKit.T_CAP, UiKit.INK, false, UiKit.R)
-			"kv":
-				var cells: Array = row.cells
-				var cw2 := (right - x) / 3.0
-				for i in cells.size():
-					var cx := x + cw2 * float(i % 3)
-					var cy := y + 34.0 * float(i / 3)
-					var cr := cx + cw2 - (0.0 if i % 3 == 2 else 22.0)
-					UiKit.text(ci, cx, cy, String(cells[i][0]), UiKit.T_CAP, UiKit.GREY, false)
-					UiKit.text(ci, cr, cy, String(cells[i][1]), UiKit.T_CAP, UiKit.INK, false, UiKit.R)
+			"facts":
+				JobFacts.draw(ci, row.rows, x, y, float(row.w))
+			"lock":
+				UiKit.lock(ci, Vector2(x + 9.0, y + 11.0), 0.9, UiKit.INK)

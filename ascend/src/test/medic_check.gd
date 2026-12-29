@@ -3,6 +3,7 @@ extends "res://src/test/job_kit.gd"
 ## without it, and with its condition off.
 ##   run.sh 170 headless --tool=medic_check --play --nosave --fixed --stage=5 --job=medic [--kit-only=care,poison]
 
+const M := preload("res://src/jobs/medic.gd")
 const POISON := &"medic_poison"
 const DOSE := &"medic_dose"
 
@@ -140,7 +141,7 @@ func _basics() -> void:
 		fresh()
 		var e := post(HOME + Vector2(80.0, 0.0))
 		await swing(i)
-		check("basics", "basic %d" % (i + 1), [0.85, 1.0, 1.4][i], dealt(StringName("medic_%d" % (i + 1))))
+		check("basics", "basic %d" % (i + 1), M.MULT[i], dealt(StringName("medic_%d" % (i + 1))))
 		yes("basics", "basic %d %s" % [i + 1, "poisons" if i == 2 else "does not poison"], (e.stack_n(POISON) > 0) == (i == 2))
 	# the deep push runs a line through
 	fresh()
@@ -151,7 +152,7 @@ func _basics() -> void:
 	var beside := post(HOME + Vector2(90.0, 86.0))
 	await swing(2)
 	for i in 3:
-		check("basics", "deep push, body %d of the line" % (i + 1), 1.4, got_on(line[i], &"medic_3"))
+		check("basics", "deep push, body %d of the line" % (i + 1), M.MULT[2], got_on(line[i], &"medic_3"))
 	check("basics", "deep push, a body beside the line", 0.0, got_on(beside, &"medic_3"))
 	# he starts to swing at a body this far off: each of the three reaches it, also without the lunge
 	for i in 3:
@@ -176,7 +177,7 @@ func _poison() -> void:
 	check("poison", "speed while poisoned", 0.75, r.y)
 	await run(1.0)
 	check("poison", "ticks in 4 s", 8.0, float(ticks_on(e)))
-	check("poison", "a tick", 0.10, dealt(POISON))
+	check("poison", "a tick", M.POISON_MULT, dealt(POISON))
 
 
 # --- 약병 던지기 --------------------------------------------------------------------------------------------------------------
@@ -243,11 +244,11 @@ func _bottle() -> void:
 	var e := post(HOME + Vector2(80.0, 0.0))
 	await throw_one()
 	await swing(0)
-	check("bottle", "a jab at a body under the medicine", 0.85 * 1.15, dealt(&"medic_1"))
+	check("bottle", "a jab at a body under the medicine", M.MULT[0] * (1.0 + M.DOSE_VULN), dealt(&"medic_1"))
 	await run(3.5)
 	hits.clear()
 	await swing(0)
-	check("bottle", "a jab when it has worn off", 0.85, dealt(&"medic_1"))
+	check("bottle", "a jab when it has worn off", M.MULT[0], dealt(&"medic_1"))
 	yes("bottle", "without the card no poison in it", e.stack_n(POISON) == 0)
 	# how wide it splashes, and how far he throws
 	fresh()
@@ -357,7 +358,9 @@ func _spread() -> void:
 		await swing(2)
 		var next := post(HOME + Vector2(80.0, -150.0))
 		var third := post(HOME + Vector2(80.0, 230.0))
-		w.hit_one(e, Hit.make(&"basic", 1.0e12, &"heavy").with_origin(p.position))
+		await run(0.02)
+		yes("spread", "not before it is struck again", next.stack_n(POISON) == 0)
+		w.hit_one(e, Hit.make(&"basic", 1.0, &"light").with_origin(p.position))
 		await run(0.02)
 		yes("spread", "the nearest is %s" % ("poisoned" if on else "not poisoned without it"), (next.stack_n(POISON) > 0) == on)
 		yes("spread", "only the nearest", third.stack_n(POISON) == 0)
@@ -368,9 +371,13 @@ func _spread() -> void:
 	hold_hero = true
 	var clean := post(HOME + Vector2(80.0, 0.0))
 	var other := post(HOME + Vector2(80.0, -150.0))
-	w.hit_one(clean, Hit.make(&"basic", 1.0e12, &"heavy").with_origin(p.position))
+	w.hit_one(clean, Hit.make(&"basic", 1.0, &"light").with_origin(p.position))
 	await run(0.02)
-	yes("spread", "one that dies without poison hands nothing on", other.stack_n(POISON) == 0)
+	yes("spread", "one that has no poison hands nothing on", other.stack_n(POISON) == 0)
+	clean.add_stack(POISON, 1, 1, 4.0)
+	w.hit_one(clean, Hit.make(&"skill", 1.0, &"skill").with_origin(p.position))
+	await run(0.02)
+	yes("spread", "the skill carries nothing over", other.stack_n(POISON) == 0)
 
 
 func _last() -> void:
@@ -383,8 +390,9 @@ func _last() -> void:
 			await run(0.001)
 		var r: Vector2 = await slowed(e)
 		await run(0.6)
-		check("last", "slowed for (s) %s" % ("with it" if on else "without it"), 6.0 if on else 4.0, r.x, 0.02)
-		check("last", "ticks %s" % ("with it" if on else "without it"), 12.0 if on else 8.0, float(ticks_on(e)))
+		check("last", "slowed for (s) %s" % ("with it" if on else "without it"), M.POISON_DUR + (M.TR_LAST if on else 0.0), r.x, 0.02)
+		check("last", "ticks %s" % ("with it" if on else "without it"), (M.POISON_DUR + (M.TR_LAST if on else 0.0)) / M.POISON_TICK, float(ticks_on(e)))
+		check("last", "a tick %s" % ("with it" if on else "without it"), M.POISON_MULT * (M.TR_LAST_K if on else 1.0), dealt(POISON))
 
 
 func _taint() -> void:
@@ -396,6 +404,15 @@ func _taint() -> void:
 		yes("taint", "poison from the bottle %s" % ("with it" if on else "without it"), (e.stack_n(POISON) > 0) == on)
 		await run(4.5)
 		check("taint", "ticks", 8.0 if on else 0.0, float(ticks_on(e)))
+		for ill: bool in [false, true]:
+			fresh(["taint"] if on else [])
+			hold_hero = true
+			var o := post(HOME + Vector2(200.0, 0.0))
+			if ill:
+				o.add_stack(POISON, 1, 1, 60.0)
+			hits.clear()
+			await throw_one()
+			check("taint", "the bottle on somebody %s, %s" % ["poisoned" if ill else "well", "with it" if on else "without it"], M.SK_MULT * (1.0 + M.TR_TAINT if on and ill else 1.0), dealt(&"medic_bottle"))
 
 
 func _weak() -> void:
@@ -456,9 +473,9 @@ func _leg_poison() -> void:
 			await swing(i % 3)
 			if e.stack_n(POISON) > 0 and first == 0:
 				first = i + 1
-		check("leg_poison", "poisoned first by basic no.", 4.0 if on else 0.0, float(first))
+		check("leg_poison", "poisoned first by basic no.", float(M.LEG_POISON_EVERY) if on else 0.0, float(first))
 		if on:
-			check("leg_poison", "a tick", 0.10, dealt(POISON))
+			check("leg_poison", "a tick", M.POISON_MULT, dealt(POISON))
 			check("leg_poison", "speed", 0.75, e.speed_mul())
 
 
@@ -479,7 +496,7 @@ func _leg_far() -> void:
 		await run(12.0)
 		p.job.combo_len = 0
 		await run(1.0)
-		check("leg_far", "%s: poisoned, of %d swings" % [main, seen[0]], floorf(seen[0] / 4.0), float(seen[1]))
+		check("leg_far", "%s: poisoned, of %d swings" % [main, seen[0]], floorf(seen[0] / float(M.LEG_POISON_EVERY)), float(seen[1]))
 		p.stats.remove(&"kit_fast")
 
 
@@ -490,7 +507,7 @@ func _leg_bottle() -> void:
 	await cast(&"sub")
 	check("leg_bottle", "cooldown", 12.0, p.cd_sub.left(), 0.02)
 	await run(1.0)
-	check("leg_bottle", "the burst", 1.6, got_on(e, &"medic_bottle"))
+	check("leg_bottle", "the burst", M.LEG_SK_MULT, got_on(e, &"medic_bottle"))
 	check("leg_bottle", "damage it takes", 1.15, e.vuln_mul())
 	check("leg_bottle", "speed", 0.70, e.speed_mul())
 	await run(3.9)

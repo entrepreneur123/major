@@ -11,14 +11,15 @@ extends Node
 ## case is measured WITH the card, WITHOUT it and with its CONDITION OFF. A card is always taken through
 ## Deck.debug_card(), on a fresh job: the way a resumed run takes it again.
 
+const A := preload("res://src/jobs/archer.gd")
 const HOME := Vector2(0.0, 150.0)
 # What the job promises (the texts' numbers and the shots' strengths), written again here on purpose.
-const B1 := 1.05
-const B2 := 0.90
-const B3 := 2.10
-const SKILL := 4.2
-const AW_EACH := 0.45
-const AW_SKILL := 1.8
+const B1: float = A.B_MULT[0]
+const B2: float = A.B_MULT[1]
+const B3: float = A.B_MULT[2]
+const SKILL := A.SK_MULT
+const AW_EACH := A.AW_ARROW
+const AW_SKILL := A.AW_SK_MULT
 const FAR_FROM := 200                 # half the reach
 
 var _w: World
@@ -240,11 +241,12 @@ func _awake() -> void:
 	await _fresh(&"archer")
 	var atk := _p.atk()
 	_p.hp = 10.0
-	var full := _p.max_hp + 20.0
+	var gain: Dictionary = _p.job.awake_gain
+	var full: float = _p.max_hp + gain.max_hp
 	_p.job.awaken(_p)
 	_p.awakened = true
-	_ck("awaken", "attack", atk * 1.2, _p.atk())
-	_ck("awaken", "part heal", 10.0 + 20.0 + full * 0.35, _p.hp, 0.02)
+	_ck("awaken", "attack", atk * (1.0 + gain.atk), _p.atk())
+	_ck("awaken", "part heal", 10.0 + gain.max_hp + full * _p.job.awake_heal, _p.hp, 0.02)
 	_p.stats.base[&"crit"] = 0.0
 	_p.stats._dirty = true
 	await _row(1, 150.0, 60.0)
@@ -317,7 +319,7 @@ func _far() -> void:
 				_take(ID)
 			await _row(1, 250.0 if far else 190.0, 60.0)
 			await _wait(&"archer_b3", 1, 6.0)
-			var k := 1.2 if with and far else 1.0
+			var k := 1.0 + A.TR_FAR if with and far else 1.0
 			var what := "%s card, %s" % ["with" if with else "no", "250 px away" if far else "190 px away"]
 			_ck(ID, "%s: first shot" % what, B1 * k, _mult(&"archer_b1", 0))
 			_ck(ID, "%s: third shot" % what, B3 * k, _mult(&"archer_b3", 0))
@@ -523,7 +525,7 @@ func _leg_pierce() -> void:
 	_ck(ID, "cooldown", 12.0, _p.cd_sub.total)
 	await _wait(&"archer_sub", 3, 2.0)
 	for i in 3:
-		_ck(ID, "damage, body %d" % (i + 1), 2.8 * (1.0 + 0.2 * float(i)), _mult(&"archer_sub", i))
+		_ck(ID, "damage, body %d" % (i + 1), A.LEG_SUB_MULT * (1.0 + 0.2 * float(i)), _mult(&"archer_sub", i))
 	await _fresh(&"chain")
 	_take(ID)
 	await _press(&"sub")

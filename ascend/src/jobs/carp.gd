@@ -45,7 +45,7 @@ const DUR: Array[float] = [0.46, 0.52, 0.66]
 const STRIKE: Array[float] = [0.36, 0.385, 0.44]
 const REACH: Array[float] = [98.0, 104.0, 70.0]        # (the third: the radius round the head of the hammer)
 const HALF: Array[float] = [68.0, 95.0, 180.0]
-const MULT: Array[float] = [1.0, 1.0, 1.35]
+const MULT: Array[float] = [1.05, 1.05, 1.5]
 const NAIL_AHEAD := 60.0
 const NAIL_STUN := 0.4
 const NAIL_STUN_BIG := 0.15       # elites, and the leader of a boss round (bosses: none)
@@ -65,7 +65,7 @@ const SK_AHEAD := 68.0            # the launcher stands this far beside him
 const GUN_T := 9.0
 const GUN_EVERY := 0.5
 const GUN_RANGE := 380.0
-const GUN_MULT := 0.35
+const GUN_MULT := 0.4
 const WAKE_R := 130.0             # awakened: the last blow of the building
 const WAKE_MULT := 1.6
 const WAKE_KNOCK := 70.0
@@ -78,14 +78,14 @@ const CINE_T_SLAM := 0.72
 
 # --- job-only augments ---
 const TR_STAY := 4.0
-const TR_BURST := 1.5
-const TR_BURST_R := 110.0
-const TR_NEAR := 0.15
+const TR_BURST := 3.0
+const TR_BURST_R := 140.0
+const TR_NEAR := 0.25
 const TR_STUN := 0.3
 const TR_STUN_BIG := 0.15
 const TR_GUARD := 0.5
 const TR_GUARD_T := 1.5           # ... and this long after the last blow
-const TR_REFUND := 0.7
+const TR_REFUND := 1.0
 const TR_BIG_EVERY := 5
 const TR_BIG := 1.0
 const TR_BIG_KNOCK := 60.0
@@ -95,9 +95,9 @@ const LEG_EVERY := 4
 const LEG_STUN := 0.3
 const LEG_STUN_BIG := 0.1
 const LEG_FAN_EVERY := 5
-const LEG_FAN := 0.3
+const LEG_FAN := 0.45
 const LEG_FAN_RANGE := 330.0
-const LEG_GUN_T := 6.0
+const LEG_GUN_T := 9.0
 const LEG_GUN_CD := 14.0
 
 const GRIP := 8.6                 # px between his two hands on the handle ...
@@ -467,6 +467,7 @@ func _init() -> void:
 	run_style = RUN_A
 	moves = {&"start": [M_START, 0.18], &"stop": [M_STOP, 0.42], &"turn": [M_TURN, 0.24], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.75, "accel": 1.2, "stop": 1.2}
+	awake_gain = {"max_hp": 62.0, "atk": 0.50, "aspd": 0.10}
 	awaken_name = "목수 대장"
 	awaken_title = "목수 각성"
 	awaken_tagline = "망치가 길어지고, 발사대를 두 대까지 세운다."
@@ -613,12 +614,28 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 	_hands(out, x, y, deg, 0.0, awake, GRIP_AW, stance[Rig.ARM_F], 0.0)
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("망치 세 번", "두 번 치고, 땅에 못을 박아 둘레의 적을 기절시킨다.",
+			[["첫째", MULT[0], "b1"], ["둘째", MULT[1], "b2"], ["못 박기", MULT[2], "b3"]], [["닿는 거리", share(REACH[0])], ["못 박기의 기절", sec(NAIL_STUN)]]),
+		fact("특성", "고쳐 쓰기", "발사대 곁에서 평타를 맞히면 발사대가 더 오래 버티고 잠깐 빨리 쏜다.",
+			[["한 번 맞히면", "+" + sec(MEND), "t_mend"], ["늘어나는 시간", "모두 %s까지" % sec(MEND_MAX)], ["빨리 쏘기", "%s배, %s" % [num(HURRY), sec(HURRY_T)]], ["곁이라는 거리", share(NEAR)]]),
+		fact("스킬", skill_label, "못 발사대를 뚝딱 세운다. 스스로 가까운 적에게 못을 쏜다. 그동안 나는 따로 움직인다.",
+			[["못 하나", pct(GUN_MULT), "t_nail"], ["쏘는 간격", sec(GUN_EVERY)], ["버티는 시간", sec(GUN_T), "t_gun"], ["못이 닿는 거리", share(GUN_RANGE)], ["쿨타임", sec(skill_cd), "cd"]]),
+		fact("각성", awaken_name, "망치가 길어지고, 발사대를 두 대까지 세운다. 다 지으면 둘레의 적을 친다.",
+			gain_nums(awake_gain, awake_heal) + [["망치가 닿는 거리", num(AWAKE_REACH) + "배"], ["지으며 치는 피해", pct(WAKE_MULT)], ["그 넓이", share(WAKE_R)]]),
+		fact("강점", "", "발사대가 쉬지 않고 쏜다. 내가 도망 다니는 동안에도 싸움이 이어진다."),
+		fact("약점", "", "발사대가 없으면 평범하다. 발사대에서 멀어지면 고쳐 쓸 수도 없다."),
+	]
+
+
 func card_lines() -> Array[String]:
-	return ["평타: 세 번째에 못을 박아 0.4초 기절시킨다", "특성 · 고쳐 쓰기: 발사대 곁에서 치면 오래 버틴다", "스킬 · 못 발사대: 9초 동안 못을 쏜다. 한 발 35%"]
+	return ["평타: 세 번째에 못을 박아 %s 기절시킨다" % sec(NAIL_STUN), "특성 · 고쳐 쓰기: 발사대 곁에서 치면 오래 버틴다", "스킬 · 못 발사대: %s 동안 못을 쏜다. 한 발 %s" % [sec(GUN_T), pct(GUN_MULT)]]
 
 
 func awaken_lines() -> Array[String]:
-	return ["못 발사대를 두 대까지 세운다", "발사대를 지으면 주변 적에게 160% 피해", "망치가 길어져 더 멀리 닿는다"]
+	return ["못 발사대를 두 대까지 세운다", "발사대를 지으면 주변 적에게 %s 피해" % pct(WAKE_MULT), "망치가 길어져 더 멀리 닿는다"]
 
 
 # --- the launchers ---------------------------------------------------------------------------------------------
@@ -881,12 +898,7 @@ func awaken(p: Player) -> void:
 	awakened = true
 	_look_awake = true
 	stance = STANCE_B
-	var s := p.stats
-	s.add_base(&"max_hp", 62.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.5)
-	s.add_base(&"aspd", 0.10)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 
 
@@ -960,8 +972,8 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"stay", "name": "튼튼한 발사대", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "못 발사대가 4초 더 버틴다",
-			"detail": "버티는 시간이 9초에서 13초가 된다.",
+			"desc": "못 발사대가 %s 더 버틴다" % sec(TR_STAY),
+			"detail": "버티는 시간이 %s에서 %s가 된다." % [sec(GUN_T), sec(GUN_T + TR_STAY)],
 		},
 		{
 			"id": &"pierce", "name": "뚫고 가는 못", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
@@ -970,33 +982,33 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"burst", "name": "무너지며 터지기", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "시간이 다 된 발사대가 터진다. 150%",
-			"detail": "화면 폭의 1/5쯤 안의 적이 모두 맞고 밀려난다.",
+			"desc": "시간이 다 된 발사대가 터진다. %s" % pct(TR_BURST),
+			"detail": "%s쯤 안의 적이 모두 맞고 밀려난다." % wide(TR_BURST_R),
 		},
 		{
 			"id": &"near", "name": "발사대 곁에서", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "발사대 가까이에서 받는 피해 -15%",
+			"desc": "발사대 가까이에서 받는 피해 -%s" % pct(TR_NEAR),
 			"detail": "발사대에서 화면 폭의 1/4쯤 안에 있으면 된다. 짓고 있는 발사대도 된다.",
 		},
 		{
 			"id": &"stun", "name": "더 긴 못", "group": "유", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "못 박힌 적이 0.3초 더 기절한다",
-			"detail": "세 번째 평타의 기절이 0.4초에서 0.7초가 된다.",
+			"desc": "못 박힌 적이 %s 더 기절한다" % sec(TR_STUN),
+			"detail": "세 번째 평타의 기절이 %s에서 %s가 된다." % [sec(NAIL_STUN), sec(NAIL_STUN + TR_STUN)],
 		},
 		{
 			"id": &"guard", "name": "짓는 동안 버티기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "발사대를 지으면 잠깐 받는 피해 절반",
-			"detail": "스킬을 쓴 순간부터 짓는 동안, 그리고 다 지은 뒤 1.5초까지 받는 피해가 50% 줄어든다. 모두 2초쯤이다.",
+			"detail": "스킬을 쓴 순간부터 짓는 동안, 그리고 다 지은 뒤 %s까지 받는 피해가 %s 줄어든다. 모두 2초쯤이다." % [sec(TR_GUARD_T), pct(TR_GUARD)],
 		},
 		{
 			"id": &"refund", "name": "다음 발사대", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "발사대가 잡은 적마다 쿨타임 -0.7초",
-			"detail": "발사대의 못이나 무너지며 튄 판자로 쓰러뜨려야 한다. 그때마다 남은 쿨타임이 0.7초 줄어든다.",
+			"desc": "발사대가 잡은 적마다 쿨타임 -%s" % sec(TR_REFUND),
+			"detail": "발사대의 못이나 무너지며 튄 판자로 쓰러뜨려야 한다. 그때마다 남은 쿨타임이 %s 줄어든다." % sec(TR_REFUND),
 		},
 		{
 			"id": &"big", "name": "큰 못", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "못 다섯 개마다 큰 못. 100%, 밀어낸다",
-			"detail": "다섯 번째로 쏘는 못마다 35% 대신 공격력 100% 피해를 주고 화면 폭의 1/10쯤 밀어낸다.",
+			"desc": "못 다섯 개마다 큰 못. %s, 밀어낸다" % pct(TR_BIG),
+			"detail": "다섯 번째로 쏘는 못마다 %s 대신 공격력 %s 피해를 주고 화면 폭의 1/10쯤 밀어낸다." % [pct(GUN_MULT), pct(TR_BIG)],
 		},
 	]
 
@@ -1057,18 +1069,18 @@ func _gun_write(v: float, i: int, what: int) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"nail", "kind": "trait", "name": "못 박기", "desc": "평타 4번마다 못을 박아 0.3초 기절",
+			"id": &"nail", "kind": "trait", "name": "못 박기", "desc": "평타 %s번마다 못을 박아 %s 기절" % [str(LEG_EVERY), sec(LEG_STUN)],
 			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"nail"),
 		},
 		{
-			"id": &"fan", "kind": "basic", "name": "못 뿌리기", "desc": "평타 5번마다 못 세 개를 뿌린다. 30%",
+			"id": &"fan", "kind": "basic", "name": "못 뿌리기", "desc": "평타 %s번마다 못 세 개를 뿌린다. %s" % [str(LEG_FAN_EVERY), pct(LEG_FAN)],
 			"detail": "가장 가까운 적 쪽으로 퍼져 화면 폭의 절반 남짓 날아간다. 바로 앞의 적은 여러 개를 맞는다. 헛친 평타도 세고, 스테이지가 바뀌어도 이어 센다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"fan"),
 		},
 		{
-			"id": &"gun", "kind": "skill", "name": "못 발사대", "desc": "6초 동안 못을 쏜다. 한 발 35%, 쿨타임 14초",
-			"detail": "내 옆에 서서 화면 폭의 3/5쯤 안의 가장 가까운 적에게 0.5초마다 쏜다. 맞아도 짓는 것은 끊기지 않는다.",
+			"id": &"gun", "kind": "skill", "name": "못 발사대", "desc": "%s 동안 못을 쏜다. 한 발 %s, 쿨타임 %s" % [sec(LEG_GUN_T), pct(GUN_MULT), sec(LEG_GUN_CD)],
+			"detail": "내 옆에 서서 화면 폭의 3/5쯤 안의 가장 가까운 적에게 %s마다 쏜다. 맞아도 짓는 것은 끊기지 않는다." % sec(GUN_EVERY),
 			"apply": func(p: Player) -> void: _legacy(p, &"gun"),
 		},
 	]

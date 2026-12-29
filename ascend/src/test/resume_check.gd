@@ -21,6 +21,7 @@ extends Node
 ##   --rc=twice   the same in a second process, as the phone does it; a killed app loses AUTOSAVE seconds at most
 ## Prints CHECK ok|FAIL <case> | <what> (only the FAILs without --rc-all) and at the end CHECK_SUM resume ok=.. fail=..
 
+const Dog := preload("res://src/jobs/tamer_dog.gd")
 const STEP := 1.0 / 60.0
 const LATER := 30                    # steps until the second look
 const TOL := 0.02                    # seconds, points, px: a step of the world more or less
@@ -360,10 +361,22 @@ func _moment(id: String) -> bool:
 		"between": return _in_skill() and _p.act_frac() > 0.05 and FightSave._unstruck(_p) == &""
 		"aloft": return (_p.vars.get(&"aloft", []) as Array).any(func(a: Array) -> bool: return float(a[1]) > G.t + 0.05)
 		"still": return not _p.acting() and _w.telegraphs.is_empty() and _w._slow.is_empty() and _w._timers.is_empty() and _w.rings.is_empty() \
-			and _w.projectiles.all(func(x: Projectile) -> bool: return x.dead) and _w.enemies.all(func(e: Enemy) -> bool: return e.dead or not (e.airborne() or e.token or e.lane_on or e.mid_attack() or e.stun_t > 0.0))
+			and _w.projectiles.all(func(x: Projectile) -> bool: return x.dead) and _w.enemies.all(func(e: Enemy) -> bool: return e.dead or not (e.airborne() or e.token or e.lane_on or e.mid_attack() or e.stun_t > 0.0)) \
+			and _on_its_way() == 0
 		"calm": return not _in_skill() and _p.owed(&"skill") + _p.owed(&"sub") == 0.0
 		"warned": return _w.telegraphs.size() >= 2 and _w.alive_count() >= 3
 	return true
+
+
+## What goes on by itself, whatever he does, and is lost when the run is left, as is all that flies: (목수) a nail of his launchers,
+## (조련사) a dog in the middle of its leap or its bite, which then sets out anew.
+func _on_its_way() -> int:
+	var nails: Variant = _p.job.get(&"_nails")
+	var n: int = (nails as Node2D).call(&"count") if is_instance_valid(nails) else 0
+	for dog: Variant in _p.job.get(&"_dogs") if _p.job.id == &"tamer" else []:
+		if is_instance_valid(dog) and int(dog.mode) >= Dog.M.LEAP:
+			n += 1
+	return n
 
 
 func _rc_jobs() -> void:
@@ -589,7 +602,7 @@ func _blows() -> Array:
 ## Nobody starts anything new until everything that was on its way is over.
 func _settle() -> bool:
 	_quiet()
-	for i in 240:
+	for i in 900:                                 # (목수: two launchers side by side stop only when their time is over)
 		if _moment("still"):
 			return true
 		_go()
@@ -647,7 +660,9 @@ func _twins(id: String) -> void:
 		_later += 1
 		# not the same fight any more, and all that follows differs: he struck a step sooner or later (somebody stood right at the edge
 		# of his reach); time held its breath in one of them (missed by a hair); a boomerang that was in the air had been caught in one
-		var edge := "a swing" if a2["hero.swing_id"] != b2["hero.swing_id"] else "a slow moment" if absf(float(a2._t) - float(b2._t)) > 1.5 * STEP \
+		# (the same swing begun a few steps later shows in the time of his last blow alone)
+		var struck := absf(float(a2["hero.combo_until"]) - float(a2._t) - float(b2["hero.combo_until"]) + float(b2._t)) > 1.5 * STEP
+		var edge := "a swing" if a2["hero.swing_id"] != b2["hero.swing_id"] or struck else "a slow moment" if absf(float(a2._t) - float(b2._t)) > 1.5 * STEP \
 			else "a boomerang" if str(a2.get("chip.prism_boomerang.stacks")) != str(b2.get("chip.prism_boomerang.stacks")) else ""
 		if edge == "":
 			_same(id + " half a second later", a2, b2, 2)

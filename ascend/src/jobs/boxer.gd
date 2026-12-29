@@ -28,7 +28,7 @@ const JAB_T := 0.20
 const STRIKE: Array[float] = [0.49, 0.40, 0.45]
 const REACH: Array[float] = [90.0, 94.0, 86.0]
 const HALF: Array[float] = [48.0, 86.0, 56.0]
-const MULT: Array[float] = [0.55, 1.0, 1.4]
+const MULT: Array[float] = [0.55, 0.95, 1.3]
 const UP_LAUNCH := 44.0
 const UP_STUN := 0.4              # he who comes down from it needs that long
 const UP_STUN_BIG := 0.15         # an elite, the leader of a boss round: he stays on his feet
@@ -65,13 +65,14 @@ const CINE_T_GROW := 0.50
 const CINE_T_RAISE := 0.68
 
 # --- job-only augments ---
-const TR_MORE := 14
-const TR_SLOW_STEP := 0.5
+const TR_MORE := 16
 const TR_THIRD := 0.4
-const TR_GUARD := 0.4
-const TR_AIR := 0.2
+const TR_ROPE_AT := 0.35              # 로프에 기대기: a blow that leaves him less health than this ...
+const TR_ROPE_T := 1.5                # ... and nothing hurts him for so long,
+const TR_ROPE_CD := 12.0              # not again for so long
+const TR_AIR := 0.35
 const TR_AIR_H := 2.0
-const TR_COUNTER := 0.6
+const TR_COUNTER := 1.0
 const TR_COUNTER_KEEP := 3.0
 const TR_REACH := 0.2
 const TR_EXTRA := 2
@@ -87,8 +88,8 @@ const LEG_FLY_HALF := 26.0
 const LEG_FLY_KNOCK := 60.0
 const LEG_RAIN_CD := 12.0
 const LEG_RAIN_N := 7
-const LEG_RAIN_MULT := 0.25
-const LEG_RAIN_LAST := 1.05
+const LEG_RAIN_MULT := 0.4
+const LEG_RAIN_LAST := 1.8
 const LEG_RAIN_DUR := 1.06
 const LEG_RAIN_T0 := 0.13         # s
 const LEG_RAIN_GAP := 0.085       # s
@@ -285,10 +286,11 @@ var _owner: Player = null         # the hero these numbers belong to (null: a pi
 # the count (trait)
 var _n: int = 0
 var _hit_at: float = -9.0         # the last blow that landed
-var _drop_at: float = 0.0         # 전용 천천히 식기: the next one goes
 var _full_at: float = -9.0        # when it was last full
 # the harder blow after he was struck (전용 맞받아치기)
 var _counter_until: float = -1.0
+var _rope_t: float = -99.0        # 로프에 기대기: since when they stand round him
+var _rope_next: float = -99.0     # ... and from when on they come again
 var _counter_key: int = 0
 # 전용 세 번째 주먹: enemy id -> blows it has taken
 var _third: Dictionary = {}
@@ -318,7 +320,7 @@ func _init() -> void:
 	tags = "근접 / 빠름 / 튼튼함"
 	tagline = "바로 앞에 붙어서 쉬지 않고 때린다."
 	glyph = "권"
-	base_stats = {"max_hp": 155.0, "atk": 9.0, "aspd": 1.15, "move": 268.0, "def": 0.3, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 144.0, "atk": 9.0, "aspd": 1.15, "move": 268.0, "def": 0.3, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "주먹 소나기"
 	skill_icon = &"boxer_rain"
 	skill_cd = 9.0
@@ -329,6 +331,7 @@ func _init() -> void:
 	run_style = RUN_K
 	moves = {&"start": [M_START, 0.17], &"stop": [M_STOP, 0.42], &"turn": [M_TURN, 0.27], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.9, "accel": 1.4, "stop": 1.5}
+	awake_gain = {"max_hp": 64.0, "atk": 0.42, "aspd": 0.10, "def": 0.11}
 	awaken_name = "챔피언"
 	awaken_title = "권투선수 각성"
 	awaken_tagline = "글러브가 커지고, 주먹 소나기가 훨씬 길어진다."
@@ -379,11 +382,11 @@ func equip(p: Player) -> void:
 	p.on(&"pre_hit", _on_pre_hit, &"job")
 	p.on(&"hit", _on_hit, &"job")
 	p.on(&"kill", _on_kill, &"job")
-	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"hurt", _on_hurt, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
 	_keep_count(p, &"boxer")
 	p.keep_vars(&"boxer_counter", self, [&"_counter_key"], [&"_counter_until"])
+	p.keep_vars(&"boxer_rope", self, [], [&"_rope_t", &"_rope_next"])
 	p.keep(&"boxer_third", func() -> Array:
 		return _third.keys().map(func(e: int) -> Array: return [FightSave.foe_num(e), _third[e]]), func(list: Array) -> void:
 		for a: Array in list:
@@ -537,12 +540,28 @@ func _win_up(p: Player) -> void:
 	_fx_win(p)
 
 
+func facts() -> Array[Dictionary]:
+	return [
+		body_fact(),
+		blows_fact("네 주먹", "빠르게 두 번 치고, 낮게 후려치고, 올려쳐서 띄운다.",
+			[["두 번 치기", pct(MULT[0]) + " × 2", "b1"], ["낮게 치기", MULT[1], "b2"], ["올려치기", MULT[2], "b3"]], [["닿는 거리", share(REACH[0])]]),
+		fact("특성", "연속 주먹", "맞힐 때마다 손이 빨라진다. 한동안 못 맞히면 처음부터다.",
+			[["한 번에 공격 속도", "+" + pct(COUNT_ASPD), "t_aspd"], ["쌓이는 수", "%d번까지" % COUNT_MAX, "t_max"], ["다 쌓이면", "+" + pct(COUNT_ASPD * COUNT_MAX)], ["남는 시간", sec(COUNT_KEEP)]]),
+		fact("스킬", skill_label, "앞의 적에게 주먹을 쏟아붓고 큰 한 방으로 날린다. 치는 동안 작은 적은 움직이지 못한다.",
+			[["한 적에게", "%s × %d + %s" % [pct(RAIN_MULT), RAIN_N, pct(STR_MULT)], "skill"], ["쿨타임", sec(skill_cd), "cd"], ["닿는 거리", share(RAIN_REACH)]]),
+		fact("각성", awaken_name, "글러브가 커지고 주먹이 더 많이 나간다. 마지막 한 방이 멀리까지 뻗는다.",
+			gain_nums(awake_gain, awake_heal) + [["평타의 거리", "+" + pct(WIDE_AWAKE)], ["스킬, 한 적에게", "%s × %d + %s" % [pct(RAIN_MULT), RAIN_N_AWAKE, pct(STR_MULT)], "a_skill"], ["마지막 한 방의 거리", share(SHOCK_LEN)]]),
+		fact("강점", "", "때릴수록 손이 빨라진다. 한 명을 끝까지 붙잡고 때리니 정예와 보스에게 강하다."),
+		fact("약점", "", "주먹이 짧고 좁다. 여럿이 둘러싸면 하나씩밖에 못 친다."),
+	]
+
+
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 치고, 낮게 치고, 올려친다", "특성 · 연속 주먹: 맞힐 때마다 공격 속도 +3%", "스킬 · 주먹 소나기: 10번 치고 크게 한 방"]
+	return ["평타: 두 번 치고, 낮게 치고, 올려친다", "특성 · 연속 주먹: 맞힐 때마다 공격 속도 +%s" % pct(COUNT_ASPD), "스킬 · 주먹 소나기: %s번 치고 크게 한 방" % str(RAIN_N)]
 
 
 func awaken_lines() -> Array[String]:
-	return ["글러브가 커져 평타가 12% 더 멀리 닿는다", "주먹 소나기가 10번에서 14번이 된다", "마지막 주먹이 앞으로 길게 날아간다"]
+	return ["글러브가 커져 평타가 %s 더 멀리 닿는다" % pct(WIDE_AWAKE), "주먹 소나기가 %s번에서 %s번이 된다" % [str(RAIN_N), str(RAIN_N_AWAKE)], "마지막 주먹이 앞으로 길게 날아간다"]
 
 
 # --- 연속 주먹 --------------------------------------------------------------------------------------------------
@@ -571,8 +590,8 @@ func _set_count(p: Player, n: int) -> void:
 
 ## For a run that is left and taken up again: how many in a row, and until when they hold.
 func _keep_count(p: Player, key: StringName) -> void:
-	p.keep(key, func() -> Dictionary: return FightSave.take(self, [&"_n"], [&"_hit_at", &"_drop_at", &"_full_at"]), func(d: Dictionary) -> void:
-		FightSave.give(d, self, [], [&"_hit_at", &"_drop_at", &"_full_at"])
+	p.keep(key, func() -> Dictionary: return FightSave.take(self, [&"_n"], [&"_hit_at", &"_full_at"]), func(d: Dictionary) -> void:
+		FightSave.give(d, self, [], [&"_hit_at", &"_full_at"])
 		var pop := _full_at
 		_full_at = G.t                       # (it has been full before: no fanfare)
 		_set_count(p, int(d.get("_n", 0)))
@@ -586,16 +605,8 @@ func _landed(p: Player) -> void:
 
 
 func _tick_count(p: Player, _dt: float) -> void:
-	if _n <= 0 or G.t - _hit_at < COUNT_KEEP:
-		return
-	if not has_trait(&"slow"):
+	if _n > 0 and G.t - _hit_at >= COUNT_KEEP and not has_trait(&"slow"):
 		_set_count(p, 0)
-		return
-	if _drop_at < _hit_at + COUNT_KEEP:
-		_drop_at = G.t                   # the first one goes when the time is up, the next ones follow
-	if G.t >= _drop_at:
-		_drop_at += TR_SLOW_STEP
-		_set_count(p, _n - 1)
 
 
 ## The shower keeps the count alive, though only basics add to it.
@@ -606,6 +617,8 @@ func _on_hit(h: Hit, _e: Enemy) -> void:
 
 func _on_stage(_stage: int) -> void:
 	_third.clear()
+	if _n > 0 and _owner != null and not has_trait(&"slow"):
+		_set_count(_owner, 0)
 
 
 # --- the rules that sit on every blow ------------------------------------------------------------------------------
@@ -651,20 +664,15 @@ static func _harder(h: Hit, by: float, card: StringName) -> void:
 	h.accent = Pal.BOXER
 
 
-func _raining(p: Player) -> bool:
-	var a: StringName = p.act.get("id", &"")
-	return a == &"boxer_rain" or (a == &"boxer_straight" and p.act_frac() < STR_T)
-
-
-func _on_pre_hurt(h: Hit) -> void:
-	if _owner != null and has_trait(&"guard") and _raining(_owner):
-		h.amount *= 1.0 - TR_GUARD
-
-
 func _on_hurt(_h: Hit) -> void:
 	if has_trait(&"counter"):
 		_counter_until = G.t + TR_COUNTER_KEEP
 		_pop = maxf(_pop, 0.7)
+	if has_trait(&"guard") and G.t >= _rope_next and _owner.hp > 0.0 and _owner.hp < _owner.max_hp * TR_ROPE_AT:
+		_rope_t = G.t
+		_rope_next = G.t + TR_ROPE_CD
+		_owner.set_invuln(TR_ROPE_T)
+		_fx_lean(_owner)
 
 
 func _on_kill(h: Hit, _e: Enemy) -> void:
@@ -722,8 +730,8 @@ func _gap() -> float:
 func _rain_start(p: Player) -> void:
 	_rn_t = 0.0
 	_rn_i = 0
-	_rn_n = RAIN_N_AWAKE if awakened else RAIN_N
-	_rn_more = 0
+	_rn_more = TR_EXTRA if has_trait(&"extra") else 0
+	_rn_n = (RAIN_N_AWAKE if awakened else RAIN_N) + _rn_more
 	_fx_rain_start(p)
 
 
@@ -872,13 +880,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	_look_awake = true
-	var s := p.stats
-	s.add_base(&"max_hp", 88.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.42)
-	s.add_base(&"aspd", 0.10)
-	s.add_base(&"def", 0.11)
-	p.refresh_stats()
-	p.heal(p.max_hp * 0.4, false)
+	gain(p, awake_gain, awake_heal)
 	p.cd_skill.reset()
 
 
@@ -951,43 +953,43 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"more", "name": "더 이어 치기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "연속 주먹이 10번 대신 14번까지 쌓인다",
-			"detail": "하나에 3%씩, 모두 42%까지 빨라진다. 두 번 치는 첫 평타는 두 번 쌓인다.",
+			"desc": "연속 주먹이 %s번 대신 %s번까지 쌓인다" % [str(COUNT_MAX), str(TR_MORE)],
+			"detail": "하나에 %s씩, 모두 %s까지 빨라진다. 두 번 치는 첫 평타는 두 번 쌓인다." % [pct(COUNT_ASPD), pct(COUNT_ASPD * TR_MORE)],
 		},
 		{
-			"id": &"slow", "name": "천천히 식기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "못 때려도 연속 주먹이 하나씩만 준다",
-			"detail": "다시 맞히면 남은 수에서 이어서 쌓이고, 2.5초도 새로 센다.",
+			"id": &"slow", "name": "식지 않는 주먹", "group": "유", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "못 때려도 연속 주먹이 사라지지 않는다",
+			"detail": "원래는 %s 동안 못 맞히면 모두 사라진다. 스테이지가 바뀔 때도 사라진다. 이제 한번 쌓으면 계속 남아서, 다음 스테이지를 빠른 주먹으로 시작한다." % sec(COUNT_KEEP),
 		},
 		{
 			"id": &"third", "name": "세 번째 주먹", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "같은 적을 세 번째 칠 때마다 피해 +40%",
+			"desc": "같은 적을 세 번째 칠 때마다 피해 +%s" % pct(TR_THIRD),
 			"detail": "평타와 주먹 소나기(마지막 큰 주먹도)로 맞힌 수를 적마다 따로 센다. 시간이 지나도 이어서 세고, 정예와 보스도 같다.",
 		},
 		{
-			"id": &"guard", "name": "맞으면서 치기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "주먹 소나기 중에 받는 피해 -40%",
-			"detail": "주먹 소나기를 시작해서 1.3초쯤, 각성 뒤에는 1.4초쯤이다. 두 대 더로 주먹이 늘면 그만큼 길어진다.",
+			"id": &"guard", "name": "로프에 기대기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
+			"desc": "체력 %s 아래로 맞으면 %s 무적" % [pct(TR_ROPE_AT), sec(TR_ROPE_T)],
+			"detail": "맞고 나서 체력이 %s보다 적으면 둘레에 로프가 쳐지고, 그 %s 동안은 다치지 않는다. 움직이고 치는 것은 그대로다. 한 번 쳐지면 %s 뒤에 다시 된다." % [pct(TR_ROPE_AT), sec(TR_ROPE_T), sec(TR_ROPE_CD)],
 		},
 		{
 			"id": &"air", "name": "높이 올려치기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "더 높이 띄우고, 뜬 적에게 피해 +20%",
-			"detail": "세 번째 평타가 두 배 높이 띄운다. +20%는 평타, 스킬, 유산 스킬에 붙고, 앵앵이처럼 원래 떠 있는 적에게도 붙는다.",
+			"desc": "더 높이 띄우고, 뜬 적에게 피해 +%s" % pct(TR_AIR),
+			"detail": "세 번째 평타가 두 배 높이 띄운다. +%s는 평타, 스킬, 유산 스킬에 붙고, 앵앵이처럼 원래 떠 있는 적에게도 붙는다." % pct(TR_AIR),
 		},
 		{
 			"id": &"counter", "name": "맞받아치기", "group": "공", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "적에게 맞은 뒤 첫 평타 피해 +60%",
-			"detail": "그 평타에 맞은 적 모두에게 붙고, 두 번 치는 첫 평타는 두 주먹 모두다. 빗나가면 남아 있고, 또 맞으면 3초를 새로 센다.",
+			"desc": "적에게 맞은 뒤 첫 평타 피해 +%s" % pct(TR_COUNTER),
+			"detail": "그 평타에 맞은 적 모두에게 붙고, 두 번 치는 첫 평타는 두 주먹 모두다. 빗나가면 남아 있고, 또 맞으면 %s를 새로 센다." % sec(TR_COUNTER_KEEP),
 		},
 		{
 			"id": &"reach", "name": "쭉 뻗기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "글러브가 가득 차면 평타가 20% 더 멀리",
-			"detail": "연속 주먹이 끝까지(10번, '더 이어 치기'가 있으면 14번) 쌓여 있는 동안이다.",
+			"desc": "글러브가 가득 차면 평타가 %s 더 멀리" % pct(TR_REACH),
+			"detail": "연속 주먹이 끝까지(%s번, '더 이어 치기'가 있으면 %s번) 쌓여 있는 동안이다." % [str(COUNT_MAX), str(TR_MORE)],
 		},
 		{
 			"id": &"extra", "name": "두 대 더", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "소나기로 쓰러뜨리면 주먹 두 번 더",
-			"detail": "소나기의 주먹으로 쓰러뜨린 적 1명마다 두 번 늘어난다. 늘어난 주먹으로 쓰러뜨려도 또 늘어난다.",
+			"desc": "주먹 소나기가 %s번 더 친다" % str(TR_EXTRA),
+			"detail": "%s번이 %s번, 각성 뒤에는 %s번이 %s번이 된다. 소나기의 주먹으로 쓰러뜨린 적 1명마다 %s번씩 더 늘어난다." % [str(RAIN_N), str(RAIN_N + TR_EXTRA), str(RAIN_N_AWAKE), str(RAIN_N_AWAKE + TR_EXTRA), str(TR_EXTRA)],
 		},
 	]
 
@@ -997,18 +999,18 @@ func traits() -> Array[Dictionary]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"count", "kind": "trait", "name": "연속 주먹", "desc": "평타를 맞힐 때마다 공격 속도 +2%, 6번까지",
-			"detail": "6번 쌓이면 모두 12% 빨라진다. 빗나간 평타는 세지 않지만 쌓인 수를 없애지도 않는다.",
+			"id": &"count", "kind": "trait", "name": "연속 주먹", "desc": "평타를 맞힐 때마다 공격 속도 +%s, %s번까지" % [pct(LEG_COUNT_ASPD), str(LEG_COUNT_MAX)],
+			"detail": "%s번 쌓이면 모두 %s 빨라진다. 빗나간 평타는 세지 않지만 쌓인 수를 없애지도 않는다." % [str(LEG_COUNT_MAX), pct(LEG_COUNT_ASPD * LEG_COUNT_MAX)],
 			"apply": func(p: Player) -> void: _legacy(p, &"count"),
 		},
 		{
-			"id": &"fly", "kind": "basic", "name": "글러브 날리기", "desc": "평타 4번마다 글러브가 날아간다. 80%",
-			"detail": "헛친 평타도 세고, 센 수는 다음 스테이지로 이어진다. 화면 폭의 1/3까지 곧게 날아가며 지나는 적에게 공격력 80% 피해를 주고 밀어낸다.",
+			"id": &"fly", "kind": "basic", "name": "글러브 날리기", "desc": "평타 %s번마다 글러브가 날아간다. %s" % [str(LEG_FLY_EVERY), pct(LEG_FLY_MULT)],
+			"detail": "헛친 평타도 세고, 센 수는 다음 스테이지로 이어진다. 화면 폭의 1/3까지 곧게 날아가며 지나는 적에게 공격력 %s 피해를 주고 밀어낸다." % pct(LEG_FLY_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"fly"),
 		},
 		{
-			"id": &"rain", "kind": "skill", "name": "주먹 소나기", "desc": "7번 치고 크게 한 방. 280%, 쿨타임 12초",
-			"detail": "공격력 25%로 7번, 105%로 한 번 친다. 치는 동안 맞아도 끊기지 않지만 피해는 받는다.",
+			"id": &"rain", "kind": "skill", "name": "주먹 소나기", "desc": "%s번 치고 크게 한 방. %s, 쿨타임 %s" % [str(LEG_RAIN_N), pct(LEG_RAIN_MULT * LEG_RAIN_N + LEG_RAIN_LAST), sec(LEG_RAIN_CD)],
+			"detail": "공격력 %s로 %s번, %s로 한 번 친다. 치는 동안 맞아도 끊기지 않지만 피해는 받는다." % [pct(LEG_RAIN_MULT), str(LEG_RAIN_N), pct(LEG_RAIN_LAST)],
 			"apply": func(p: Player) -> void: _legacy(p, &"rain"),
 		},
 	]
@@ -1166,6 +1168,24 @@ func _great() -> float:
 	return lerpf(1.9, 1.0, smoothstep(0.52, 0.86, f))
 
 
+## The ropes of 로프에 기대기 stand round him: two sides behind him, two before him.
+func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
+	if _is_hero(ci, j):
+		_draw_ring(ci, 1, 4)
+
+
+func _draw_ring(ci: CanvasItem, from: int, to: int) -> void:
+	var t := (G.t - _rope_t) / TR_ROPE_T
+	if t < 0.0 or t >= 1.0 or G.player.dead:
+		return
+	var r := ROPE_R * (1.0 - pow(1.0 - minf(t / 0.1, 1.0), 2.0)) * (1.0 + 0.05 * sin(minf(t, 0.4) * 60.0) * (0.4 - minf(t, 0.4)))
+	var f := 0 if t < 0.86 else (2 if t < 0.94 else 3)
+	for row in 2:
+		var up := Vector2(0.0, -17.0 - 24.0 * float(row))
+		for side in range(from, to):
+			_draw_rope(ci, f, ROPE_AT[side & 3] * r + up, ROPE_AT[(side + 1) & 3] * r + up, 8.5 if side == 4 else 6.5, 3.0)
+
+
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var hero := _is_hero(ci, j)
 	var up := hero and not G.player.dead          # (his clock stands still when he falls: no swollen gloves on the floor)
@@ -1174,6 +1194,8 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	_draw_glove(ci, j, false, ks * (_great() if hero else 1.0), fill)
 	Look.headgear(ci, j, _awake())
 	_draw_glove(ci, j, true, ks, fill)
+	if hero:
+		_draw_ring(ci, 4, 5)
 
 
 func _size() -> float:
@@ -1368,12 +1390,24 @@ func _fx_rope(at: Vector2, r0: float, r1: float, sec: float) -> void:
 				_draw_rope(ci, f, at + _corner(side) * r + up, at + _corner(side + 1) * r + up, w, r * 0.05), sec, true)
 
 
+const ROPE_R := 62.0                  # 로프에 기대기: half the side of the ring round him, and its corners (what is behind is narrower)
+const ROPE_AT: Array[Vector2] = [Vector2(-1.16, 0.36), Vector2(1.1, 0.42), Vector2(0.76, -0.40), Vector2(-0.72, -0.44)]
+
+
 static func _corner(i: int) -> Vector2:
 	match i & 3:
 		0: return Vector2(-1.05, 0.52)
 		1: return Vector2(0.94, 0.6)
 		2: return Vector2(1.0, -0.5)
 	return Vector2(-0.96, -0.56)
+
+
+## The ropes snap up round him (_draw_ring draws them for as long as nothing can hurt him).
+func _fx_lean(p: Player) -> void:
+	Sfx.play(&"dash", 0.7, 0.7)
+	Sfx.play(&"hit_knight", 0.5, 0.7)
+	G.fx.text(p.position + Vector2(0.0, -p.body_h - 40.0), "무적", Pal.BOXER, 26, 0.7)
+	G.fx.shake(0.2)
 
 
 ## One rope from post to post, as many lengths of it as fit; it hangs through a little.
