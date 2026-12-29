@@ -1,8 +1,10 @@
 class_name Snag
 extends Node2D
 ## WHAT AN ENEMY PUTS IN THE HERO'S WAY: something that stands or lies on the court for a while and hurts nobody by itself.
-##   WALL  he cannot walk through it. He leans against it, and after `hold` seconds of pushing it falls over; a swing of his that reaches
-##         it is worth BLOW seconds of pushing. Let alone for LET_GO seconds it straightens up again. What carries him over the floor (a leap, a throw, a skill that moves him) carries him over it.
+##   WALL  he cannot walk through it. He leans against it, and after `hold` seconds of pushing it falls over. Let alone for LET_GO seconds
+##         it straightens up again. A blow of his that reaches it, or that reaches somebody behind it (an arrow, a card, a hook), is worth BLOW
+##         seconds of pushing and is NOT forgotten, so what holds .55 s falls at his second blow and what holds .8 s at his third, whatever his
+##         job (the 도감 says so). One swing is one blow. What carries him over the floor (a leap, a throw, a skill that moves him) carries him over it.
 ##   WEB   it lets him in, but holds on to him: in it he walks at SLOW of his speed, and after `hold` seconds of walking it is torn.
 ##   WET   a slippery floor: his feet find only GRIP of the hold they have elsewhere, so he starts, turns and stops late (Player._tick_move).
 ## Its line is a straight piece a-b, or (r > 0) an arc round c from the angle a0 over `sweep` radians, `half` px thick to each side.
@@ -17,7 +19,9 @@ extends Node2D
 enum { WALL, WEB, WET }
 
 const BODY := 9.0                # his body against a wall: how far from its line's edge his feet stay
-const BLOW := 0.3                # a swing that reaches a wall is worth so many seconds of pushing
+const BLOW := 0.3                # a blow that a wall takes is worth so many seconds of pushing
+const BLOW_GAP := 0.1            # s between two blows of a skill (its arrows, its turns), for a wall
+const EVERY := 24.0              # px from one point of a wall that a swing can meet to the next
 const LET_GO := 0.9              # so long after his last push or swing it stays as it is ...
 const EASE := 1.2                # ... and then what he has pushed is forgotten this fast (per second)
 const SLOW := 0.42
@@ -25,7 +29,8 @@ const CLING := 0.3               # ... and for so long after he is out of a web
 const WEB_COST := 0.35           # seconds a web costs a straight walk through it (for the law)
 const GRIP := 0.1
 const FALL := 0.3                # seconds it takes to go
-const MOST := 8                  # more than this never stand and lie about: the oldest goes
+const MOST := 8                  # more than this never stand and lie about: the oldest goes. (Only a last stop: each kind has its own limit, and no
+                                 # land has all four of them: 4 wet strokes and a ring in the first, 4 threads and 2 dams in the second.)
 
 var kind: int = WALL
 var by: StringName = &""
@@ -41,12 +46,15 @@ var from: float = 0.0
 var until: float = 0.0
 var leant: float = 0.0           # seconds of pushing (or of walking in it) so far
 var leant_at: float = -9.0       # when last
+var beaten: float = 0.0          # how much of `leant` is blows of his: that stays
 var way: Vector2 = Vector2.ZERO  # which way it was pushed last: it falls that way
 var grow: float = 0.0            # the end of the arc that is still being laid: 1 the far one, -1 the one at a0, 0 it is finished
 var seed_id: int = 0
 var gone_at: float = -1.0        # it is falling since then
 var dead: bool = false           # (World._tick_extras frees it)
 var _shake: float = 0.0
+var _swings: PackedInt32Array = []      # the swings that have struck it (Hit.swing_id)
+var _blow_at: float = -9.0       # ... and when the last blow did
 
 
 ## One of its pieces: a node of its own, so a log in front of him is drawn in front of him.
@@ -80,6 +88,8 @@ func add_piece(at: Vector2) -> void:
 	p.position = at
 	p.draw_fn = Callable(EnemyDB._script(by), &"snag_draw")
 	p.material = Ink.mat()
+	if kind == WET:
+		p.z_index = p.no - 2                         # (what lies flat lies in layers: see mop.gd)
 	add_child(p)
 
 
@@ -97,8 +107,8 @@ func tick(dt: float) -> void:
 	if G.t >= until:
 		go(Vector2.ZERO)
 		return
-	if leant > 0.0 and kind != WEB and G.t - leant_at > LET_GO:
-		leant = maxf(0.0, leant - EASE * dt)
+	if leant > beaten and kind != WEB and G.t - leant_at > LET_GO:
+		leant = maxf(beaten, leant - EASE * dt)
 	if _shake > 0.0:
 		_shake -= dt
 		redraw()
@@ -244,17 +254,63 @@ static func grip(w: World, at: Vector2) -> float:
 	return 1.0
 
 
-## A swing of his: every wall that `reaches` (a point -> bool) touches takes it.
-static func struck(w: World, from_at: Vector2, reaches: Callable) -> void:
+## A blow of his that covers ground (a swing, a blast): every wall that `reaches` (a point -> bool) touches takes it.
+static func struck(w: World, h: Hit, from_at: Vector2, reaches: Callable) -> void:
+	if h.src == &"dot":
+		return
 	for s: Snag in w.snags:
 		if s.kind != WALL or s.gone_at >= 0.0:
 			continue
-		for i in 7:
-			var u := float(i) / 6.0
+		var n := maxi(ceili((s.r * s.sweep if s.r > 0.0 else s.a.distance_to(s.b)) / EVERY), 1)
+		for i in n + 1:
+			var u := float(i) / float(n)
 			var q: Vector2 = s.a.lerp(s.b, u) if s.r <= 0.0 else s.c + Mx.dir(s.a0 + s.sweep * u) * s.r
 			if reaches.call(q):
-				s.lean_on(q - from_at, BLOW)
+				s.take_blow(h, q - from_at)
 				break
+
+
+## A blow of his has reached somebody (World._resolve): it goes as deep as the body it lands in, and every wall on its way takes it too.
+static func pierced(w: World, h: Hit, e: Enemy) -> void:
+	if not h.is_direct():
+		return
+	var from_at := w.player.position
+	var v := e.position - from_at
+	v += v.normalized() * e.radius
+	for s: Snag in w.snags:
+		if s.kind == WALL and s.gone_at < 0.0 and s.between(from_at, from_at + v):
+			s.take_blow(h, v)
+
+
+## Does it stand between `p` and `q`?
+func between(p: Vector2, q: Vector2) -> bool:
+	if r <= 0.0:
+		return Geometry2D.segment_intersects_segment(p, q, a, b) != null
+	var v := q - p
+	var o := p - c
+	var l2 := v.length_squared()
+	var bb := o.dot(v)
+	var disc := bb * bb - l2 * (o.length_squared() - r * r)
+	if l2 < 1.0 or disc < 0.0:
+		return false
+	for side: float in [-1.0, 1.0]:
+		var u := (-bb + side * sqrt(disc)) / l2
+		if u >= 0.0 and u <= 1.0 and fposmod((o + v * u).angle() - a0, TAU) <= sweep:
+			return true
+	return false
+
+
+## One swing is one blow, however many it meets and however often it strikes on its way.
+func take_blow(h: Hit, dir: Vector2) -> void:
+	if h.swing_id > 0:
+		if h.swing_id in _swings:
+			return
+		_swings.append(h.swing_id)
+	elif G.t - _blow_at < BLOW_GAP:
+		return
+	_blow_at = G.t
+	beaten += BLOW
+	lean_on(dir, BLOW)
 
 
 ## The place of one in the list that is packed (-1: it is not in it), for an enemy that is still at work on it, and the one at that place
@@ -276,7 +332,7 @@ static func pack(w: World) -> Array:
 			var spots: Array = []
 			for p: Node2D in s.get_children():
 				spots.append([p.position.x, Cfg.unplace_y(p.position.y)])
-			out.append({"by": String(s.by), "kind": s.kind, "left": s.until - G.t, "leant": s.leant, "at": spots,
+			out.append({"by": String(s.by), "kind": s.kind, "left": s.until - G.t, "leant": s.leant, "beaten": s.beaten, "at": spots,
 				"n": [s.a.x, Cfg.unplace_y(s.a.y), s.b.x, Cfg.unplace_y(s.b.y), s.c.x, Cfg.unplace_y(s.c.y), s.r, s.a0, s.sweep, s.half, s.hold]})
 	return out
 
@@ -295,3 +351,4 @@ static func unpack(w: World, list: Variant) -> void:
 			"b": Vector2(float(n[2]), Cfg.place_y(float(n[3]))), "c": Vector2(float(n[4]), Cfg.place_y(float(n[5]))), "r": float(n[6]), "a0": float(n[7]), "sweep": float(n[8]), "half": float(n[9]), "hold": float(n[10])},
 			float(d.left), spots)
 		s.leant = float(d.leant)
+		s.beaten = float(d.get("beaten", 0.0))
